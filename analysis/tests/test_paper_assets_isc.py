@@ -142,7 +142,8 @@ def run(tmp_path_factory):
 def test_widths_font_sizes_and_fonts(run):
   pdfs = sorted((run / 'figures').glob('*.pdf'))
   assert {p.stem for p in pdfs} == {'fig2_forest', 'fig3_rmsd_ecdf', 'fig4_margin_exploratory', 'fig4_perturbation',
-                                    'fig5_seed_curve', 'figR1_cost', 'figR2_size', 'fig_fu13', 'fig_fu13_l'}
+                                    'fig5_seed_curve', 'figR1_cost', 'figR2_size', 'fig_fu13', 'fig_fu13_l'} | \
+      {n + '_wide' for n in isc.SUPP_WIDE}   # v2o of 2026-11-28: the supplement's variants, 7.16 in wide
   for name, texts in isc.FIG_TEXTS.items():
     assert texts and min(s for _, s in texts) >= 8, name
   # superscripts and subscripts too (style round of 2026-11-20), except in the reserve figure R1, which is not printed
@@ -161,6 +162,26 @@ def test_widths_font_sizes_and_fonts(run):
     for line in fonts:
       assert 'Type 3' not in line and re.search(r'\+Arial', line), (p.name, line)
       assert line.split()[-5:-2] == ['yes', 'yes', 'yes'], (p.name, line)     # embedded, subset, unicode
+
+
+@needs_main
+def test_supplement_wide_variants(run):
+  """v2o of 2026-11-28: each figure the supplement prints 7.16 in wide draws every text of its column figure, all at
+  8 pt (SUPP_WIDE_FS, the size of the supplement's other figures); the only texts it adds are numeric tick labels (a
+  wider axis can take more ticks); the column figures stay 3.5 in wide, and fig_fu13_l, 7.16 in wide already, keeps its
+  width and its 9 pt (its variant of 2026-11-29 changes only the text size)."""
+  from collections import Counter
+  assert isc.SUPP_WIDE_FS == 8
+  for n in isc.SUPP_WIDE:
+    assert {s for _, s in isc.FIG_TEXTS[n + '_wide']} == {8}, n
+    col, wide = Counter(t for t, _ in isc.FIG_TEXTS[n]), Counter(t for t, _ in isc.FIG_TEXTS[n + '_wide'])
+    assert not col - wide, (n, col - wide)
+    for t in (wide - col):
+      float(t.replace('\u2212', '-'))   # a tick label: a number
+    for stem, w in ((n, 7.16 if n == 'fig_fu13_l' else 3.5), (n + '_wide', 7.16)):
+      info = subprocess.run(['pdfinfo', str(run / 'figures' / f'{stem}.pdf')], capture_output=True, text=True,
+                            check=True).stdout
+      assert round(float(re.search(r'Page size:\s+([\d.]+) x', info).group(1)) / 72, 2) == w, stem
 
 
 @needs_main
@@ -235,8 +256,9 @@ def test_wording_in_every_output(run):
       t = p.read_text()
       assert '\u2014' not in t and 'RC(C)' not in t, p
   t4 = (run / 'tables' / 'TIV_followups.csv').read_text()
-  assert ('CPU outputs were bit-identical across sessions in 12 of 12 predictions, on the 6 targets the CPU ran in both '
-          'sessions') in t4
+  # v2k of 2026-11-27 (meta M-12): the 12 bit-identical CPU predictions come from the repeated pilot and the main study
+  assert ('outside Follow-up 4, the CPU outputs of the repeated pilot and of the main study were bit-identical in 12 of 12 '
+          'predictions') in t4
   assert 'moves the top-1 less than v6e vs L4, which measures the platform stack' in t4
   assert 'beyond recompilation' in t4 and 'A100 and H100' in t4
   fu7 = pd.read_csv(run / 'tables' / 'TIV_followups.csv').set_index('FU').loc[7]
@@ -443,7 +465,7 @@ def test_ts_campaign(run):
   cost = c[c.group == 'cost'].set_index('description')
   assert cost.loc['total of the recorded items', 'list USD'] == '685.82'
   assert cost.loc['total of the estimated items', 'list USD'] == '653.79'
-  assert cost.loc['campaign total, recorded plus estimated', 'list USD'] == '1339.61'
+  assert cost.loc['campaign total through Follow-up 12, recorded plus estimated', 'list USD'] == '1339.61'
   rec = c[(c.group == 'cost') & (c.scope == 'recorded')]
   assert 'L4 official r1 27.70 (row of 2026-10-27)' in rec.description.iloc[0] and rec.description.str.contains('row of').iloc[:-1].all()
   t = (run / 'tables' / 'TS_campaign.tex').read_text()
@@ -523,3 +545,59 @@ def test_perturbation_figure_and_table_iii(run):
   sup = caps.split('\\newcommand{\\capFigPerturbation}')[1].split('\n')[0]
   assert app == sup and 'nine contrasts' in app and 'numbered' not in app
   assert set(isc.PERT_KEY) == set(isc.PERT_HW + isc.PERT_ONE)
+
+
+@needs_main
+def test_ts_fu03_s11_follows_results_csv(run):
+  """v2i of 2026-11-26 (A6): the section 11 reading of follow-up 3 (label fu03_a6), every cell from results.csv, the
+  plan and post hoc labels as results.csv gives them, the guarded readings, and the Follow-up 3 row of Table S8."""
+  res = pd.read_csv(MAIN / isc.FU03_A6 / 'results.csv')
+  t = pd.read_csv(run / 'tables' / 'TS_fu03_s11.csv', dtype=str)
+  assert list(t.Row.drop_duplicates()) == [rid for rid, _ in isc.FU03_A6_ROWS]
+  for rid, name in isc.FU03_A6_ROWS:
+    g = res[res.id == rid].set_index('statistic')
+    assert name.endswith(f'({g.label.iloc[0]})')
+    d = t[(t.Row == rid) & (t.Line == 'difference (points)')].iloc[0]
+    r = t[(t.Row == rid) & (t.Line == 'reading')].iloc[0]
+    for k, lab in isc.STAT3:
+      assert d[lab] == isc.diff_ci(g.loc[k]) and r[lab] == isc.FU03_A6_READ[g.loc[k, 'reading']]
+  p1 = t[(t.Row == 'P1') & (t.Line == 'difference (points)')].iloc[0]
+  assert p1['Top-1 flip'] == '+20.8 [13.3, 29.2]' and p1['Flips that matter'] == '+1.7 [0.0, 4.2]'
+  hb1 = t[(t.Row == 'Hb1') & (t.Line == 'difference (points)')].iloc[0]
+  assert hb1['Top-1 flip'] == '+10.8 [2.5, 19.7]' and hb1['Success flip'] == '+2.8 [-0.7, 6.8]'
+  note = (run / 'tables' / 'TS_fu03_s11_note.tex').read_text()
+  assert 'Computed on 26 November 2026' in note and '27 November' not in note
+  assert '\\newcommand{\\capTabSFuThreeSecEleven}' in (run / 'captions.tex').read_text()
+  s8 = pd.read_csv(run / 'tables' / 'TIV_followups.csv', dtype=str).set_index('FU')
+  assert 'was not computed' not in s8.loc['3', 'reading']
+  assert 'v6e highest vs A100 highest, platform (top-1); A100 highest vs CPU, precision (top-1)' in s8.loc['3', 'reading']
+  assert 'was not computed' not in (run / 'tables' / 'TIV_followups_note.tex').read_text()
+
+
+@needs_main
+def test_v2j_notes_follow_the_general_rules(run):
+  """v2j of 2026-11-27: Lorenzo's row 6 in the Table II note, and "times as long" instead of "times the time" in every
+  generated note and caption."""
+  t2 = (run / 'tables' / 'TII_headline_note.tex').read_text()
+  assert 'On these targets, the top-1 rate of this row minus L4 recompilation, with seeds 1 to 5, is' in t2
+  assert 'Its top-1 rate' not in t2
+  texts = [p.read_text() for p in sorted((run / 'tables').glob('*_note.tex'))] + [(run / 'captions.tex').read_text()]
+  assert not any('times the time' in x or 'times that of' in x for x in texts)
+  assert 'times as long as the H100 with XLA attention' in (run / 'tables' / 'TS_fu18_note.tex').read_text()
+  assert 'a process took' in (run / 'tables' / 'TS_fu20_note.tex').read_text()
+
+
+@needs_main
+def test_v2m_post_hoc_tables(run):
+  """v2m of 2026-11-27 (external reviewers): the main output at five seeds with the float32 trunk, the tie rule on the
+  targets of follow-up 11, and the bfloat16 range of Table IV over the same 10 pairs as the float32 range."""
+  m = pd.read_csv(run / 'tables' / 'TS_mainout.csv', dtype=str)
+  assert len(m) == 10 and m['float32: success differs'].str.startswith('0 ').all()
+  assert set(m['float32: output differs'].str.split(' ').str[0]) == {'0', '1'}
+  t = pd.read_csv(run / 'tables' / 'TS_ties11.csv', dtype=str)
+  assert len(t) == 6 and '1.9 [0.6, 3.3]' in set(t['Top-1 flip, t = 0.001'])
+  r = (run / 'tables' / 'TIII_repro.tex').read_text()
+  assert 'pairs & 12.0--23.3 &' in r and '1.15* & ' in r and '1.18* & ' in r
+  assert 'same 10 pairs of the five accelerators' in (run / 'tables' / 'TIII_repro_note.tex').read_text()
+  caps = (run / 'captions.tex').read_text()
+  assert '\\newcommand{\\capTabSMainOut}' in caps and '\\newcommand{\\capTabSTiesEleven}' in caps

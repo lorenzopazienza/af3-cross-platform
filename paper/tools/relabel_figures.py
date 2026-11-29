@@ -68,11 +68,19 @@ FIGS = [f'F{i}' for i in range(1, 16)]
 # generator's). Two-column figures are 7.16 in wide and print at natural size; the others keep the generator's size and
 # print at a width where their smallest text, a mathtext superscript included, prints at 8 pt or more.
 READABLE = {
-    'F1_flip_rates': (1.0, 7.16), 'F2_hw_minus_rc': (1.0, 7.16), 'F3_m4_ligand_rmsd': (0.8, None),
-    'F4_q3': (0.75, None), 'F5_flip_vs_margin': (0.75, None), 'F6_predicted_vs_observed': (0.6, None),
-    'F7_cost': (0.75, None), 'F8_memory': (1.0, 7.16), 'F9_glycans': (1.0, 7.16), 'F10_cross_session': (1.0, 7.16),
-    'F11_ppi_flip_rates': (1.0, 7.16), 'F12_ppi_dockq_per_target': (0.75, 5.375),
-    'F13_embed_trunk_vs_structure': (0.8, None), 'F14_a100_flip_rates': (1.0, 7.16), 'F15_q3_20_seeds': (0.75, None)}
+    'F1_flip_rates': (1.0, 7.16), 'F2_hw_minus_rc': (1.0, 7.16), 'F3_m4_ligand_rmsd': (1.0, 7.16),
+    'F4_q3': (1.0, 7.16), 'F5_flip_vs_margin': (1.0, 7.16), 'F6_predicted_vs_observed': (1.0, 7.16),
+    'F7_cost': (1.0, 7.16), 'F8_memory': (1.0, 7.16), 'F9_glycans': (1.0, 7.16), 'F10_cross_session': (1.0, 7.16),
+    'F11_ppi_flip_rates': (1.0, 7.16), 'F12_ppi_dockq_per_target': (1.0, 7.16),
+    'F13_embed_trunk_vs_structure': (1.0, 7.16), 'F14_a100_flip_rates': (1.0, 7.16), 'F15_q3_20_seeds': (1.0, 7.16)}
+# v2o of 2026-11-28 (Lorenzo: every figure of the supplement as wide as the text, its text at the same size, never
+# enlarged by scaling): the figures that printed narrower, enlarged, are set 7.16 in wide too, and print at natural
+# size; the height (in) each one gets at that width, so that its plot is not flattened (None: the generator's)
+HEIGHT = {}
+# The figures set 7.16 in wide in v2o: their ticks are fixed as the generator drew them before the width changes
+# (relabel_readable.freeze_ticks); the figures that were already 7.16 in wide keep the step as it was
+WIDENED = ['F3_m4_ligand_rmsd', 'F4_q3', 'F5_flip_vs_margin', 'F6_predicted_vs_observed', 'F7_cost',
+           'F13_embed_trunk_vs_structure', 'F15_q3_20_seeds']
 # Series told apart by color only in the generator: 'dash' (step lines without markers), 'marker' (lines and error bars
 # with a marker), 'hatch' (bars). The other figures draw one series, or series with distinct markers already.
 GRAY = {'F3_m4_ligand_rmsd': 'dash', 'F4_q3': 'marker', 'F5_flip_vs_margin': 'marker', 'F7_cost': 'marker',
@@ -82,11 +90,11 @@ GRAY = {'F3_m4_ligand_rmsd': 'dash', 'F4_q3': 'marker', 'F5_flip_vs_margin': 'ma
 LEGEND_BELOW = {'F12_ppi_dockq_per_target': {0: 2}, 'F8_memory': {0: 4}}
 # Decisions of 2026-11-21 on the supplement's doubts: F12 is drawn again with the targets on the y axis, so that their
 # names print horizontally (relabel_readable.transpose_targets: the same values, x and y swapped); its size in inches
-TRANSPOSE = {'F12_ppi_dockq_per_target': (5.375, 5.6)}
+TRANSPOSE = {'F12_ppi_dockq_per_target': (7.16, 5.6)}   # v2o of 2026-11-28: 7.16 in wide (5.375 before)
 # Labels of the frozen figures in the paper's terms (same decisions): the angstrom sign, the 10^-4 of F3's own log
 # ticks, "top-ranked sample" for "top-1" as a sample, and "minus" for a hyphen used as a minus sign. Applied after the
 # substitutions of relabel_tables.py, as exact strings; each one is listed here with the value it keeps.
-FIG_SUBS = [('M4 ligand RMSD (angstrom; 0 drawn at 1e-4)', 'M4 ligand RMSD (\u00c5), 0 drawn at $10^{-4}$'),
+FIG_SUBS = [('M4 ligand RMSD (angstrom; 0 drawn at 1e-4)', 'M4 ligand RMSD (\u00c5), 0 drawn at 0.0001'),   # v2o: 0.0001 as the ticks
             ('M4 C-alpha RMSD, sample median (angstrom)', 'M4 C-alpha RMSD, sample median (\u00c5)'),
             ('success of overall top-1 (%)', 'success of the overall top-ranked sample (%)'),
             ('v5e - L4 success (pp)', 'success, v5e minus L4 (pp)')]
@@ -101,7 +109,7 @@ spec.loader.exec_module(rt)
 spec = importlib.util.spec_from_file_location('relabel_readable', {tools!r} + '/relabel_readable.py')
 rr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rr)
-READABLE, GRAY, BELOW, DUMP = {readable!r}, {gray!r}, {below!r}, {dump!r}
+READABLE, GRAY, BELOW, DUMP, HEIGHT, WIDENED = {readable!r}, {gray!r}, {below!r}, {dump!r}, {height!r}, {widened!r}
 FIG_SUBS, FIG_SUBS_RE, TRANSPOSE = {fig_subs!r}, {fig_subs_re!r}, {transpose!r}
 if READABLE:
   rr.record_legends()
@@ -237,7 +245,8 @@ def savefig(self, *a, **k):
     rr.transpose_targets(self, name, TRANSPOSE[name], LOG)
   if RELABEL and name in READABLE and not getattr(self, '_relabel_readable', False):
     self._relabel_readable = True
-    rr.readable(self, name, READABLE[name], GRAY.get(name), BELOW.get(name), LOG)
+    rr.readable(self, name, READABLE[name], GRAY.get(name), BELOW.get(name), LOG, HEIGHT.get(name),
+                name in WIDENED)
   if RELABEL and not getattr(self, '_relabel_named', False):
     self._relabel_named = True
     if name == 'F2_hw_minus_rc':
@@ -334,7 +343,7 @@ def run(py, work, main, relabel, readable=True, dump=False):
     boot.write_text(BOOT.format(tools=str(PAPER / 'tools'), relabel=relabel, argv=argv,
                                 log=str(work / f'substitutions_{tag}_{i}.txt'),
                                 readable=READABLE if relabel and readable else {}, gray=GRAY, below=LEGEND_BELOW,
-                                fig_subs=FIG_SUBS, fig_subs_re=FIG_SUBS_RE, transpose=TRANSPOSE,
+                                fig_subs=FIG_SUBS, fig_subs_re=FIG_SUBS_RE, transpose=TRANSPOSE, height=HEIGHT, widened=WIDENED,
                                 dump=str(work / f'dump_{tag}') if dump else ''))
     subprocess.run([py, str(boot)], cwd=str(repo), env=env, check=True)
   figs = {}

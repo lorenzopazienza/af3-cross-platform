@@ -1,5 +1,5 @@
 group,scope,description,sessions,processes,samples,exit 0,OOM stops,process wall h,VM h,list USD
-by label,pilot2,repeated pilot (pilot decision only),13,252,1260,252,0,28.0,29.9,
+by label,pilot2,repeated pilot (pilot decision and cross-session check),13,252,1260,252,0,28.0,29.9,
 by label,main,main study (pre-registered),53,2992,14960,2992,0,189.3,202.2,
 by label,memlimit,memory limit (M7),4,17,65,13,4,5.8,7.8,
 by label,ppi,FU1,9,750,3750,750,0,31.9,36.6,
@@ -45,4 +45,4 @@ cost,estimated,cpu60 preempted,5,,,,,,8.5,2.73
 cost,estimated,feat (FU5),4,,,,,,5.5,2.88
 cost,estimated,failed setup with a VM,2,,,,,,0.2,0.17
 cost,estimated,total of the estimated items,,,,,,,,653.79
-cost,total,"campaign total, recorded plus estimated",,,,,,,,1339.61
+cost,total,"campaign total through Follow-up 12, recorded plus estimated",,,,,,,,1339.61

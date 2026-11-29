@@ -48,7 +48,7 @@ layout = _table_layout.layout
 
 # (table or '*', exact old text, new text)
 RULES = [
-    ('*', 'matched hardware (section 11)', 'matched hardware (plan, \\S11)'),
+    ('*', 'matched hardware (section 11)', 'both at highest (plan, \\S11)'),   # v2c of 2026-11-26 (B12): no promise of matched precision beyond the setting
     ('*', 'precision (section 11)', 'precision (plan, \\S11)'),
     ('*', 'deterministic ops (2026-10-11)', 'deterministic ops (plan, \\S10, 2026-10-11)'),
     ('T03_checks', 'FAIL, targets: 7OZC, 7WDT, 7WJB', 'FAIL: 3 glycan targets, found after the primary results (Table~\\ref{tab:glycans})'),

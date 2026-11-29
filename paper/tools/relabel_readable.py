@@ -185,15 +185,54 @@ def relayout(fig):
   fig.tight_layout(rect=(0, bottom, 1, top))
 
 
-def readable(fig, name, conf, kind, below, log):
-  """The step of the style round of 2026-11-20 (see relabel_figures.py)."""
+def plain_number(v):
+  """A log-axis tick as a plain decimal (0.001, 10), as the figures of analysis/paper_assets_isc.py print them."""
+  import numpy as np
+  return np.format_float_positional(float(v), trim='-')
+
+
+def freeze_ticks(fig, name, log):
+  """v2o of 2026-11-28: before a figure is set wider, its tick locations and labels are fixed as the generator drew
+  them, so that the wider axes show the same ticks; a log-axis label in mathtext (10 with a superscript, whose
+  exponent would need a base of 11.5 pt to print at 8 pt) is written as the same number in plain decimals, at 8 pt."""
+  from matplotlib.ticker import FixedFormatter, FixedLocator
+  fig.canvas.draw()
+  plain = []
+  for ax in fig.axes:
+    for axis in (ax.xaxis, ax.yaxis):
+      for which in ('major', 'minor'):
+        loc = axis.get_majorticklocs() if which == 'major' else axis.get_minorticklocs()
+        fmt = axis.get_major_formatter() if which == 'major' else axis.get_minor_formatter()
+        labs = list(fmt.format_ticks(loc))
+        new = [plain_number(v) if axis.get_scale() == 'log' and '$' in t else t for v, t in zip(loc, labs)]
+        plain += [(t, n) for t, n in zip(labs, new) if t != n]
+        if which == 'major':
+          axis.set_major_locator(FixedLocator(loc))
+          axis.set_major_formatter(FixedFormatter(new))
+        else:
+          axis.set_minor_locator(FixedLocator(loc))
+          axis.set_minor_formatter(FixedFormatter(new))
+  log.append((f'ticks of {name}', 'fixed as the generator drew them, before the figure is set wider'))
+  if plain:
+    log.append((f'log-axis tick labels of {name}', 'plain decimals, the same numbers: ' +
+                ', '.join(sorted(set(n for _, n in plain), key=float))))
+
+
+def readable(fig, name, conf, kind, below, log, height=None, freeze=False):
+  """The step of the style round of 2026-11-20 (see relabel_figures.py); height (in): v2o of 2026-11-28."""
   import matplotlib.pyplot as plt
   frac, width = conf
   changed = False
   if width and abs(fig.get_size_inches()[0] - width) > 1e-9:
+    if freeze:
+      freeze_ticks(fig, name, log)
     fig.set_size_inches(width, fig.get_size_inches()[1])
     changed = True
     log.append((f'width of {name}', f'{width} in, printed at {frac} \\textwidth'))
+  if height and abs(fig.get_size_inches()[1] - height) > 1e-9:
+    fig.set_size_inches(fig.get_size_inches()[0], height)
+    changed = True
+    log.append((f'height of {name}', f'{height} in'))
   scale = frac * TEXTWIDTH_PT / (fig.get_size_inches()[0] * 72)
   base = plt.rcParams['font.size']
 

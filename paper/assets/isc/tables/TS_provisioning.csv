@@ -1,11 +1,11 @@
 label,study,arm,sessions,processes,machine type,zones or regions,provisioning
-pilot2,repeated pilot (pilot decision only),V5,1,50,n2d-48-24-v5lite-tpu,europe-west4-b,on demand
-pilot2,repeated pilot (pilot decision only),V6,1,50,ct6e-standard-1t,europe-west4-a,on demand
-pilot2,repeated pilot (pilot decision only),V6h,1,20,ct6e-standard-1t,europe-west4-a,Flex-start
-pilot2,repeated pilot (pilot decision only),G,2,50,g2-standard-8,"europe-west3, us-central1 (2 zones)",on demand
-pilot2,repeated pilot (pilot decision only),Gd,2,50,g2-standard-8,"europe-west1, us-east4 (2 zones)",on demand
-pilot2,repeated pilot (pilot decision only),Gh,2,20,g2-standard-8,"europe-west1, us-central1 (2 zones)",on demand
-pilot2,repeated pilot (pilot decision only),C,4,12,n2-highmem-16,europe-west4-a,on demand
+pilot2,repeated pilot (pilot decision and cross-session check),V5,1,50,n2d-48-24-v5lite-tpu,europe-west4-b,on demand
+pilot2,repeated pilot (pilot decision and cross-session check),V6,1,50,ct6e-standard-1t,europe-west4-a,on demand
+pilot2,repeated pilot (pilot decision and cross-session check),V6h,1,20,ct6e-standard-1t,europe-west4-a,Flex-start
+pilot2,repeated pilot (pilot decision and cross-session check),G,2,50,g2-standard-8,"europe-west3, us-central1 (2 zones)",on demand
+pilot2,repeated pilot (pilot decision and cross-session check),Gd,2,50,g2-standard-8,"europe-west1, us-east4 (2 zones)",on demand
+pilot2,repeated pilot (pilot decision and cross-session check),Gh,2,20,g2-standard-8,"europe-west1, us-central1 (2 zones)",on demand
+pilot2,repeated pilot (pilot decision and cross-session check),C,4,12,n2-highmem-16,europe-west4-a,on demand
 main,main study (pre-registered),V5,4,610,n2d-48-24-v5lite-tpu,europe-west4-b,on demand
 main,main study (pre-registered),V6,3,610,ct6e-standard-1t,europe-west4-a,on demand
 main,main study (pre-registered),V6h,1,120,ct6e-standard-1t,europe-west4-a,on demand

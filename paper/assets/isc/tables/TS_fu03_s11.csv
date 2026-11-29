@@ -1,0 +1,17 @@
+Row,Comparison,Line,Top-1 flip,Success flip,Flips that matter
+P1,v6e highest vs A100 highest minus recompile v6e (plan),difference (points),"+20.8 [13.3, 29.2]","+4.2 [0.8, 7.5]","+1.7 [0.0, 4.2]"
+P1,v6e highest vs A100 highest minus recompile v6e (plan),reading,platform,platform,precision
+Hb1,v6e highest vs A100 highest minus recompile A100 (post hoc),difference (points),"+10.8 [2.5, 19.7]","+2.8 [-0.7, 6.8]","+0.7 [-1.7, 3.5]"
+Hb1,v6e highest vs A100 highest minus recompile A100 (post hoc),reading,platform,precision,precision
+P2,A100 highest vs CPU minus recompile A100 (plan),difference (points),"+6.7 [-1.0, 14.5]","+2.8 [-0.7, 6.8]","+0.7 [-1.7, 3.5]"
+P2,A100 highest vs CPU minus recompile A100 (plan),reading,precision,precision,precision
+Ha2,A100 highest vs CPU minus recompile A100 on seeds 1 and 2 (post hoc),difference (points),"+8.3 [0.8, 16.7]","+2.5 [-1.7, 6.7]","0.0 [-3.3, 3.3]"
+Ha2,A100 highest vs CPU minus recompile A100 on seeds 1 and 2 (post hoc),reading,platform,precision,precision
+Hd1,v6e vs A100 minus recompile v6e (post hoc),difference (points),"+15.8 [9.2, 23.3]","+2.5 [0.0, 5.8]","+0.8 [0.0, 2.5]"
+Hd1,v6e vs A100 minus recompile v6e (post hoc),reading,beyond,not beyond,not beyond
+Hd3,A100 vs CPU minus recompile A100 (post hoc),difference (points),"+6.7 [-0.7, 14.2]","+0.3 [-1.7, 2.8]","-0.2 [-1.5, 1.2]"
+Hd3,A100 vs CPU minus recompile A100 (post hoc),reading,not beyond,not beyond,not beyond
+Hd4,A100 vs CPU minus recompile A100 on seeds 1 and 2 (post hoc),difference (points),"+8.3 [0.8, 16.7]","0.0 [-2.5, 2.5]","-0.8 [-2.5, 0.0]"
+Hd4,A100 vs CPU minus recompile A100 on seeds 1 and 2 (post hoc),reading,beyond,not beyond,not beyond
+Hc1,A100 vs A100 highest minus recompile A100 (post hoc),difference (points),"+2.5 [-4.2, 9.5]","+2.8 [-0.3, 6.5]","+1.5 [-0.8, 4.3]"
+Hc1,A100 vs A100 highest minus recompile A100 (post hoc),reading,not beyond,not beyond,not beyond

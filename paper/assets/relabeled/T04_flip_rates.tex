@@ -3,8 +3,8 @@
 % substitution: 1 x "deterministic ops (2026-10-11)" -> "deterministic ops (plan, \S10, 2026-10-11)"
 % substitution: 1 x "precision (section 11)" -> "precision (plan, \S11)"
 % substitution: 1 x "precision (section 11)" -> "precision (plan, \S11)"
-% substitution: 1 x "matched hardware (section 11)" -> "matched hardware (plan, \S11)"
-% substitution: 1 x "matched hardware (section 11)" -> "matched hardware (plan, \S11)"
+% substitution: 1 x "matched hardware (section 11)" -> "both at highest (plan, \S11)"
+% substitution: 1 x "matched hardware (section 11)" -> "both at highest (plan, \S11)"
 % substitution: 1 x "HW(V5,V6)" -> "v5e vs v6e" (D1)
 % substitution: 1 x "HW(V6,G)" -> "v6e vs L4" (D1)
 % substitution: 1 x "HW(G,C)" -> "L4 vs CPU" (D1)
@@ -53,8 +53,8 @@ Default attention, L4 & default use & 60 & 13.7 [9.7, 17.7] & 2.7 [1.0, 4.3] & 1
 Determinism flag, L4 & deterministic ops (plan, \S10, 2026-10-11) & 60 & 11.3 [7.7, 15.7] & 2.3 [1.0, 4.0] & 1.7 [0.3, 3.3] & 0.0 [0.0, 0.0] \\
 Precision, v6e & precision (plan, \S11) & 60 & 15.8 [9.2, 23.3] & 2.5 [0.0, 5.8] & 0.0 [0.0, 0.0] & 0.0 [0.0, 0.0] \\
 Precision, L4 & precision (plan, \S11) & 60 & 8.3 [3.3, 14.2] & 0.8 [0.0, 2.5] & 0.0 [0.0, 0.0] & 0.0 [0.0, 0.0] \\
-v6e highest vs L4 highest & matched hardware (plan, \S11) & 60 & 18.3 [10.8, 26.7] & 2.5 [0.0, 5.8] & 1.7 [0.0, 4.2] & 0.0 [0.0, 0.0] \\
-L4 highest vs CPU & matched hardware (plan, \S11) & 6 & 8.3 [0.0, 25.0] & 8.3 [0.0, 25.0] & 8.3 [0.0, 25.0] & 0.0 [0.0, 0.0] \\
+v6e highest vs L4 highest & both at highest (plan, \S11) & 60 & 18.3 [10.8, 26.7] & 2.5 [0.0, 5.8] & 1.7 [0.0, 4.2] & 0.0 [0.0, 0.0] \\
+L4 highest vs CPU & both at highest (plan, \S11) & 6 & 8.3 [0.0, 25.0] & 8.3 [0.0, 25.0] & 8.3 [0.0, 25.0] & 0.0 [0.0, 0.0] \\
 v5e vs L4 & secondary pair & 60 & 23.0 [18.0, 28.0] & 4.3 [2.0, 7.3] & 3.0 [1.0, 5.7] & 0.0 [0.0, 0.0] \\
 v5e vs L4 Triton & secondary pair & 60 & 24.7 [20.0, 29.3] & 4.3 [2.0, 7.0] & 2.7 [1.0, 4.7] & 0.0 [0.0, 0.0] \\
 v5e vs CPU & secondary pair & 6 & 0.0 [0.0, 0.0] & 8.3 [0.0, 25.0] & 0.0 [0.0, 0.0] & 0.0 [0.0, 0.0] \\

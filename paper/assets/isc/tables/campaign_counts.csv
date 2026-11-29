@@ -329,7 +329,7 @@ total,all,device kinds,6,runs.jsonl,6,yes
 "cost, estimated",failed setup with a VM,VM h,0.19,launcher_events.txt,,
 "cost, estimated",failed setup with a VM,"list USD, estimate",0.17,"VM h x cloud/prices.csv (session platform, machine, provisioning, region; europe-west4 stand-in)",,
 "cost, estimated",all,estimated total (not recorded as spend),653.79,sum,653.79,yes
-cost,all,"campaign total, recorded plus estimated",1339.61,sum,1339.61,yes
+cost,all,"campaign total through Follow-up 12, recorded plus estimated",1339.61,sum,1339.61,yes
 cost,all,"every session with a launcher record, priced by the rule (check)",1336.96,launcher_events.txt,1336.96,yes
 final freeze,all,sessions,607,results/freeze/followups1721_20261125/sessions.tsv,,
 final freeze,all,sessions with a process,596,"results/freeze/followups1721_20261125/sessions.tsv (607 sessions), runs.jsonl",,
