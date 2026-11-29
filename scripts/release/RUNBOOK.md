@@ -4,7 +4,8 @@ The first build (Part B) ran on 2026-11-09 from commit `366159b`, then tagged `z
 R2 36 archives and 76 files; row of section 10 of 2026-11-09) and is uploaded to the two drafts, which are not published. This
 release (Part A) brings both drafts to the final freeze `4ec185c5`, 439 sessions, before the arXiv preprint: incrementally, so that
 only the new and changed files are built and uploaded. This release moves the tag `zenodo-v1` to its own commit, and R1 gains a
-copy of the code at that commit. Part C says how a later version is made the same way.
+copy of the code at that commit. Part C says how a later version is made the same way. Part D is version 2 of both records
+(2026-11-30), which goes with version 2 of the arXiv preprint.
 
 **The release of 2026-11-25.** Part A was prepared on 2026-11-17 and not run. It runs on 2026-11-25 with follow-ups 17 to 21
 added as a second batch, `followups1721` (the final freeze `d706dffc`, 607 sessions; `LATER_LABELS` in `release.py`), so both
@@ -578,3 +579,124 @@ other archive of the previous version byte for byte: those are neither rebuilt n
 Limits: R2 holds about 44.6 GB and 89 files after this release (step A7 prints the exact figures), so a later version can add
 at most about 5 GB and 11 files to it. A follow-up larger than that needs a third record: add `R3` to `RECORDS`, `PLAIN_FILES` and
 `ZENODO_IDS`, set the record of its archives to `'R3'` in its `LATER_LABELS` entry, and reserve a DOI for it first.
+
+# Part D. Version 2 of the records (2026-11-30): the code at tag zenodo-v2, three new analyses, no supplement
+
+Version 1 of both records was published on 2026-11-25 (R1 49 files, R2 93 files). Its build records are in
+`results/release/build_20261125/`: the `SHA256SUMS` and `REDACTIONS.tsv` of each record and Zenodo's listing of each
+record after the upload (`zenodo_files_now_<id>.json`, which `release.py` reads as the listing of the previous version).
+That folder is the `--previous` of this version. Version 2 goes with version 2 of the arXiv preprint
+(arXiv:2611.34462v2). No session is added. So there is no new batch, no check-inputs and no VM: every archive of this
+version is built on the laptop. The inventory and the layout are made again after the tag (D3), from a read-only listing
+of the bucket, because `sums` copies them into R1 as `release_*` files and the layout names the code archive.
+
+What changes against version 1:
+
+- R1: `code_alphafold-on-tpu_zenodo-v2.tar.gz` and its manifest are added (the commit tagged `zenodo-v2`).
+  `code_alphafold-on-tpu_zenodo-v1.tar.gz` and its manifest are deleted from this version and stay in version 1.
+  `README.md`, `LICENCES.md`, `release_release.py`, `release_RUNBOOK.md`, `release_layout.md`, `release_layout.csv` and
+  `SHA256SUMS` are replaced. The other `release_*` lists stay the same if the bucket holds no new session (D3).
+- R2: `analysis_outputs.tar.gz` and its manifest are replaced. The new archive adds the three analyses made after version 1
+  (`results/analysis/fu03_a6_20261127/`, `mainout_20261127/` and `ties11_20261127/`) and takes `paper/assets/` from the
+  commit tagged `zenodo-v2`, whose `paper/assets/` is the same as that of commit `627086a` of branch `paper` (version 2 of
+  the preprint). The paper's supplement, `Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf`, is deleted
+  (decision of 2026-11-27): the supplementary material is appended to the paper on arXiv. `DROPPED_FILES` in `release.py`
+  makes `sums --previous` mark it delete and stops `sums` if it is back in a record folder. `README.md`, `LICENCES.md`,
+  `REDACTIONS.tsv` and `SHA256SUMS` are replaced.
+- Every other archive is the file of version 1, byte for byte. `sums --previous` marks it keep, and it is not uploaded
+  again. The archives that only the VM can build are not built at all: their SHA-256 come from version 1.
+
+## D1. Laptop, before the tag: build every local archive and compare it with version 1
+
+```
+mkdir -p results/release/build_20261130
+python3 scripts/release/release.py build --root results/af3 --out results/release/build_20261130 --archives inputs_targets_manifests.tar.gz,inputs_repl_large.tar.gz,msa_provenance.tar.gz,freeze.tar.gz,session_lists_launch_records.tar.gz,session_records.tar.gz,session_records_followups.tar.gz,inputs_official_pipeline.tar.gz,nas_naspaz8-af3_run1.tar.gz,nas_naspaz6-af3_run1.tar.gz,nas_naspaz8-af3_run2.tar.gz,analysis_outputs.tar.gz,session_records_followups1316.tar.gz,session_records_followups1721.tar.gz --paper_ref HEAD --code_ref none
+python3 scripts/release/release.py sums --out results/release/build_20261130 --previous results/release/build_20261125
+python3 scripts/release/release.py verify --out results/release/build_20261130 --previous results/release/build_20261125
+```
+
+Expected (as run on 2026-11-30): about 13 minutes and about 1.5 GB. The 13 archives other than `analysis_outputs.tar.gz`
+have the SHA-256 of version 1, archive and manifest, and `sums` marks them keep. `analysis_outputs.tar.gz` gains the 22
+files of the three new analyses and the new `paper/assets/` (1,479 members against 1,443), and no member is removed. Without
+the code archive, `sums` lists R1 with 47 files. If an archive other than `analysis_outputs.tar.gz` is marked replace, stop
+and compare its `.sha256` manifest with version 1's before going on. `--paper_ref HEAD` here is a dry run: D4 rebuilds
+`analysis_outputs.tar.gz` at the tag.
+
+## D2. Commit, merge and tag (Lorenzo)
+
+Commit the branch in its worktree, merge it into `main` in the main checkout with a fast-forward, and tag the merged
+commit there. The tag stays local until D4 has passed: if the build refuses a file of the commit, a new commit and a moved
+local tag fix it, and nothing public changes. Every later step runs in the main checkout.
+
+```
+git -C $HOME/Desktop/af3-zenodo-v2 add CITATION.cff README.md notes/analysis_plan.md scripts/release
+git -C $HOME/Desktop/af3-zenodo-v2 commit -F $HOME/Desktop/af3_drafts/zenodo_v2_20261130/COMMIT_ZENODO_V2.txt
+cd $HOME/Desktop/alphafold-on-tpu
+git merge --ff-only zenodo-v2
+git tag -a zenodo-v2 -m "Zenodo release, version 2 of the records, arXiv v2"
+```
+
+## D3. Laptop: keep version 1's lists, list the bucket, inventory and layout
+
+The listing only reads the bucket (a few minutes, about 600,000 objects). Nothing is written to the bucket.
+
+```
+mkdir -p results/release/lists_zenodo_v1
+cp -Rp results/release/inventory results/release/layout.md results/release/layout.csv results/release/lists_zenodo_v1/
+gcloud storage ls -l -r 'gs://af2-tpu-benchmark-af3-results/af3/**' > results/release/inventory/bucket_listing.txt
+python3 scripts/release/release.py inventory
+python3 scripts/release/release.py layout
+diff results/release/lists_zenodo_v1/inventory/sessions.csv results/release/inventory/sessions.csv
+diff results/release/lists_zenodo_v1/layout.csv results/release/layout.csv
+```
+
+Expected: `inventory` exits 0 and `sessions.csv` is the same as in version 1 (no session was launched after the listing
+of 2026-11-25). `layout` reports R1 with 14 archives and 49 files, and R2 with 44 archives and 92 files. In `layout.csv`
+two rows change: the code archive (`code_alphafold-on-tpu_zenodo-v2.tar.gz`, the files of the tagged commit, 1,181 in the
+dry run) and `analysis_outputs.tar.gz` (1,020 files against 998, the three new analyses). `layout.md` also changes in R2's
+count, 92 files against 93, since the supplement is no longer a plain file of R2. If `inventory` exits 2 or `sessions.csv`
+changes, stop and find out why before D4. If the bucket holds objects written after 2026-11-25 in released sessions
+(appended logs, for example), `inventory.md` and `summary.csv` change too, and `sums` then marks `release_inventory.md`
+and `release_summary.csv` replace: look at the difference before uploading them.
+
+## D4. Laptop: rebuild the two archives that name the tag, then finish and verify
+
+```
+python3 scripts/release/release.py build --root results/af3 --out results/release/build_20261130 --archives analysis_outputs.tar.gz,code_alphafold-on-tpu_zenodo-v2.tar.gz --code_ref zenodo-v2 --paper_ref zenodo-v2
+python3 scripts/release/release.py sums --out results/release/build_20261130 --previous results/release/build_20261125
+python3 scripts/release/release.py verify --out results/release/build_20261130 --previous results/release/build_20261125
+git rev-parse 'zenodo-v2^{commit}'
+tar xzf results/release/build_20261130/R1/code_alphafold-on-tpu_zenodo-v2.tar.gz -O CODE_COMMIT.txt | head -1
+```
+
+`PAPER_ASSETS_COMMIT.txt` in `analysis_outputs.tar.gz` and `CODE_COMMIT.txt` in the code copy name the tag and its commit,
+so both archives are rebuilt after the tag, and `sums` writes the two `zenodo_changes_<record>.csv` again (with the
+SHA-256 and the MD5 of every file). Expected: `verify: OK`, with the line that the code copy holds the same files as the
+tagged commit, and the last two commands print the same hash. R1: 49 files, keep 40, replace 7 (`README.md`,
+`LICENCES.md`, `release_release.py`, `release_RUNBOOK.md`, `release_layout.md`, `release_layout.csv` and `SHA256SUMS`),
+add 2 and delete 2 (the code archives of `zenodo-v2` and `zenodo-v1`, with their manifests). R2: 92 files, keep 86,
+replace 6 (`README.md`, `LICENCES.md`, `REDACTIONS.tsv`, `SHA256SUMS`, `analysis_outputs.tar.gz` and its manifest) and
+delete 1 (the supplement).
+
+## D5. Push (Lorenzo)
+
+```
+git push origin main
+git push origin zenodo-v2
+git push archive main zenodo-v2
+```
+
+## D6. Zenodo: a new version of each record in the web form (Lorenzo)
+
+On each published record, press "New version". Zenodo starts the new version with every file of version 1. Then follow
+`results/release/build_20261130/zenodo_changes_<record>.csv`: delete each file marked `replace` or `delete`, upload each
+file marked `replace` or `add` from `results/release/build_20261130/<record>/`, and leave each file marked `keep`. Fill in
+the description, the version, the publication date and the related works, compare the MD5 Zenodo shows with the `md5`
+column, check R2's custom licence, and publish by hand. A new version gets its own DOI, and the DOI of all versions of
+each record stays the same.
+
+## D7. Keep the build records
+
+`results/release/build_20261130/` holds both `SHA256SUMS`, both `REDACTIONS.tsv`, `zenodo_files_<id>.json` and
+`zenodo_changes_<record>.csv`. It is the `--previous` of a later version. `results/` is not committed.
+`results/release/lists_zenodo_v1/` keeps the lists of version 1.

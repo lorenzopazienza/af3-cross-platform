@@ -7,11 +7,11 @@ only; this script never contacts a bucket or Zenodo). Build plan: scripts/releas
     python3 scripts/release/release.py scan --root DIR --out DIR [--repo .] [--archives A,B]
     python3 scripts/release/release.py check-inputs --root DIR --out DIR [--sessions S1,S2] [--repo .]
     python3 scripts/release/release.py build --root DIR --out DIR [--archives A,B] [--sessions S1,S2] [--repo .] [--paper_ref REF]
-        [--code_ref REF] [--supplement PATH]
+        [--code_ref REF]
     python3 scripts/release/release.py archives --built_on laptop|vm [--batch B]
     python3 scripts/release/release.py vm-lists --out DIR [--batch B]
     python3 scripts/release/release.py merge-redactions --out DIR --record R1 --from FILE
-    python3 scripts/release/release.py sums --out DIR [--previous DIR] [--supplement PATH]
+    python3 scripts/release/release.py sums --out DIR [--previous DIR]
     python3 scripts/release/release.py verify --out DIR [--previous DIR] [--repo .]
 
 Sessions (classify()): the data freeze's sessions (FREEZE/sessions.tsv: main, pilot2, memlimit, ppi, embed, the
@@ -48,9 +48,8 @@ the build and removes what it wrote. --sessions limits a build to some sessions 
 sums: copies scripts/release/records/<record>/README.md and records/LICENCES.md (and, for R1, this script, RUNBOOK.md,
 the inventory, the layout, the exclusion lists, SUPERSEDED_SESSIONS.csv and OUTSIDE_SESSIONS.csv, as release_<name>, since
 a Zenodo record has no folders) into each record folder and writes its SHA256SUMS; it stops if a record is over Zenodo's
-limits. Run it after archives built elsewhere are copied in. sums --supplement PATH (and build --supplement PATH) copies the
-paper's supplement, a PDF named SUPPLEMENT_NAME, into R2 only, after check_supplement() (raw bytes, decoded streams and
-the text of pdftotext); without it, sums warns that R2 has no supplement unless the previous version's is kept.
+limits. Run it after archives built elsewhere are copied in. A file of DROPPED_FILES (the paper's supplement, in R2 of
+version 1 only) stops it: the supplement is appended to the paper on arXiv, and a later version deletes it from R2.
 archives: prints the comma-separated names of the archives built on the laptop or on the VM (BUILT_ON); with --batch,
 only those of that batch (BATCH_OF), the archives an incremental version builds on the VM.
 vm-lists: the VM's copy lists (sessions_release.txt, sessions_outside.txt) from the inventory, for one batch or all.
@@ -90,12 +89,10 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
-import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent            # scripts/release: this script, records/<R>/README.md
 REPO = HERE.parents[1]
@@ -662,8 +659,11 @@ ARCHIVE_SELECT = {'af3_fu17_v6fd_full_outputs.tar.gz': fu17_full_outputs}
 # their mode (0644, or 0755 for executables): the copy is never redacted, so it stays identical to the public commit, and
 # anything guard() would refuse or redact stops the build unless CODE_ALLOWED lists it (check_code_file()). CODE_EXCLUDES
 # stay out: paper/assets/ holds tables and figures computed from AlphaFold 3 outputs, which belong in R2 under the Output
-# Terms (analysis_outputs.tar.gz takes them from the same commit, build --paper_ref).
-CODE_TAG = 'zenodo-v1'
+# Terms (analysis_outputs.tar.gz takes them from the same commit, build --paper_ref). Each version of the records has its
+# own tag and so its own code archive (RUNBOOK.md, Part C): version 1 (2026-11-25) held code_alphafold-on-tpu_zenodo-v1.tar.gz,
+# the commit tagged zenodo-v1 (564883a); version 2 (RUNBOOK.md, Part D) holds the commit tagged zenodo-v2, and its R1
+# deletes the archive of version 1, which stays in version 1 of the record.
+CODE_TAG = 'zenodo-v2'
 CODE_ARCHIVE = f'code_alphafold-on-tpu_{CODE_TAG}.tar.gz'
 CODE_PREFIX = f'alphafold-on-tpu-{CODE_TAG}/'
 CODE_COMMIT_FILE = 'CODE_COMMIT.txt'
@@ -711,7 +711,7 @@ BATCH_OF = {name: 'zenodo-v1' for name in FIRST_BUILD_ARCHIVES}
 BATCH_OF.update({spec[1]: lab_batch for spec in ARCHIVES for lab_batch in
                  {b for b in BATCHES if spec[1] in {f'session_records_{b}.tar.gz', f'outside_freeze_records_{b}.tar.gz'}
                   or any(spec[1] in lab['archives'] for lab in LATER_LABELS if lab['batch'] == b)}})
-BATCH_OF[CODE_ARCHIVE] = CURRENT_BATCH   # new in this release; a later code tag is a new archive (RUNBOOK.md, Part C)
+BATCH_OF[CODE_ARCHIVE] = CODE_TAG   # a new archive in each version, named by its tag (`archives --batch zenodo-v2`)
 REBUILT_EACH_VERSION = ('freeze.tar.gz', 'session_lists_launch_records.tar.gz', 'analysis_outputs.tar.gz')
 SUPERSEDED_LABEL = 'superseded or engineering, not used in any reported result'
 LEFT_OUT = {'data_json': 'AlphaFold3\'s copy of each run\'s input; check-inputs compares every one with its frozen '
@@ -722,11 +722,11 @@ LEFT_OUT = {'data_json': 'AlphaFold3\'s copy of each run\'s input; check-inputs 
                         '0.70 at best): R2 would pass 50 GB with them (decision of 2026-11-17); they stay in the results '
                         'bucket and in the freeze manifest with their SHA-256, available on request'}
 # Plain files of a record besides the archives and their manifests: README.md, LICENCES.md, REDACTIONS.tsv, SHA256SUMS;
-# R2 also the paper's supplement (SUPPLEMENT_NAME, sums --supplement); R1 also, with the prefix release_ because a Zenodo record has no folders: release.py, RUNBOOK.md, layout.md, layout.csv,
+# R1 also, with the prefix release_ because a Zenodo record has no folders: release.py, RUNBOOK.md, layout.md, layout.csv,
 # inventory.md, summary.csv, sessions.csv, excluded_sessions.csv, excluded_files.csv, SUPERSEDED_SESSIONS.csv,
 # OUTSIDE_SESSIONS.csv, inputs_check.csv and inputs_check.json (the first build's check, kept), and the check of each
 # later batch, inputs_check_<batch>.csv and .json.
-PLAIN_FILES = {'R1': 17 + 2 * len(BATCHES), 'R2': 5}
+PLAIN_FILES = {'R1': 17 + 2 * len(BATCHES), 'R2': 4}
 RECORDS = {'R1': 'Inputs, targets, manifests, data freeze, session lists and run records (CC BY 4.0)',
            'R2': 'AlphaFold3 outputs, the results of its data pipeline with the follow-up 6 deliveries, the XLA dumps of '
                  'follow-up 16, and the analysis outputs derived from them (custom licence: the AlphaFold 3 Output Terms '
@@ -849,15 +849,9 @@ def redact_emails(data):
   """The bytes with every email address replaced by <account>; systemd unit names are kept."""
   return EMAIL_OR_UNIT.sub(lambda m: m.group(0) if m.group('unit') else REDACTED_EMAIL, data)
 # The contact address, by its SHA-256 so that this script (released in R1) does not carry it: allowed only in a record's
-# README.md and in the paper's supplement (SUPPLEMENT_NAME, first page), exactly once (decisions of 2026-11-08 and
-# 2026-11-21). Attribution and contact do not come from the provenance files.
+# README.md, exactly once (decision of 2026-11-08). Attribution and contact do not come from the provenance files.
 CONTACT_SHA256 = '5639004dce512da3abe0761ebfde8c1f960704cdc40e754de1db2c0570ac3dc5'
-# The paper's supplementary material (decision of 2026-11-21): its tables and figures are computed from AlphaFold 3 outputs,
-# like paper/assets, so it goes in R2 under the Output Terms and never in R1. sums --supplement PATH copies it into R2 under
-# this name, after check_supplement().
-SUPPLEMENT_NAME = 'Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf'
-SUPPLEMENT_RECORD = 'R2'
-CONTACT_FILES = {'README.md', SUPPLEMENT_NAME}
+CONTACT_FILES = {'README.md'}
 # The only packaged files allowed to contain an email address: a copy of each is packaged with every address replaced
 # by <account>, and the redaction recorded in REDACTIONS.tsv of the record. The list holds archive member paths, found
 # by `release.py scan` over every local member; the files in results/ and data/ are never changed.
@@ -1314,10 +1308,7 @@ def build(args):
   written, restore = [], {}   # restore: REDACTIONS.tsv as it was before this build
   paper_tmp = tempfile.TemporaryDirectory(prefix='af3_paper_assets_')
   code_tmp = tempfile.TemporaryDirectory(prefix='af3_code_')
-  supplement = getattr(args, 'supplement', None)
   try:
-    if supplement:   # before any archive is built: a refused supplement stops the build at once
-      check_supplement(supplement)
     kinds_of = session_kinds(root, sessions_filter)
     paper = None   # (ref, commit, export root) of the paper assets
     if not wanted or PAPER_ASSETS[0] in wanted:
@@ -1412,10 +1403,7 @@ def build(args):
     paper_tmp.cleanup()
     code_tmp.cleanup()
   dirs = {p.parent for p in written} | {f.parent for f in restore}
-  if supplement:
-    (out / SUPPLEMENT_RECORD).mkdir(parents=True, exist_ok=True)
-    dirs.add(out / SUPPLEMENT_RECORD)
-  return finish_or_refuse(sorted(dirs), supplement=supplement)
+  return finish_or_refuse(sorted(dirs))
 
 
 def git_run(repo, *a):
@@ -1520,73 +1508,9 @@ def plain_guard(src, rel):
     raise Refused(f'{rel}: a plain file of the record with {", ".join(sorted(findings))}')
 
 
-PDF_STREAM = re.compile(rb'(?<!end)stream\r?\n')
-
-
-def pdf_streams(data):
-  """The bytes of every Flate stream of a PDF, decompressed and joined. A PDF keeps its page text, fonts and metadata
-  in such streams, so the raw bytes inspect() reads do not show them; streams it cannot decompress (another filter,
-  such as JPEG images) are left out."""
-  out = []
-  for m in PDF_STREAM.finditer(data):
-    end = data.find(b'endstream', m.end())
-    if end < 0:
-      break
-    try:
-      out.append(zlib.decompressobj().decompress(data[m.end():end], MAX_MEMBER_BYTES))
-    except zlib.error:
-      continue
-  return b'\n'.join(out)
-
-
-def pdf_text(path):
-  """The text of a PDF as pdftotext (poppler) extracts it, or None when pdftotext is not installed."""
-  exe = shutil.which('pdftotext')
-  if not exe:
-    return None
-  r = subprocess.run([exe, '-q', '-enc', 'UTF-8', str(path), '-'], capture_output=True)
-  if r.returncode:
-    raise Refused(f'{SUPPLEMENT_NAME}: pdftotext could not read it (exit {r.returncode})')
-  return r.stdout
-
-
-def check_supplement(path):
-  """The views of the supplement that were checked, or raise Refused. The file must be named SUPPLEMENT_NAME, start
-  with %PDF- and be at most MAX_MEMBER_BYTES. Then plain_guard() reads its raw bytes, and the same checks read its
-  decoded streams (pdf_streams()) and the text pdftotext extracts (pdf_text()): each may hold the contact address once
-  and no other address; private network data, another bucket or a secret stops the build. Without pdftotext, the text
-  is checked in the decoded streams only, where a word can be split by the font's kerning: a warning says so."""
-  p = pathlib.Path(path)
-  if p.name != SUPPLEMENT_NAME:
-    raise Refused(f'--supplement {p.name}: the supplement must be named {SUPPLEMENT_NAME}')
-  if not p.is_file():
-    raise Refused(f'--supplement {path}: no such file')
-  if p.stat().st_size > MAX_MEMBER_BYTES:
-    raise Refused(f'{SUPPLEMENT_NAME}: {p.stat().st_size} bytes, over 1 GiB')
-  with open(p, 'rb') as f:
-    if f.read(5) != b'%PDF-':
-      raise Refused(f'{SUPPLEMENT_NAME}: not a PDF (it does not start with %PDF-)')
-  plain_guard(p, SUPPLEMENT_NAME)
-  views = [('decoded streams', pdf_streams(p.read_bytes()))]
-  text = pdf_text(p)
-  if text is None:
-    print(f'!! {SUPPLEMENT_NAME}: pdftotext not found; the text was checked in the raw bytes and the decoded streams only',
-          file=sys.stderr)
-  else:
-    views.append(('text by pdftotext', text))
-  for label, data in views:
-    try:
-      findings = scan_text(data, SUPPLEMENT_NAME)
-    except Refused as e:
-      raise Refused(f'{e} (in its {label})')
-    if findings:
-      raise Refused(f'{SUPPLEMENT_NAME}: a plain file of the record with {", ".join(sorted(findings))} (in its {label})')
-  return ['raw bytes'] + [label for label, _ in views]
-
-
-def finish_or_refuse(dirs, previous=None, supplement=None):
+def finish_or_refuse(dirs, previous=None):
   try:
-    return finish_records(dirs, previous, supplement)
+    return finish_records(dirs, previous)
   except Refused as e:
     print(f'!! refused: {e}', file=sys.stderr)
     return 2
@@ -1594,55 +1518,77 @@ def finish_or_refuse(dirs, previous=None, supplement=None):
 
 # A later version keeps the files of the previous one that it does not rebuild (incremental build, RUNBOOK.md): the
 # previous version's record folder is given as --previous DIR, holding <record>/SHA256SUMS, <record>/REDACTIONS.tsv and
-# Zenodo's file listing of each draft, zenodo_files_<id>.json (results/release/vm_build_20261109/ for the first build).
+# the file listing of each record, zenodo_files_<id>.json as finish_records() writes it, or zenodo_files_now_<id>.json as
+# Zenodo's API returned it after the upload (results/release/build_20261125/, version 1, has the second form). The ids are
+# those of version 1 of each record; they only name these listings, and a new version on Zenodo keeps them as names.
 ZENODO_IDS = {'R1': '24057470', 'R2': '24057544'}
-KEPT_PLAIN = ('release_inputs_check.csv', 'release_inputs_check.json')   # the first build's check-inputs, kept
-# Plain files a later version may keep: R1 the first build's check-inputs; R2 the paper's supplement, so that a version
-# built without --supplement does not delete it.
-KEPT_PLAIN_FILES = {'R1': KEPT_PLAIN, SUPPLEMENT_RECORD: (SUPPLEMENT_NAME,)}
+# Plain files a later version may keep: R1's check-inputs reports, of the first build's sessions and of each later batch
+# (a later version without new sessions runs no check-inputs, so it keeps them).
+KEPT_PLAIN = ('release_inputs_check.csv', 'release_inputs_check.json') + tuple(
+    f'release_inputs_check_{b}.{ext}' for b in BATCHES for ext in ('csv', 'json'))
+KEPT_PLAIN_FILES = {'R1': KEPT_PLAIN}
+# Files of an earlier version that a later one deletes and must not carry again: the paper's supplement, a plain file of
+# R2 in version 1 (decision of 2026-11-21), is appended to the paper on arXiv from version 2 of the records (decision of
+# 2026-11-27). keepable() refuses it, so zenodo_changes_R2.csv marks it delete; finish_records() stops if it is back.
+DROPPED_FILES = {'R2': ('Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf',)}
+
+
+def previous_listing(previous, record):
+  """{file name: Zenodo listing entry} of a record of the previous version, or raise Refused."""
+  prev = pathlib.Path(previous)
+  for name in (f'zenodo_files_{ZENODO_IDS[record]}.json', f'zenodo_files_now_{ZENODO_IDS[record]}.json'):
+    if (prev / name).is_file():
+      return {f['filename']: f for f in json.loads((prev / name).read_text())}
+  raise Refused(f'--previous {previous}: needs zenodo_files_{ZENODO_IDS[record]}.json or '
+                f'zenodo_files_now_{ZENODO_IDS[record]}.json')
 
 
 def load_previous(previous, record):
   """{file name: (SHA-256, bytes)} of a record of the previous version."""
-  prev = pathlib.Path(previous)
-  sums_file = prev / record / 'SHA256SUMS'
-  listing = prev / f'zenodo_files_{ZENODO_IDS[record]}.json'
-  if not sums_file.is_file() or not listing.is_file():
-    raise Refused(f'--previous {previous}: needs {record}/SHA256SUMS and {listing.name}')
-  sizes = {f['filename']: f['filesize'] for f in json.loads(listing.read_text())}
+  sums_file = pathlib.Path(previous) / record / 'SHA256SUMS'
+  if not sums_file.is_file():
+    raise Refused(f'--previous {previous}: needs {record}/SHA256SUMS')
+  listing = previous_listing(previous, record)
+  size = lambda n: int(listing[n]['filesize']) if n in listing else None   # Zenodo's API gives sizes as floats
   out = {}
   for line in sums_file.read_text().splitlines():
     sha, name = line.split('  ', 1)
-    out[name] = (sha, sizes.get(name))
-  out['SHA256SUMS'] = (None, sizes.get('SHA256SUMS'))
+    out[name] = (sha, size(name))
+  out['SHA256SUMS'] = (None, size('SHA256SUMS'))
   return out
 
 
+def md5_file(path):
+  h = hashlib.md5()
+  with open(path, 'rb') as f:
+    for block in iter(lambda: f.read(1 << 22), b''):
+      h.update(block)
+  return h.hexdigest()
+
+
 def keepable(record, name):
-  """Whether a file of the previous version may be kept unchanged: an archive of this release (or its manifest), the
-  first build's check-inputs report (R1) or the paper's supplement (R2)."""
+  """Whether a file of the previous version may be kept unchanged: an archive of this release (or its manifest) or a
+  check-inputs report (R1). A file of DROPPED_FILES never is."""
+  if name in DROPPED_FILES.get(record, ()):
+    return False
   names = {spec[1] for spec in ARCHIVES if spec[0] == record}
   return name in names or (name.endswith('.sha256') and name[:-7] in names) or name in KEPT_PLAIN_FILES.get(record, ())
 
 
-def finish_records(dirs, previous=None, supplement=None):
+def finish_records(dirs, previous=None):
   """README.md (and for R1 the release tooling and lists) into each record folder, then SHA256SUMS of everything in
   it. Run again (command sums) after archives built elsewhere are copied in. With previous (a later version), the files
   of the previous version that are not here and may be kept (keepable()) are listed in SHA256SUMS with their recorded
   SHA-256, their rows of REDACTIONS.tsv are carried over, and <out>/zenodo_changes_<record>.csv says what to do with
   each file of the draft: keep, replace, add or delete. <out>/zenodo_files_<id>.json lists every file the record will
   hold, with its size: with the record folders' SHA256SUMS and REDACTIONS.tsv, the --previous of the next version.
-  supplement: the paper's supplement, copied into R2 as SUPPLEMENT_NAME after check_supplement(); one left in R2 by an
-  earlier run is checked again; in any other record it stops the build."""
+  The changes list gives the SHA-256 and the MD5 (the checksum Zenodo shows) of every file: computed here for the
+  files in the folder, and taken from the previous version for the others (the MD5 from its Zenodo listing, when it has
+  one). A file of DROPPED_FILES in any record folder stops it."""
   for d in dirs:
-    if d.name != SUPPLEMENT_RECORD and (d / SUPPLEMENT_NAME).is_file():
-      raise Refused(f'{d.name}: holds {SUPPLEMENT_NAME}; the supplement goes in {SUPPLEMENT_RECORD} only')
-    if d.name == SUPPLEMENT_RECORD and supplement:
-      check_supplement(supplement)
-      if pathlib.Path(supplement).resolve() != (d / SUPPLEMENT_NAME).resolve():
-        shutil.copyfile(supplement, d / SUPPLEMENT_NAME)
-    elif d.name == SUPPLEMENT_RECORD and (d / SUPPLEMENT_NAME).is_file():
-      check_supplement(d / SUPPLEMENT_NAME)
+    back = [n for names in DROPPED_FILES.values() for n in names if (d / n).is_file()]
+    if back:
+      raise Refused(f'{d.name}: holds {back[0]}, which a later version deletes (DROPPED_FILES): remove it from {d}')
     plain = [(HERE / 'records' / d.name / 'README.md', d / 'README.md'), (HERE / 'records' / 'LICENCES.md', d / 'LICENCES.md')]
     if d.name == 'R1':   # the release tooling and its lists travel with record R1, as plain files
       plain += [(HERE / 'release.py', d / 'release_release.py'), (HERE / 'RUNBOOK.md', d / 'release_RUNBOOK.md')]
@@ -1657,9 +1603,11 @@ def finish_records(dirs, previous=None, supplement=None):
         dst.write_bytes(src.read_bytes())
     if d.name == 'R1':
       (d / 'release_SUPERSEDED_SESSIONS.csv').write_text(superseded_table(sorted(SUPERSEDED)))
-    kept, prev = {}, {}
+    kept, prev, prev_md5 = {}, {}, {}
     if previous:
       prev = load_previous(previous, d.name)
+      prev_md5 = {n: f['checksum'].replace('md5:', '') for n, f in previous_listing(previous, d.name).items()
+                  if f.get('checksum')}
       here = {p.name for p in d.iterdir() if p.is_file()}
       kept = {n: v for n, v in prev.items() if n not in here and n != 'SHA256SUMS' and keepable(d.name, n)}
       unknown = [n for n, (_, size) in kept.items() if size is None]
@@ -1671,9 +1619,6 @@ def finish_records(dirs, previous=None, supplement=None):
         rows = [r for r in csv.DictReader(open(f), delimiter='\t') if r['archive'] in kept_archives]
         if rows:
           write_redactions(d, rows)
-    if d.name == SUPPLEMENT_RECORD and not (d / SUPPLEMENT_NAME).is_file() and SUPPLEMENT_NAME not in kept:
-      print(f'!! {d.name}: no {SUPPLEMENT_NAME} (the paper\'s supplement): pass sums --supplement PATH (RUNBOOK.md, A7)',
-            file=sys.stderr)
     files = sorted(p for p in d.rglob('*') if p.is_file() and p.name != 'SHA256SUMS')
     nested = [p for p in files if p.parent != d]
     if nested:
@@ -1693,13 +1638,17 @@ def finish_records(dirs, previous=None, supplement=None):
       changes = []
       for n in sorted(set(rows) | set(prev) | {'SHA256SUMS'}):
         if n == 'SHA256SUMS':
-          changes.append({'file': n, 'action': 'replace', 'bytes': (d / n).stat().st_size})
+          change = {'file': n, 'action': 'replace', 'bytes': (d / n).stat().st_size, 'sha256': sha256_file(d / n)}
         elif n not in rows:
-          changes.append({'file': n, 'action': 'delete', 'bytes': prev[n][1]})
+          change = {'file': n, 'action': 'delete', 'bytes': prev[n][1], 'sha256': prev[n][0]}
         elif n not in prev:
-          changes.append({'file': n, 'action': 'add', 'bytes': rows[n][1]})
+          change = {'file': n, 'action': 'add', 'bytes': rows[n][1], 'sha256': rows[n][0]}
         else:
-          changes.append({'file': n, 'action': 'keep' if rows[n][0] == prev[n][0] else 'replace', 'bytes': rows[n][1]})
+          change = {'file': n, 'action': 'keep' if rows[n][0] == prev[n][0] else 'replace', 'bytes': rows[n][1],
+                    'sha256': rows[n][0]}
+        here_file = d / n
+        change['md5'] = md5_file(here_file) if here_file.is_file() and change['action'] != 'delete' else prev_md5.get(n, '')
+        changes.append(change)
       write_csv(d.parent / f'zenodo_changes_{d.name}.csv', changes)
       count = {a: sum(1 for c in changes if c['action'] == a) for a in ('keep', 'replace', 'add', 'delete')}
       sent = sum(c['bytes'] for c in changes if c['action'] in ('replace', 'add'))
@@ -1712,11 +1661,8 @@ def finish_records(dirs, previous=None, supplement=None):
 
 
 def sums(args):
-  previous, supplement = getattr(args, 'previous', None), getattr(args, 'supplement', None)
-  if supplement:
-    (pathlib.Path(args.out) / SUPPLEMENT_RECORD).mkdir(parents=True, exist_ok=True)
-  return finish_or_refuse(sorted(d for d in pathlib.Path(args.out).iterdir() if d.is_dir() and d.name in RECORDS), previous,
-                          supplement)
+  return finish_or_refuse(sorted(d for d in pathlib.Path(args.out).iterdir() if d.is_dir() and d.name in RECORDS),
+                          getattr(args, 'previous', None))
 
 
 def verify(args):
@@ -1910,7 +1856,6 @@ def main():
                  'that archive is built; "none" for a test build without it)')
   p.add_argument('--allow_incomplete_inputs_check', action='store_true',
                  help='test subsets only: accept a check-inputs run that found processes without a data JSON')
-  p.add_argument('--supplement', help=f'the paper\'s supplement, a PDF named {SUPPLEMENT_NAME}, copied into {SUPPLEMENT_RECORD}')
   p = sub.add_parser('check-inputs')
   p.add_argument('--root', required=True)
   p.add_argument('--repo', default=str(REPO))
@@ -1936,7 +1881,6 @@ def main():
   p = sub.add_parser('sums')
   p.add_argument('--out', required=True)
   p.add_argument('--previous', help='the previous version (incremental build): keep its files that are not rebuilt')
-  p.add_argument('--supplement', help=f'the paper\'s supplement, a PDF named {SUPPLEMENT_NAME}, copied into {SUPPLEMENT_RECORD}')
   p = sub.add_parser('verify')
   p.add_argument('--out', required=True)
   p.add_argument('--previous', help='the previous version: files listed but not here must be its, unchanged')

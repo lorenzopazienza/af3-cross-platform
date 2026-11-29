@@ -1,9 +1,10 @@
 # Licences of the third-party data in records R1 and R2
 
-Prepared on 2026-11-08 from the pages cited below; extended on 2026-11-17 to freeze `4ec185c5` (follow-ups 13 to 16,
-`memlimit_ah`, `warm_th`), with the open point on the XLA dumps of follow-up 16 (last section), and on 2026-11-18 to the
-copy of the code in R1. This table says what each source states; it is not legal advice. "Unclear"
-means the source does not settle the point, and no guess is made.
+Prepared on 2026-11-08 from the pages cited below. Extended on 2026-11-17 to freeze `4ec185c5` (follow-ups 13 to 16,
+`memlimit_ah`, `warm_th`), on 2026-11-18 to the copy of the code in R1, and on 2026-11-30 to version 2 of the records
+(follow-ups 17 to 21, which ran on the inputs of the main study, and the post hoc analyses made after version 1). This
+table says what each source states. It is not legal advice. "Unclear" means the source does not settle the point, and no
+guess is made.
 
 "Derived alignments" asks whether alignments computed against the source may be redistributed. No source below speaks of
 alignments by name. The column gives what follows from the licence text: CC0 places no condition, and CC BY 4.0 allows
@@ -29,17 +30,16 @@ sharing and adaptation with attribution.
 | Chemical Component Dictionary (CCD) | ligand codes in targets and inputs; ligand definitions inside the AlphaFold 3 outputs and features | **unclear**: the CCD page states no licence, and the wwPDB statement covers "data files contained in the PDB archive" without naming the CCD. CC0 is the likely reading, supported only by a mailing-list message | https://www.wwpdb.org/data/ccd, https://www.wwpdb.org/about/usage-policies | not applicable | requested on the page: Westbrook, J. D. et al. *Bioinformatics* (2015), https://doi.org/10.1093/bioinformatics/btu789 |
 | AlphaFold 3 outputs (predicted structures, confidences, ranking scores, embeddings, feature arrays of follow-up 5, data-pipeline results of follow-up 6, layer captures of follow-up 13) and what derives from them | record R2 | AlphaFold 3 Output Terms of Use: non-commercial use only; no training of similar structure-prediction models; conspicuous notice; no additional or conflicting terms; citation | https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md | not applicable | required: Abramson, J. et al. *Nature* 630, 493-500 (2024) |
 
-## The licence line of each archive (proposal)
+## The licence line of each archive
 
 | record | archives | licence line |
 |---|---|---|
 | R1 | `inputs_targets_manifests.tar.gz`, `inputs_repl_large.tar.gz` | CC BY 4.0, with attribution of the ColabFold databases, UniProt, PoseBusters and Runs N' Poses; PDB data CC0 1.0 |
-| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
-| R1 | `code_alphafold-on-tpu_zenodo-v1.tar.gz` (the copy of the code, without `paper/assets/`) | MIT, as in the repository (`LICENSE` in the archive); the files `NOTICE` lists, copied from github.com/lorenzopazienza/alphafold-tpu-benchmark, under that repository's MIT licence (Lorenzo Pazienza and Ihab El Bani, `LICENSES/MIT-alphafold-tpu-benchmark` in the archive); the lines of AlphaFold 3's `run_alphafold.py` that `af3_tpu/af3_tpu.patch` carries, under the Apache License 2.0 (`LICENSES/Apache-2.0` in the archive). It holds no AlphaFold 3 output file and no model parameters |
+| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `session_records_followups1721.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, `outside_freeze_records_followups1721.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
+| R1 | `code_alphafold-on-tpu_zenodo-v2.tar.gz` (the copy of the code, without `paper/assets/`) | MIT, as in the repository (`LICENSE` in the archive); the files `NOTICE` lists, copied from github.com/lorenzopazienza/alphafold-tpu-benchmark, under that repository's MIT licence (Lorenzo Pazienza and Ihab El Bani, `LICENSES/MIT-alphafold-tpu-benchmark` in the archive); the lines of AlphaFold 3's `run_alphafold.py` that `af3_tpu/af3_tpu.patch` carries, under the Apache License 2.0 (`LICENSES/Apache-2.0` in the archive). It holds no AlphaFold 3 output file and no model parameters |
 | R2 | `inputs_official_pipeline.tar.gz`, `nas_naspaz8-af3_run1.tar.gz`, `nas_naspaz6-af3_run1.tar.gz`, `nas_naspaz8-af3_run2.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The databases behind the alignments are attributed in R2's README: UniRef90, UniProt and small BFD (modified by Google DeepMind), CC BY 4.0 at their sources; MGnify and the PDB, CC0 1.0 |
-| R2 | `hlo_xla_dumps.tar.gz` (proposal, pending Lorenzo's decision: last section) | AlphaFold 3 Output Terms of Use, no Creative Commons; the archive also carries the Apache License 2.0 of AlphaFold 3's code it is compiled from |
+| R2 | `hlo_xla_dumps.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The archive also carries the Apache License 2.0 of AlphaFold 3's code the dumps are compiled from (last section). |
 | R2 | every other archive, including `af3_feat_features.tar.gz` and `analysis_outputs.tar.gz` (with the paper's `paper/assets/`) | AlphaFold 3 Output Terms of Use, no Creative Commons |
-| R2 | `Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf` (plain file: the paper's supplementary material, whose tables and figures are computed from AlphaFold 3 outputs) | AlphaFold 3 Output Terms of Use, no Creative Commons, as `analysis_outputs.tar.gz` |
 
 Record R1 as a whole carries CC BY 4.0 on Zenodo, which has one licence field per record: CC0 data can be redistributed inside
 it, and every CC BY 4.0 source is attributed in its README. Record R2 carries a custom licence on Zenodo, title "AlphaFold 3 Output
@@ -70,7 +70,7 @@ The AlphaFold 3 Output Terms apply to these files as AlphaFold 3 output. They do
    official parameters, as the embeddings of follow-up 2 are: Output. They are not released (decision of 2026-11-17: with them
    R2 would pass 50 GB); if they ever are, it is in a record under the Output Terms, unmodified.
 
-## XLA dumps of follow-up 16: proposal (2026-11-17), for Lorenzo to decide
+## XLA dumps of follow-up 16
 
 What they are: 21,696 text files that XLA wrote while JAX compiled AlphaFold 3's model on the v5e and the v6e (HLO and MLIR
 text before and after optimisation, buffer assignment, memory and live-range reports, compiler options and flags; 1.28 GB raw,
@@ -86,32 +86,25 @@ ones); the hex-encoded constants of the MLIR files total 80,384 bytes in all and
 resource blob. `release.py` refuses any dump file with more than 65,536 characters of printed constants or with a resource
 blob, so the VM build repeats the check. They are not predictions or confidences either.
 
-The licences that could apply:
+How they are licensed: the dumps are in record R2 from version 1 (25 November 2026), as AlphaFold 3 Output, under and
+subject to the AlphaFold 3 Output Terms of Use. The Terms define Output as "the structure predictions and all related
+information provided by AlphaFold 3", and "AlphaFold 3" as the AlphaFold 3 Code and Model Parameters. The dumps are written
+while AlphaFold 3 runs with the official parameters, so they are treated as Output, as the data-pipeline results of follow-up
+6 are (choice 1 above). The Terms do not name compiler dumps, so this is a reading, the more restrictive one.
 
-- **AlphaFold 3's code, Apache License 2.0** (https://github.com/google-deepmind/alphafold3/blob/main/LICENSE): the dumps
-  are a compiled form of that code. Apache 2.0 allows redistribution of derivative works, in any medium, with a copy of the
-  licence, the notices, and a statement of changes, and allows adding other terms for the derivative as a whole (section 4).
-  The archive carries the licence text (`LICENSE_ALPHAFOLD3_CODE_APACHE-2.0.txt`, from `LICENSES/Apache-2.0` in the
-  repository) and `NOTICE_XLA_DUMPS.txt` (what the files are, the copyright of the code, the redaction of home paths).
-- **AlphaFold 3 Output Terms of Use**: Output is "the structure predictions and all related information provided by
-  AlphaFold 3", and "AlphaFold 3" is the Code and the Model Parameters. The dumps are written while AlphaFold 3 runs with the
-  official parameters, so the reading of decision (5) of 2026-11-08 (the data-pipeline results, made by the Code alone,
-  treated as Output) reaches them too; the Terms do not name compiler dumps, so this is a reading, the more restrictive one.
-- **The model parameters' terms** (`WEIGHTS_TERMS_OF_USE.md`): not engaged, since no parameter value is in the files; parameter
-  names and shapes are also in the open-source code.
-- **XLA (Apache License 2.0) and libtpu**: the compilers that wrote the files; the TPU dumps after code generation reflect
-  libtpu's choices (layouts, fusion). Neither licence speaks of compiler output; no restriction found, not checked further.
+Like every archive of R2, `hlo_xla_dumps.tar.gz` holds `LEGALLY_BINDING_TERMS_OF_USE.txt` and `OUTPUT_TERMS_OF_USE.md`. It
+also holds the text of the Apache License 2.0 of AlphaFold 3's code (`LICENSE_ALPHAFOLD3_CODE_APACHE-2.0.txt`, from
+https://github.com/google-deepmind/alphafold3/blob/main/LICENSE) and `NOTICE_XLA_DUMPS.txt` (what the files are, the
+copyright of the code, the redaction of home paths). The dumps are a compiled form of that code, and section 4 of the Apache
+License 2.0 asks that the licence and the notices go with a derivative work.
 
-Options:
+The Apache License 2.0 covers AlphaFold 3's code. It grants no use of these files beyond what the Output Terms allow, and
+the Output Terms govern the files as released in this record.
 
-1. **R2, under the Output Terms, with the Apache 2.0 text and notice inside the archive (proposed, and what `release.py`
-   builds now: `HLO_DUMPS_RECORD = 'R2'`).** Consistent with decision (5); costs 2 of R2's files and about 0.16 GB; a user who
-   reads the dumps for the compiled program alone is bound by the non-commercial terms, which Apache 2.0 allows a
-   distributor to add.
-2. **R1, under CC BY 4.0 for our part and Apache 2.0 for the code they derive from** (the same licence text and notice inside
-   the archive). Fewer restrictions, closer to what the files are (a compiled program, not a prediction); it departs from the
-   reading of decision (5), and R1 would no longer hold only CC BY 4.0 material. To choose it, set
-   `HLO_DUMPS_RECORD = 'R1'` in `release.py` and move the row of `hlo_xla_dumps.tar.gz` from R2's README to R1's.
+The terms of the model parameters (`WEIGHTS_TERMS_OF_USE.md`) are not engaged, since no parameter value is in the files.
+Parameter names and shapes are also in the open-source code. XLA (Apache License 2.0) and libtpu are the compilers that
+wrote the files, and the TPU dumps after code generation reflect libtpu's choices (layouts, fusion). Neither licence speaks
+of compiler output.
 
-Either way the dumps are released as recorded, with home paths replaced by `/home/<user>` (about 6,600 files, one row each
-in `REDACTIONS.tsv`).
+The dumps are released as recorded, with home paths replaced by `/home/<user>` (about 6,600 files, one row each in
+`REDACTIONS.tsv`).

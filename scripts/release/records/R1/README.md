@@ -1,9 +1,11 @@
 # AlphaFold3 on TPU and GPU: inputs, targets, manifests, data freeze and run records
 
 Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@gmail.com.
-Paper: see the related identifiers of this Zenodo record (arXiv preprint and conference version, added when available). Companion record with the AlphaFold3 outputs, the results of its data pipeline and the
-follow-up 6 deliveries: 10.5281/zenodo.24057544. This record: 10.5281/zenodo.24057470. Code: https://github.com/lorenzopazienza/af3-cross-platform, the repository commit tagged zenodo-v1.
-A copy of that commit is in this record (`code_alphafold-on-tpu_zenodo-v1.tar.gz`).
+Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 2 of this record, which goes with version 2 of
+the preprint (arXiv:2611.34462v2). Companion record with the AlphaFold3 outputs, the results of its data pipeline and the follow-up 6
+deliveries: 10.5281/zenodo.24057543 (all versions). This record: 10.5281/zenodo.24057469 (all versions). Version 1 of this
+record is 10.5281/zenodo.24057470 (below). Code: https://github.com/lorenzopazienza/af3-cross-platform, the repository commit tagged zenodo-v2.
+A copy of that commit is in this record (`code_alphafold-on-tpu_zenodo-v2.tar.gz`).
 
 Pre-registration (OSF): project https://osf.io/qtz3v; the main study's registration https://osf.io/fegsy; the addenda
 of follow-up 10 (https://osf.io/nsbgp), 11 (https://osf.io/64bpy), 13 (https://osf.io/c4kh7), 14 (https://osf.io/eafkx),
@@ -31,7 +33,7 @@ on the A100 and H100 (`memlimit_ah`) and of the warm cost on the L4 Triton arm a
 | `outside_freeze_records.tar.gz` | from the results bucket: the launcher and session records of the sessions of follow-ups 3 to 12 outside the freeze (smoke tests, Spot preemptions, interruptions, relaunched-over sessions, `eigen_check`, and attempts of follow-ups 6 to 12 that created no VM). Their AlphaFold3 outputs are not released and enter no analysis. `OUTSIDE_SESSIONS.csv` maps each session to the row of section 10 of the analysis plan that explains it |
 | `outside_freeze_records_followups1316.tar.gz` | the same for follow-ups 13 to 16 (247 sessions: Spot preemptions, setup failures, a first LG session whose processes all failed, and attempts that created no VM), each mapped by `OUTSIDE_SESSIONS.csv` to its row |
 | `outside_freeze_records_followups1721.tar.gz` | the same for follow-ups 17 to 21 (882 sessions: the smoke test of follow-up 18, Spot VMs lost during the run, a run stopped at its deadline after a slow setup, and attempts that created no VM), each mapped by `OUTSIDE_SESSIONS.csv` to its row |
-| `code_alphafold-on-tpu_zenodo-v1.tar.gz` | a copy of the code: the files of the repository commit tagged `zenodo-v1`, under `alphafold-on-tpu-zenodo-v1/`, read with `git archive` and packaged byte for byte, never redacted (the harness, the analyses, the pre-registered plan `notes/analysis_plan.md`, the freeze and release scripts, the generators of the paper's tables and figures; the text of the paper is on arXiv). `paper/assets/` is left out: its tables and figures are computed from AlphaFold 3 outputs, so they are in record R2 (`analysis_outputs.tar.gz`, from the same commit). `CODE_COMMIT.txt` gives the full commit hash. MIT licence (`LICENSE` inside); the files `NOTICE` lists come from github.com/lorenzopazienza/alphafold-tpu-benchmark under its MIT licence (`LICENSES/MIT-alphafold-tpu-benchmark` inside), and the AlphaFold 3 lines of `af3_tpu/af3_tpu.patch` stay under the Apache License 2.0 (`LICENSES/Apache-2.0` inside) |
+| `code_alphafold-on-tpu_zenodo-v2.tar.gz` | a copy of the code: the files of the repository commit tagged `zenodo-v2`, under `alphafold-on-tpu-zenodo-v2/`, read with `git archive` and packaged byte for byte, never redacted (the harness, the analyses, the pre-registered plan `notes/analysis_plan.md`, the freeze and release scripts, the generators of the paper's tables and figures; the text of the paper is on arXiv). `paper/assets/` is left out: its tables and figures are computed from AlphaFold 3 outputs, so they are in record R2 (`analysis_outputs.tar.gz`, from the same commit). `CODE_COMMIT.txt` gives the full commit hash. MIT licence (`LICENSE` inside); the files `NOTICE` lists come from github.com/lorenzopazienza/alphafold-tpu-benchmark under its MIT licence (`LICENSES/MIT-alphafold-tpu-benchmark` inside), and the AlphaFold 3 lines of `af3_tpu/af3_tpu.patch` stay under the Apache License 2.0 (`LICENSES/Apache-2.0` inside) |
 | `REDACTIONS.tsv` (plain file) | every file packaged with a redaction: for each, the archive, the path, the SHA-256 of the original and of the released copy, and what was replaced, never the value. Every other file is packaged byte for byte as recorded |
 | `LICENCES.md` (plain file) | every third-party source, its licence, the official page, and the licence line of each archive |
 | `release_*` (plain files; a Zenodo record has no folders) | `release_release.py` (inventory, privacy scan, layout, input check, archive building and verification), `release_RUNBOOK.md` (how the archives were built), the bucket inventory, the layout, the lists of excluded sessions and files, `release_SUPERSEDED_SESSIONS.csv` and `release_OUTSIDE_SESSIONS.csv` (each session with its row of section 10), `release_inputs_check.csv` and `release_inputs_check.json` (the check of every `_data.json` against its frozen input, sessions of freeze `68923012`), `release_inputs_check_followups1316.csv` and `.json` (the same check for the 144 sessions added by freeze `4ec185c5`), and `release_inputs_check_followups1721.csv` and `.json` (the same for the 168 sessions added by freeze `d706dffc`) |
@@ -56,6 +58,16 @@ says what each is and where it ran; their file lists are in `freeze.tar.gz`:
 **No model parameters (weights) are included.** The records name the weights file (`af3.bin.zst`) and its SHA-256
 so that a run can be matched to the parameters Google DeepMind distributes; the parameters themselves are available
 only from Google DeepMind (https://github.com/google-deepmind/alphafold3).
+
+## Versions
+
+- Version 1, published on 2026-11-25, DOI 10.5281/zenodo.24057470: the record as built for version 1 of the preprint, with a
+  copy of the code at the commit tagged zenodo-v1 (`code_alphafold-on-tpu_zenodo-v1.tar.gz`). Its companion is version 1
+  of record R2, 10.5281/zenodo.24057544.
+- Version 2, this one: the copy of the code at the commit tagged zenodo-v2 (`code_alphafold-on-tpu_zenodo-v2.tar.gz`)
+  replaces the copy of version 1, which stays in version 1. `README.md`, `LICENCES.md`, `release_release.py`,
+  `release_RUNBOOK.md`, the layout (`release_layout.md`, `release_layout.csv`) and `SHA256SUMS` are updated. No session, input, freeze or run record changed: every other archive
+  is the file of version 1, with the same SHA-256.
 
 ## Redactions
 
@@ -104,11 +116,11 @@ tar xzf freeze.tar.gz
 shasum -a 256 results/freeze/followups1721_20261125/manifest_sha256.tsv    # must print the data freeze identifier above
 tar xzf inputs_targets_manifests.tar.gz
 shasum -a 256 -c inputs_targets_manifests.tar.gz.sha256
-tar xzf code_alphafold-on-tpu_zenodo-v1.tar.gz
-head -1 CODE_COMMIT.txt                              # the full hash of the commit tagged zenodo-v1
+tar xzf code_alphafold-on-tpu_zenodo-v2.tar.gz
+head -1 CODE_COMMIT.txt                              # the full hash of the commit tagged zenodo-v2
 ```
 
-In a clone of the repository, `git archive --prefix=alphafold-on-tpu-zenodo-v1/` of that commit gives the same files, plus
+In a clone of the repository, `git archive --prefix=alphafold-on-tpu-zenodo-v2/` of that commit gives the same files, plus
 `paper/assets/`.
 
 Each input's SHA-256 is also in its manifest (`input_sha256`), and every run re-checked it before running.

@@ -52,11 +52,14 @@ into `paper/assets/`, checks every input's SHA-256 and writes the derived and re
 
 ## Data
 
-- Record R1, DOI [10.5281/zenodo.24057470](https://doi.org/10.5281/zenodo.24057470), CC BY 4.0: inputs with their
-  alignments, target lists, manifests, the data freeze, session lists and run records, and a copy of this repository at
-  the commit tagged `zenodo-v1`, without `paper/assets/` (in R2, under the AlphaFold 3 Output Terms).
-- Record R2, DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), under the AlphaFold 3 Output Terms
-  of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
+- Record R1, DOI [10.5281/zenodo.24057469](https://doi.org/10.5281/zenodo.24057469) (all versions), CC BY 4.0: inputs
+  with their alignments, target lists, manifests, the data freeze, session lists and run records, and a copy of this
+  repository at the commit tagged `zenodo-v2`, without `paper/assets/` (in R2, under the AlphaFold 3 Output Terms).
+  Version 1, DOI [10.5281/zenodo.24057470](https://doi.org/10.5281/zenodo.24057470), holds the copy at the commit tagged
+  `zenodo-v1`.
+- Record R2, DOI [10.5281/zenodo.24057543](https://doi.org/10.5281/zenodo.24057543) (all versions), under the AlphaFold 3
+  Output Terms of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
+  Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544).
 - The layer captures of follow-up 13, and the full confidences and `*_data.json` of follow-ups 17 to 21 (except the 20
   processes of follow-up 17's check 5, in R2), are in neither record. The freeze manifest lists them with their SHA-256;
   they are available on request.

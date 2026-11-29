@@ -112,8 +112,7 @@ def _session(root, name='S_l4_main_g_01', weights=None, data=None):
 def _args(root, out, **kw):
   return types.SimpleNamespace(root=str(root), repo=str(root.parent / 'repo'), out=str(out), archives=kw.get('archives'),
                                sessions=kw.get('sessions'), allow_incomplete_inputs_check=False,
-                               paper_ref=kw.get('paper_ref', 'none'), code_ref=kw.get('code_ref', 'none'),
-                               supplement=kw.get('supplement'))
+                               paper_ref=kw.get('paper_ref', 'none'), code_ref=kw.get('code_ref', 'none'))
 
 
 def _passed_check(root, out):
@@ -846,13 +845,17 @@ def test_vm_steps_script_is_valid_and_copies_outputs_only_for_released_sessions(
     assert not re.fullmatch(pattern, f'r/{name}')
 
 
-DOI = {'R1': '10.5281/zenodo.24057470', 'R2': '10.5281/zenodo.24057544'}
-TAG = 'zenodo-v1'   # the repository tag of this release, moved from the first build's commit (366159b) to the release commit
+DOI = {'R1': '10.5281/zenodo.24057470', 'R2': '10.5281/zenodo.24057544'}           # version 1 of each record
+CONCEPT_DOI = {'R1': '10.5281/zenodo.24057469', 'R2': '10.5281/zenodo.24057543'}   # every version of each record
+TAG_V1 = 'zenodo-v1'   # the tag of version 1 (2026-11-25), moved from the first build's commit (366159b) to its release commit
+TAG = 'zenodo-v2'      # the tag of version 2 of the records (RUNBOOK.md, Part D)
+ARXIV = 'arXiv:2611.34462'
 # The OSF registrations: the project, the main study and the addenda of follow-ups 10, 11 and 13 to 21.
 OSF = ['https://osf.io/qtz3v', 'https://osf.io/fegsy', 'https://osf.io/nsbgp', 'https://osf.io/64bpy', 'https://osf.io/c4kh7',
        'https://osf.io/eafkx', 'https://osf.io/h9yw8', 'https://osf.io/hcxm7', 'https://osf.io/x4hry', 'https://osf.io/mq8fh',
        'https://osf.io/4cbgf', 'https://osf.io/hjf8z', 'https://osf.io/ctv2d']
-PAPER_POINTER = 'Paper: see the related identifiers of this Zenodo record (arXiv preprint and conference version, added when available).'
+PAPER_POINTER = f'Paper: {ARXIV} (https://arxiv.org/abs/2611.34462).'
+SUPPLEMENT_SENTENCE = f"The paper's supplementary material is appended to the paper on arXiv ({ARXIV})."
 # The relations of Zenodo's deposit metadata reference (developers.zenodo.org, read on 2026-11-08); isRelatedTo is not one.
 ZENODO_RELATIONS = {'isCitedBy', 'cites', 'isSupplementTo', 'isSupplementedBy', 'isContinuedBy', 'continues', 'isDescribedBy',
                     'describes', 'hasMetadata', 'isMetadataFor', 'isNewVersionOf', 'isPreviousVersionOf', 'isPartOf', 'hasPart',
@@ -864,8 +867,17 @@ ZENODO_RELATIONS = {'isCitedBy', 'cites', 'isSupplementTo', 'isSupplementedBy', 
 def test_runbook_tags_the_build_and_fills_in_no_paper_field():
   text = (release.HERE / 'RUNBOOK.md').read_text()
   flat = ' '.join(text.split())
-  assert f'git tag -f -a {TAG} -m "Zenodo release, freeze 4ec185c5, arXiv version"' in text and f'git push origin {TAG}' in text
-  assert 'build from that tag' in flat and f'--code_ref {TAG} --paper_ref {TAG}' in text
+  assert f'git tag -f -a {TAG_V1} -m "Zenodo release, freeze 4ec185c5, arXiv version"' in text and f'git push origin {TAG_V1}' in text
+  assert 'build from that tag' in flat and f'--code_ref {TAG_V1} --paper_ref {TAG_V1}' in text
+  part_d = text.split('# Part D.')[1]
+  assert f'git tag -a {TAG} -m ' in part_d and f'git push origin {TAG}' in part_d
+  assert f'--code_ref {TAG} --paper_ref {TAG}' in part_d and '--previous results/release/build_20261125' in part_d
+  assert '--supplement' not in part_d
+  # the only cloud command of version 2 is the read-only listing of the bucket, after the tag and before the rebuild
+  assert [l for l in part_d.splitlines() if 'gcloud' in l] == [
+      "gcloud storage ls -l -r 'gs://af2-tpu-benchmark-af3-results/af3/**' > results/release/inventory/bucket_listing.txt"]
+  assert part_d.index('git tag -a zenodo-v2') < part_d.index('gcloud storage ls') < part_d.index('--code_ref zenodo-v2')
+  assert 'lists_zenodo_v1' in part_d and 'compute instances' not in part_d
   assert 'zenodo-4ec185c5' not in text and 'paper-arxiv-v1' not in text
   assert 'TITLE=' not in text and '<paper' not in text and '<arXiv' not in text and 'angle bracket' not in text and 'placeholder' not in text
   assert 'added later as related works ("is supplement to")' in flat and 'no new version needed' in flat
@@ -897,14 +909,18 @@ def test_zenodo_metadata(record):
   address = release.EMAIL.findall(m['notes'].encode())
   assert len(address) == 1 and hashlib.sha256(address[0]).hexdigest() == release.CONTACT_SHA256
   assert 'github.com/lorenzopazienza/af3-cross-platform' in str(m['related_identifiers'])
-  assert 'arXiv' not in str(m['related_identifiers']) and PAPER_POINTER in m['description']   # added on Zenodo when available
   assert not re.search(r'<paper|&lt;paper|<arXiv|<commit', json.dumps(m))
   other = 'R2' if record == 'R1' else 'R1'
   links = {r['identifier']: r['relation'] for r in m['related_identifiers']}
-  assert links[DOI[other]] == {'R1': 'isSourceOf', 'R2': 'isDerivedFrom'}[record]
+  assert links[CONCEPT_DOI[other]] == {'R1': 'isSourceOf', 'R2': 'isDerivedFrom'}[record]
+  assert links[ARXIV] == 'isSupplementTo' and m['version'] == 'v2'
+  assert [r['resource_type'] for r in m['related_identifiers'] if r['identifier'] == ARXIV] == ['publication-preprint']
   assert set(links.values()) <= ZENODO_RELATIONS
   assert '<DOI of record' not in str(m) and '&lt;DOI' not in str(m)
-  assert release.FREEZE_ID in m['description'] and DOI[other] in m['description'] and '607 sessions' in m['description']
+  assert release.FREEZE_ID in m['description'] and CONCEPT_DOI[other] in m['description'] and '607 sessions' in m['description']
+  assert f'tagged {TAG}' in m['description'] and 'version 2' in m['description'] and ARXIV in m['description']
+  assert f'version 2 of the preprint ({ARXIV}v2)' in m['description'] and 'announced' not in m['description']
+  assert not re.search(r'December 2026', m['description'])   # the date arXiv shows for v2 is its submission date
   for url in OSF:
     assert links[url] == 'isDocumentedBy', url
 
@@ -912,11 +928,12 @@ def test_zenodo_metadata(record):
 @pytest.mark.parametrize('record', ['R1', 'R2'])
 def test_readme_carries_the_decisions(record):
   text = (release.HERE / 'records' / record / 'README.md').read_text()
-  for needed in (release.FREEZE_ID, '0009-0006-1687-0125', DOI['R1'], DOI['R2'], 'REDACTIONS.tsv', 'LICENCES.md',
-                 '607 sessions', *OSF):
+  for needed in (release.FREEZE_ID, '0009-0006-1687-0125', DOI['R1'], DOI['R2'], CONCEPT_DOI['R1'], CONCEPT_DOI['R2'],
+                 'REDACTIONS.tsv', 'LICENCES.md', '607 sessions', *OSF):
     assert needed in text
   assert '<DOI of record' not in text
   assert PAPER_POINTER in text and f'af3-cross-platform, the repository commit tagged {TAG}.' in text
+  assert '## Versions' in text and TAG_V1 in text.split('## Versions')[1]
   assert 'DRAFT' not in text and 'not yet published' not in text and 'angle brackets' not in text
   assert not re.search(r'<paper|<arXiv|<commit', text)
   address = release.EMAIL.findall(text.encode())
@@ -1280,8 +1297,12 @@ def _code_build(tmp_path, monkeypatch, repo, ref):
 
 
 def test_code_archive_spec():
-  assert ('R1', release.CODE_ARCHIVE, 'git', [release.CODE_TAG]) in release.ARCHIVES
-  assert release.CODE_ARCHIVE == 'code_alphafold-on-tpu_zenodo-v1.tar.gz' and release.CODE_PREFIX == 'alphafold-on-tpu-zenodo-v1/'
+  assert ('R1', release.CODE_ARCHIVE, 'git', [release.CODE_TAG]) in release.ARCHIVES and release.CODE_TAG == TAG
+  assert release.CODE_ARCHIVE == 'code_alphafold-on-tpu_zenodo-v2.tar.gz' and release.CODE_PREFIX == 'alphafold-on-tpu-zenodo-v2/'
+  assert release.BATCH_OF[release.CODE_ARCHIVE] == TAG
+  # version 1's code archive is not an archive of this version: a later version deletes it from R1
+  assert not release.keepable('R1', 'code_alphafold-on-tpu_zenodo-v1.tar.gz')
+  assert not release.keepable('R1', 'code_alphafold-on-tpu_zenodo-v1.tar.gz.sha256')
   assert release.BUILT_ON[release.CODE_ARCHIVE] == 'laptop' and release.CODE_ARCHIVE not in release.FIRST_BUILD_ARCHIVES
   assert release.CODE_EXCLUDES == ('paper/assets',)
 
@@ -1294,17 +1315,17 @@ def test_code_archive_is_the_tagged_commit(tmp_path, monkeypatch):
   commit = release.git_commit(repo, release.CODE_TAG)
   with tarfile.open(archive) as t:
     members = {m.name: m for m in t}
-    assert t.extractfile('alphafold-on-tpu-zenodo-v1/README.md').read() == b'# code\n'     # committed, not the change
+    assert t.extractfile(release.CODE_PREFIX + 'README.md').read() == b'# code\n'     # committed, not the change
     text = t.extractfile('CODE_COMMIT.txt').read().decode()
-  assert sorted(members) == sorted(['CODE_COMMIT.txt', 'alphafold-on-tpu-zenodo-v1/README.md',
-                                    'alphafold-on-tpu-zenodo-v1/paper/main.tex', 'alphafold-on-tpu-zenodo-v1/scripts/run.sh']
+  assert sorted(members) == sorted(['CODE_COMMIT.txt', release.CODE_PREFIX + 'README.md',
+                                    release.CODE_PREFIX + 'paper/main.tex', release.CODE_PREFIX + 'scripts/run.sh']
                                    + [release.CODE_PREFIX + n for n in release.CODE_REQUIRED])
-  assert members['alphafold-on-tpu-zenodo-v1/scripts/run.sh'].mode == 0o755
-  assert members['alphafold-on-tpu-zenodo-v1/README.md'].mode == 0o644
+  assert members[release.CODE_PREFIX + 'scripts/run.sh'].mode == 0o755
+  assert members[release.CODE_PREFIX + 'README.md'].mode == 0o644
   assert {m.mtime for m in members.values()} == {release.MTIME}
   assert text.split('\n')[0] == commit and len(commit) == 40 and 'without paper/assets' in text
   man = (tmp_path / 'out' / 'R1' / f'{release.CODE_ARCHIVE}.sha256').read_text()
-  assert f'{hashlib.sha256(b"# code" + bytes([10])).hexdigest()}  alphafold-on-tpu-zenodo-v1/README.md' in man
+  assert f'{hashlib.sha256(b"# code" + bytes([10])).hexdigest()}  ' + release.CODE_PREFIX + 'README.md' in man
   assert release.CODE_ARCHIVE in (tmp_path / 'out' / 'R1' / 'SHA256SUMS').read_text()
   assert not (tmp_path / 'out' / 'R1' / 'REDACTIONS.tsv').exists()
   first = archive.read_bytes()
@@ -1458,7 +1479,9 @@ def test_archives_of_a_batch_and_the_vm_lists(tmp_path, capsys):
   assert capsys.readouterr().out.strip().split(',') == ['outside_freeze_records_followups1721.tar.gz', 'af3_fu17_21.tar.gz',
                                                         'af3_fu17_v6fd_full_outputs.tar.gz']
   release.archives(types.SimpleNamespace(built_on='laptop', batch='followups1721'))
-  assert capsys.readouterr().out.strip() == 'session_records_followups1721.tar.gz,code_alphafold-on-tpu_zenodo-v1.tar.gz'
+  assert capsys.readouterr().out.strip() == 'session_records_followups1721.tar.gz'
+  release.archives(types.SimpleNamespace(built_on='laptop', batch=TAG))
+  assert capsys.readouterr().out.strip() == 'code_alphafold-on-tpu_zenodo-v2.tar.gz'
   release.archives(types.SimpleNamespace(built_on='vm', batch='followups1316,followups1721'))
   assert capsys.readouterr().out.strip().split(',') == vm + ['outside_freeze_records_followups1721.tar.gz',
                                                              'af3_fu17_21.tar.gz', 'af3_fu17_v6fd_full_outputs.tar.gz']
@@ -1487,175 +1510,137 @@ def test_the_records_stay_within_the_limits_with_the_new_archives():
   r1 = sum(1 for a in release.ARCHIVES if a[0] == 'R1')
   r2 = sum(1 for a in release.ARCHIVES if a[0] == 'R2')
   assert (r1, r2) == ({'R2': 14, 'R1': 15}[release.HLO_DUMPS_RECORD], {'R2': 44, 'R1': 43}[release.HLO_DUMPS_RECORD])
-  assert 2 * r1 + release.PLAIN_FILES['R1'] <= release.ZENODO_MAX_FILES and 2 * r2 + release.PLAIN_FILES['R2'] + 1 <= 100
-  assert 2 * r1 + release.PLAIN_FILES['R1'] == 49 and 2 * r2 + release.PLAIN_FILES['R2'] == 93   # with follow-ups 17 to 21
+  assert 2 * r1 + release.PLAIN_FILES['R1'] <= release.ZENODO_MAX_FILES and 2 * r2 + release.PLAIN_FILES['R2'] <= 100
+  # version 1 had 49 and 93 files; version 2 swaps the code archive (R1) and deletes the supplement (R2)
+  assert 2 * r1 + release.PLAIN_FILES['R1'] == 49 and 2 * r2 + release.PLAIN_FILES['R2'] == 92
 
 
-# ---------------------------------------------------------------- the paper's supplement in R2
+# ---------------------------------------------------------------- version 2: the supplement leaves R2 (decision of 2026-11-27)
 
-SUPP = release.SUPPLEMENT_NAME
-
-
-def _pdf(text):
-  """A one-page PDF whose page text is in a Flate stream (as pdflatex writes it), so the raw bytes do not show it."""
-  import zlib
-  content = zlib.compress(b'BT /F1 12 Tf 72 720 Td (' + text + b') Tj ET')
-  objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-          b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-          b'<< /Length %d /Filter /FlateDecode >>\nstream\n' % len(content) + content + b'\nendstream',
-          b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
-  out, offsets = b'%PDF-1.7\n', []
-  for i, o in enumerate(objs, 1):
-    offsets.append(len(out))
-    out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
-  xref = len(out)
-  out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offsets)
-  return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, xref)
+SUPP = 'Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf'   # a plain file of R2 in version 1
 
 
-@pytest.fixture
-def contact():
-  """The real contact address, read from R2's README (the records' READMEs pass the guard with it in the same sums run)."""
-  found = release.find_emails((release.HERE / 'records' / 'R2' / 'README.md').read_bytes())
-  assert len(found) == 1 and hashlib.sha256(found[0]).hexdigest() == release.CONTACT_SHA256
-  return found[0]
+def test_the_supplement_is_a_dropped_file_and_never_kept():
+  assert release.DROPPED_FILES == {'R2': (SUPP,)}
+  assert not release.keepable('R2', SUPP) and not release.keepable('R1', SUPP)
+  assert release.PLAIN_FILES == {'R1': 17 + 2 * len(release.BATCHES), 'R2': 4}
+  assert not hasattr(release, 'SUPPLEMENT_NAME') and not hasattr(release, 'check_supplement')
+  assert release.CONTACT_FILES == {'README.md'}
 
 
-@pytest.fixture(params=['pdftotext', 'no pdftotext'])
-def text_tool(request, monkeypatch):
-  """Every supplement test runs with pdftotext (when installed) and without it (decoded streams only)."""
-  if request.param == 'pdftotext' and not release.shutil.which('pdftotext'):
-    pytest.skip('pdftotext not installed')
-  if request.param == 'no pdftotext':
-    monkeypatch.setattr(release, 'pdf_text', lambda path: None)
-  return request.param
-
-
-def test_supplement_with_another_name_is_refused(tmp_path, contact):
-  p = _file(tmp_path, 'supplement.pdf', _pdf(b'Contact: ' + contact))
-  with pytest.raises(release.Refused, match='must be named'):
-    release.check_supplement(p)
-  assert release.sums(types.SimpleNamespace(out=str(tmp_path / 'out'), previous=None, supplement=str(p))) == 2
-  assert not list((tmp_path / 'out').rglob('*.pdf'))
-
-
-@pytest.mark.parametrize('data', [b'Contact: someone\n', b'', b'%PDF', b'\n%PDF-1.7\n'])
-def test_supplement_that_is_not_a_pdf_is_refused(tmp_path, data):
-  with pytest.raises(release.Refused, match='not a PDF'):
-    release.check_supplement(_file(tmp_path, SUPP, data))
-
-
-def test_supplement_over_the_limit_is_refused(tmp_path, monkeypatch, contact):
-  p = _file(tmp_path, SUPP, _pdf(b'Contact: ' + contact))
-  monkeypatch.setattr(release, 'MAX_MEMBER_BYTES', p.stat().st_size - 1)
-  with pytest.raises(release.Refused, match='over 1 GiB'):
-    release.check_supplement(p)
-
-
-@pytest.mark.parametrize('text', [b'Contact: other@example.org', b'Contact: <C> and other@example.org',
-                                  b'Contact: <C>, again <C>'])
-def test_supplement_with_another_address_is_refused(tmp_path, contact, text_tool, text):
-  p = _file(tmp_path, SUPP, _pdf(text.replace(b'<C>', contact)))
-  assert b'@' not in p.read_bytes()                      # the raw bytes show nothing: the text is in the decoded stream
-  with pytest.raises(release.Refused, match='email address.*in its (decoded streams|text by pdftotext)'):
-    release.check_supplement(p)
-  out = tmp_path / 'out'
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=None, supplement=str(p))) == 2
-  assert not (out / 'R2' / SUPP).exists() and not (out / 'R2' / 'SHA256SUMS').exists()
-
-
-@pytest.mark.parametrize('text,cls', [(b'Built in /Users/someone/paper', 'home_path'),
-                                      (b'see gs://some-other-bucket/x', 'bucket'),
-                                      (b'host 192.168.1.20', 'private_ipv4')])
-def test_supplement_with_other_private_data_is_refused(tmp_path, contact, text_tool, text, cls):
-  with pytest.raises(release.Refused, match=f'{cls if cls != "bucket" else "bucket other"}.*in its'):
-    release.check_supplement(_file(tmp_path, SUPP, _pdf(b'Contact: ' + contact + b'. ' + text)))
-
-
-def test_supplement_with_only_the_contact_is_accepted_and_goes_in_r2(tmp_path, contact, text_tool, capsys):
-  p = _file(tmp_path / 'paper', SUPP, _pdf(b'Contact: ' + contact))
-  views = release.check_supplement(p)
-  assert views[:2] == ['raw bytes', 'decoded streams'] and (views[2:] == ['text by pdftotext']) == (text_tool == 'pdftotext')
-  out = tmp_path / 'out'
-  (out / 'R1').mkdir(parents=True)
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=None, supplement=str(p))) == 0
-  assert (out / 'R2' / SUPP).read_bytes() == p.read_bytes() and not (out / 'R1' / SUPP).exists()
-  sums = dict(reversed(l.split('  ', 1)) for l in (out / 'R2' / 'SHA256SUMS').read_text().splitlines())
-  assert sums[SUPP] == hashlib.sha256(p.read_bytes()).hexdigest()
-  assert SUPP not in (out / 'R1' / 'SHA256SUMS').read_text()
-  assert 'no ' + SUPP not in capsys.readouterr().err
-  assert release.verify(types.SimpleNamespace(out=str(out), previous=None)) == 0
-  # a second sums without --supplement checks the copy again and keeps it
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=None)) == 0
-  assert SUPP in (out / 'R2' / 'SHA256SUMS').read_text()
-
-
-def test_supplement_in_r1_stops_the_build(tmp_path, contact):
-  out = tmp_path / 'out'
-  _file(out / 'R1', SUPP, _pdf(b'Contact: ' + contact))
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=None)) == 2
-
-
-def test_build_checks_the_supplement_before_any_archive(tmp_path, monkeypatch, contact, capsys):
-  monkeypatch.setattr(release, 'unexplained_files', lambda: {})
-  monkeypatch.setattr(release, 'freeze_sessions', lambda: {})
-  root, out = tmp_path / 'af3', tmp_path / 'out'
-  root.mkdir()
-  bad = _file(tmp_path, SUPP, _pdf(b'Contact: other@example.org'))
-  assert release.build(_args(root, out, archives='freeze.tar.gz', supplement=str(bad))) == 2
-  assert f'refused, nothing kept: {SUPP}' in capsys.readouterr().err and not out.exists()
-  good = _file(tmp_path / 'ok', SUPP, _pdf(b'Contact: ' + contact))
-  assert release.build(_args(root, out, archives='freeze.tar.gz', supplement=str(good))) == 0
-  assert (out / 'R2' / SUPP).read_bytes() == good.read_bytes() and SUPP in (out / 'R2' / 'SHA256SUMS').read_text()
-
-
-def test_keepable_keeps_the_supplement_in_r2_only():
-  assert release.keepable('R2', SUPP) and not release.keepable('R1', SUPP)
-  assert release.keepable('R1', 'release_inputs_check.csv') and not release.keepable('R2', 'release_inputs_check.csv')
+def test_the_check_inputs_reports_of_every_batch_are_kept_in_r1():
+  for name in ('release_inputs_check.csv', 'release_inputs_check.json', 'release_inputs_check_followups1316.csv',
+               'release_inputs_check_followups1316.json', 'release_inputs_check_followups1721.csv',
+               'release_inputs_check_followups1721.json'):
+    assert release.keepable('R1', name) and not release.keepable('R2', name), name
   assert not release.keepable('R2', 'README.md') and not release.keepable('R2', 'other.pdf')
 
 
-def test_a_later_version_without_the_option_keeps_the_supplement(tmp_path, contact, capsys):
-  pdf = _pdf(b'Contact: ' + contact)
-  prev = _previous(tmp_path, {'R2': {'af3_main_structures.tar.gz': b'old main', SUPP: pdf, 'README.md': b'r'}})
+def test_a_later_version_deletes_the_supplement(tmp_path, capsys):
+  prev = _previous(tmp_path, {'R2': {'af3_main_structures.tar.gz': b'old main', SUPP: b'%PDF-1.7 old', 'README.md': b'r'},
+                              'R1': {'release_inputs_check_followups1721.csv': b'check', 'README.md': b'r'}})
   out = tmp_path / 'out'
   _file(out / 'R2', 'af3_fu13.tar.gz', b'y')
+  (out / 'R1').mkdir(parents=True)
   assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
-  assert 'no ' + SUPP not in capsys.readouterr().err
-  changes = {r['file']: r['action'] for r in release.csv.DictReader(open(out / 'zenodo_changes_R2.csv'))}
-  assert changes[SUPP] == 'keep'
+  assert 'supplement' not in capsys.readouterr().err
+  changes = {r['file']: r for r in release.csv.DictReader(open(out / 'zenodo_changes_R2.csv'))}
+  assert changes[SUPP]['action'] == 'delete' and changes['af3_main_structures.tar.gz']['action'] == 'keep'
+  assert changes[SUPP]['sha256'] == hashlib.sha256(b'%PDF-1.7 old').hexdigest()
+  assert SUPP not in (out / 'R2' / 'SHA256SUMS').read_text()
+  r1 = {r['file']: r['action'] for r in release.csv.DictReader(open(out / 'zenodo_changes_R1.csv'))}
+  assert r1['release_inputs_check_followups1721.csv'] == 'keep'
   assert release.verify(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
 
 
-def test_a_later_version_with_the_option_adds_the_supplement_and_without_it_warns(tmp_path, contact, capsys):
-  prev = _previous(tmp_path, {'R2': {'af3_main_structures.tar.gz': b'old main', 'README.md': b'r'}})
+@pytest.mark.parametrize('record', ['R1', 'R2'])
+def test_the_supplement_back_in_a_record_stops_sums(tmp_path, record):
   out = tmp_path / 'out'
-  _file(out / 'R2', 'af3_fu13.tar.gz', b'y')
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0     # a warning, not a refusal
-  assert 'no ' + SUPP in capsys.readouterr().err
-  p = _file(tmp_path / 'paper', SUPP, _pdf(b'Contact: ' + contact))
-  assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev), supplement=str(p))) == 0
-  assert 'no ' + SUPP not in capsys.readouterr().err
-  changes = {r['file']: r['action'] for r in release.csv.DictReader(open(out / 'zenodo_changes_R2.csv'))}
-  assert changes[SUPP] == 'add' and changes['af3_main_structures.tar.gz'] == 'keep'
-  assert release.verify(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
+  _file(out / record, SUPP, b'%PDF-1.7\n')
+  assert release.sums(types.SimpleNamespace(out=str(out), previous=None)) == 2
+  assert not (out / record / 'SHA256SUMS').exists()
 
 
-def test_the_supplement_counts_as_a_plain_file_of_r2():
-  r2 = sum(1 for a in release.ARCHIVES if a[0] == 'R2')
-  assert release.PLAIN_FILES == {'R1': 17 + 2 * len(release.BATCHES), 'R2': 5}
-  assert 2 * r2 + release.PLAIN_FILES['R2'] == {'R2': 93, 'R1': 91}[release.HLO_DUMPS_RECORD]
-  assert release.SUPPLEMENT_RECORD == 'R2' and SUPP.endswith('_supplement.pdf')
+def test_the_build_takes_no_supplement_option():
+  for cmd in (['build', '--root', 'r', '--out', 'o', '--supplement', 'x.pdf'], ['sums', '--out', 'o', '--supplement', 'x.pdf']):
+    with pytest.raises(SystemExit):
+      release.sys.argv = ['release.py', *cmd]
+      release.main()
 
 
-def test_the_supplement_is_named_in_r2_only():
+def test_the_records_send_the_reader_to_arxiv_for_the_supplement():
   r2 = (release.HERE / 'records' / 'R2' / 'README.md').read_text()
-  assert f'`{SUPP}`' in r2 and 'Output Terms' in r2.split(f'`{SUPP}`')[2].split('\n')[0]
-  assert SUPP in (release.HERE / 'records' / 'LICENCES.md').read_text()
-  assert SUPP in json.loads((release.HERE / 'records' / 'R2' / 'zenodo.json').read_text())['metadata']['description']
+  head = ' '.join(r2[:r2.index('## Terms of use of this record')].split())
+  assert SUPPLEMENT_SENTENCE in head and SUPP not in r2
+  m2 = json.loads((release.HERE / 'records' / 'R2' / 'zenodo.json').read_text())['metadata']
+  assert SUPPLEMENT_SENTENCE in m2['description'] and SUPP not in m2['description']
+  assert 'Note added on 26 November 2026' not in m2['description']
+  assert SUPP not in (release.HERE / 'records' / 'LICENCES.md').read_text()
   assert 'supplement' not in (release.HERE / 'records' / 'R1' / 'README.md').read_text().lower()
   assert 'supplement' not in json.loads((release.HERE / 'records' / 'R1' / 'zenodo.json').read_text())['metadata']['description'].lower()
 
+
+def test_the_licence_notes_hold_no_open_decision_on_the_dumps():
+  text = (release.HERE / 'records' / 'LICENCES.md').read_text()
+  flat = ' '.join(text.split())
+  for word in ('proposal', 'pending', 'to decide', 'Options', 'HLO_DUMPS_RECORD', 'open point'):
+    assert word not in text, word
+  assert '## XLA dumps of follow-up 16\n' in text and '## The licence line of each archive\n' in text
+  assert ('The Apache License 2.0 covers AlphaFold 3\'s code. It grants no use of these files beyond what the Output Terms '
+          'allow, and the Output Terms govern the files as released in this record.') in flat
+  assert 'on 2026-11-30 to version 2 of the records' in flat and ';' not in text.split('\n\n')[1]
+  row = next(l for l in text.splitlines() if l.startswith('| R2 | `hlo_xla_dumps.tar.gz`'))
+  assert 'AlphaFold 3 Output Terms of Use, no Creative Commons.' in row and 'last section' in row
+  r2 = ' '.join((release.HERE / 'records' / 'R2' / 'README.md').read_text().split())
+  assert ('As released here, the dumps are AlphaFold 3 Output under the Output Terms. The Apache License 2.0 covers the '
+          'code they are compiled from') in r2
+  assert release.HLO_DUMPS_RECORD == 'R2'
+
+
+def test_the_previous_version_can_be_zenodos_own_listing(tmp_path):
+  """Version 1's records (results/release/build_20261125/) hold Zenodo's listing after the upload,
+  zenodo_files_now_<id>.json: sizes as floats and the MD5 as checksum. The changes list carries both hashes."""
+  prev = tmp_path / 'prev'
+  items = {'af3_main_structures.tar.gz': b'old main', 'analysis_outputs.tar.gz': b'old analysis', SUPP: b'%PDF old'}
+  _file(prev / 'R2', 'SHA256SUMS', ''.join(f'{hashlib.sha256(b).hexdigest()}  {n}\n' for n, b in sorted(items.items())).encode())
+  listing = [{'id': 'x', 'filename': n, 'filesize': float(len(b)), 'checksum': hashlib.md5(b).hexdigest()} for n, b in items.items()]
+  listing.append({'filename': 'SHA256SUMS', 'filesize': 300.0, 'checksum': 'abc'})
+  _file(prev, f'zenodo_files_now_{release.ZENODO_IDS["R2"]}.json', json.dumps(listing).encode())
+  got = release.load_previous(prev, 'R2')
+  assert got['af3_main_structures.tar.gz'] == (hashlib.sha256(b'old main').hexdigest(), 8) and got['SHA256SUMS'] == (None, 300)
+  out = tmp_path / 'out'
+  (out / 'R2').mkdir(parents=True)
+  release.write_archive(out / 'R2' / 'analysis_outputs.tar.gz', [], [('results/analysis/y/log', b'new\n')])
+  assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
+  rows = {r['file']: r for r in release.csv.DictReader(open(out / 'zenodo_changes_R2.csv'))}
+  new = (out / 'R2' / 'analysis_outputs.tar.gz').read_bytes()
+  assert rows['analysis_outputs.tar.gz']['action'] == 'replace'
+  assert rows['analysis_outputs.tar.gz']['md5'] == hashlib.md5(new).hexdigest()
+  assert rows['analysis_outputs.tar.gz']['sha256'] == hashlib.sha256(new).hexdigest()
+  assert rows['af3_main_structures.tar.gz']['action'] == 'keep'
+  assert rows['af3_main_structures.tar.gz']['md5'] == hashlib.md5(b'old main').hexdigest()      # from Zenodo's listing
+  assert rows[SUPP]['action'] == 'delete' and rows[SUPP]['md5'] == hashlib.md5(b'%PDF old').hexdigest()
+  assert rows['SHA256SUMS']['md5'] == hashlib.md5((out / 'R2' / 'SHA256SUMS').read_bytes()).hexdigest()
+  assert int(rows['af3_main_structures.tar.gz']['bytes']) == 8
+  (prev / f'zenodo_files_now_{release.ZENODO_IDS["R2"]}.json').unlink()
+  with pytest.raises(release.Refused, match='zenodo_files_'):
+    release.load_previous(prev, 'R2')
+
+
+def test_version_1_records_are_a_valid_previous():
+  """The real records of version 1, when this checkout has them (results/ is not committed)."""
+  prev = release.REPO / 'results' / 'release' / 'build_20261125'
+  if not prev.is_dir():
+    pytest.skip('no results/release/build_20261125 here')
+  r1, r2 = release.load_previous(prev, 'R1'), release.load_previous(prev, 'R2')
+  assert len(r1) == 49 and len(r2) == 93 and None not in {size for _, size in [*r1.values(), *r2.values()]}
+  assert 'code_alphafold-on-tpu_zenodo-v1.tar.gz' in r1 and SUPP in r2
+  dropped = sorted(n for n in r2 if n != 'SHA256SUMS' and not release.keepable('R2', n) and n not in ('README.md',
+                   'LICENCES.md', 'REDACTIONS.tsv'))
+  assert dropped == [SUPP]
+  gone = sorted(n for n in r1 if n != 'SHA256SUMS' and not release.keepable('R1', n) and not n.startswith('release_')
+                and n not in ('README.md', 'LICENCES.md', 'REDACTIONS.tsv'))
+  assert gone == ['code_alphafold-on-tpu_zenodo-v1.tar.gz', 'code_alphafold-on-tpu_zenodo-v1.tar.gz.sha256']
 
 
 def test_fu17_full_outputs_select_the_20_processes_of_check_5(tmp_path):
@@ -1686,7 +1671,7 @@ def test_fu17_full_outputs_select_the_20_processes_of_check_5(tmp_path):
   light = [m for m, _ in release.members(specs['af3_fu17_21.tar.gz'], root, tmp_path, None, kinds_of, {})]
   assert len(light) == 6 and not [m for m in light if m.endswith(('_data.json', '/' + pilot[0] + '_confidences.json'))]
   assert specs['af3_fu17_21.tar.gz'][2] == ['dtp', 'tri', 'rcf', 'aut', 'xvm'] and specs['af3_fu17_21.tar.gz'][0] == 'R2'
-  assert release.BATCH_OF['af3_fu17_21.tar.gz'] == release.BATCH_OF[release.CODE_ARCHIVE] == 'followups1721'
+  assert release.BATCH_OF['af3_fu17_21.tar.gz'] == 'followups1721' and release.BATCH_OF[release.CODE_ARCHIVE] == TAG
 
 
 def test_fu1721_sessions_outside_the_freeze_map_to_their_rows():

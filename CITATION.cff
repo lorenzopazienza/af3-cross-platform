@@ -10,7 +10,7 @@ authors:
     orcid: "https://orcid.org/0009-0006-1687-0125"
 license: MIT
 repository-code: "https://github.com/lorenzopazienza/af3-cross-platform"
-version: zenodo-v1
+version: zenodo-v2
 preferred-citation:
   type: article
   title: "Same Seed, Different Top Prediction: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs"
