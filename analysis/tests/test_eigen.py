@@ -26,8 +26,11 @@ def describe(path, platform):
 def test_followups_7_to_12_and_the_check_take_the_archive_and_nothing_else_does():
   with_key = sorted(p for p in PLANS.rglob('*.yaml') if 'eigen_source:' in p.read_text())
   folders = {p.parent.name for p in with_key}
-  assert folders == {'seeds', 'sw', 'h100', 'sw_smoke', 'h100_smoke', 'eigen_check', 'repl', 'prec5', 'large', 'why', 'memlimit_ah', 'warm_th', 'f32', 'rcx', 'hlo', 'dtp', 'tri', 'tri_smoke', 'rcf', 'aut', 'xvm'}
+  assert folders == {'seeds', 'sw', 'h100', 'sw_smoke', 'h100_smoke', 'eigen_check', 'repl', 'prec5', 'large', 'why', 'memlimit_ah', 'warm_th', 'f32', 'rcx', 'hlo', 'dtp', 'tri', 'tri_smoke', 'rcf', 'aut', 'xvm', 'tdt', 'tdt_smoke', 'feh', 'trf', 'trf_smoke', 'rch', 'rcc', 'rco'}
   for p in with_key:
+    if 'featurise_only: true' in p.read_text():   # follow-up 23: featurisation only, on a CPU host
+      assert describe(p, 'cpu')['eigen_source'] == 'archive', p
+      continue
     platform = next(iter(run_plan.read_configs(p)['configs']))
     if p.parent.name in ('repl', 'large'):   # their manifests exist once the follow-up 11 and 10 inputs are built
       assert 'eigen_source: archive\n' in p.read_text(), p

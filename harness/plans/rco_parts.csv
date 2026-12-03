@@ -1,0 +1,9 @@
+part,arm,row_part,label,platform,config,what,targets,seeds,repetitions,processes,fetch,factor_expected,factor_worst,expected_vm_h,worst_vm_h,deadline_min,lifetime_h,usd_per_h_on_demand,usd_per_h_planned,provisioning,expected_usd_planned,worst_usd_planned,worst_preempted_usd_planned,lifetime_usd_planned,expected_usd_on_demand,worst_usd_on_demand
+rco_v5o_r2_01,V5o_r2,A,rco,v5e,tpu_xla,"V5o r2, recompilation of V5o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.99,3.67,289,5.32,1.56,1.56,standard,4.66,5.72,11.44,8.29,4.66,5.72
+rco_v5o_r2_02,V5o_r2,A,rco,v5e,tpu_xla,"V5o r2, recompilation of V5o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.99,3.67,289,5.32,1.56,1.56,standard,4.66,5.72,11.44,8.29,4.66,5.72
+rco_v5o_r2_03,V5o_r2,A,rco,v5e,tpu_xla,"V5o r2, recompilation of V5o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.95,3.62,285,5.25,1.56,1.56,standard,4.6,5.65,11.29,8.19,4.6,5.65
+rco_v5o_r2_04,V5o_r2,A,rco,v5e,tpu_xla,"V5o r2, recompilation of V5o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.9,3.56,281,5.18,1.56,1.56,standard,4.53,5.56,11.12,8.09,4.53,5.56
+rco_v6o_r2_01,V6o_r2,A,rco,v6e,tpu_xla,"V6o r2, recompilation of V6o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.61,3.22,257,4.78,2.97,1.35,flex_start,3.53,4.35,8.69,6.46,7.76,9.56
+rco_v6o_r2_02,V6o_r2,A,rco,v6e,tpu_xla,"V6o r2, recompilation of V6o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.61,3.22,257,4.78,2.97,1.35,flex_start,3.53,4.35,8.69,6.46,7.76,9.56
+rco_v6o_r2_03,V6o_r2,A,rco,v6e,tpu_xla,"V6o r2, recompilation of V6o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.58,3.18,254,4.73,2.97,1.35,flex_start,3.49,4.3,8.6,6.39,7.67,9.46
+rco_v6o_r2_04,V6o_r2,A,rco,v6e,tpu_xla,"V6o r2, recompilation of V6o (follow-up 6) on new VMs",15,1 2 3 4 5,r2,75,light,1.0,1.25,2.55,3.14,251,4.68,2.97,1.35,flex_start,3.44,4.24,8.47,6.32,7.56,9.32

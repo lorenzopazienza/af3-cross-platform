@@ -332,6 +332,18 @@ def expand_featurise(plan, plan_path, platform, manifest, plan_manifest):
   }
   if plan_manifest:
     out['manifest'] = plan_manifest
+  # Follow-up 23: the keys eigen_source, launch_by and finish_by, read as in expand(); the follow-up 5 plans have none
+  # of them, so their description is unchanged.
+  eigen = str(per_platform(plan.get('eigen_source', 'git'), platform)).lower()
+  if eigen not in ('git', 'archive'):
+    raise SystemExit(f'plan: eigen_source must be git or archive, not {eigen!r}')
+  if eigen == 'archive':
+    out['eigen_source'] = 'archive'
+  for key in ('launch_by', 'finish_by'):
+    if key in plan:
+      if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(plan[key])):
+        raise SystemExit(f'plan: {key} must be a date YYYY-MM-DD, not {plan[key]!r}')
+      out[key] = str(plan[key])
   return out
 
 

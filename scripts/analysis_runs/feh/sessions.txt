@@ -1,0 +1,4 @@
+# Follow-up 23 (label feh): the complete featurise-only session of the one part, from the section 10 launch row,
+# written by scripts/analysis_runs/feh/check_sessions.py --write (final status exit 0 with the final upload complete,
+# every planned target exit 0 with its features.jsonl and arrays local, "Plan finished" in the wrapper log) and
+# committed before the analysis run (scripts/analysis_runs/feh/reproduce.sh).

@@ -389,3 +389,41 @@ h100_triton:
     XLA_FLAGS: --xla_gpu_enable_triton_gemm=false
     XLA_PYTHON_CLIENT_PREALLOCATE: true
     XLA_CLIENT_MEM_FRACTION: 0.95
+# Follow-up 22 (label tdt; notes/analysis_plan.md section 10, row "Follow-up experiment 22"): XLA's deterministic flag
+# with AlphaFold3's default Triton attention. l4_triton and a100_triton with --xla_gpu_deterministic_ops=true appended
+# to XLA_FLAGS, as l4_xla_det is l4_xla with it; only the flag changes.
+l4_triton_det:
+  description: NVIDIA L4, Triton flash attention, --xla_gpu_deterministic_ops=true (follow-up 22, GTd)
+  jax_backend: gpu
+  flash_attention_implementation: triton
+  env:
+    JAX_PLATFORMS: cuda
+    XLA_FLAGS: --xla_gpu_enable_triton_gemm=false --xla_gpu_deterministic_ops=true
+    XLA_PYTHON_CLIENT_PREALLOCATE: true
+    XLA_CLIENT_MEM_FRACTION: 0.95
+a100_triton_det:
+  description: NVIDIA A100 80 GB, Triton flash attention, --xla_gpu_deterministic_ops=true (follow-up 22, ATd)
+  jax_backend: gpu
+  flash_attention_implementation: triton
+  env:
+    JAX_PLATFORMS: cuda
+    XLA_FLAGS: --xla_gpu_enable_triton_gemm=false --xla_gpu_deterministic_ops=true
+    XLA_PYTHON_CLIENT_PREALLOCATE: true
+    XLA_CLIENT_MEM_FRACTION: 0.95
+# Follow-up 24 (label trf; notes/analysis_plan.md section 10, row "Follow-up experiment 24"): the float32 trunk of
+# follow-ups 13 and 14 (AF3_FU13_BFLOAT16=none through harness/af3_entry.py, JAX_DEFAULT_MATMUL_PRECISION=highest) with
+# AlphaFold3's default Triton attention: l4_xla_fu13_f32 with the attention of l4_triton; only the attention changes.
+# Tokamax (0.0.12) maps the attention's float32 dot products to F32_F32_F32 on the GPU when JAX's default matmul
+# precision is highest (tokamax/_src/precision.py), and chooses the Triton kernel's block sizes by its heuristics on the
+# L4 (no autotuning data ships for the L4; tokamax_autotuning_cache_miss_fallback defaults to heuristics).
+l4_triton_fu24_f32:
+  description: NVIDIA L4, Triton flash attention, float32 trunk (bfloat16 none, matmuls highest; follow-up 24, GTf)
+  jax_backend: gpu
+  flash_attention_implementation: triton
+  env:
+    JAX_PLATFORMS: cuda
+    XLA_FLAGS: --xla_gpu_enable_triton_gemm=false
+    XLA_PYTHON_CLIENT_PREALLOCATE: true
+    XLA_CLIENT_MEM_FRACTION: 0.95
+    JAX_DEFAULT_MATMUL_PRECISION: highest
+    AF3_FU13_BFLOAT16: none

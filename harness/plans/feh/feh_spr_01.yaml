@@ -1,0 +1,41 @@
+# Follow-up 23 (notes/analysis_plan.md section 10, row "Follow-up experiment 23" (label feh)): AlphaFold3's featurisation only, as follow-up 5 (harness/plans/feat/), on a host of the
+# Intel Sapphire Rapids family, the host CPU of every H100 arm.
+# Arms on this family: H, H r2, Hf, Hd, HT, HT r2, Hfd (a3-highgpu-1g, 26 vCPU): Intel Xeon Platinum 8481C @ 2.70GHz
+# (session.json host of the H100 sessions), images af2-tpu-benchmark/af3-accel-2204-nvidia-580 (a copy of
+# ubuntu-accelerator-2204-amd64-with-nvidia-580-v20261104a) and Canonical's ubuntu-accelerator-2204-amd64-with-nvidia-580
+# family, kernel 6.8.0-1070-gcp, glibc 2.35.
+# Host: c3-standard-22, min CPU platform Intel Sapphire Rapids, image af2-tpu-benchmark/af3-accel-2204-nvidia-580, no GPU
+# attached; C3 is the CPU-only series of the Sapphire Rapids family; vCPU count: the predefined C3 type nearest to the
+# arm's 26 (follow-up 5's rule, the larger on a tie): 22.
+# Targets: the 60 PoseBusters and 30 follow-up 1 targets (inputs/feat/manifest.csv), seeds 1 to 5, one process per
+# target. CCD: the components.cif of follow-up 5 (SHA-256 f1bef735...), uploaded from CCD_FILE and given to build_data.
+# No weights. Eigen from the archive of the same commit (eigen_source: archive, as every plan since follow-up 7;
+# follow-up 5 cloned it from GitLab).
+# Expected job: 121 min (the longest follow-up 5 job, 91 min, plus 30 min of setup slack);
+# deadline = ceil(job min x 2.5 + 20) = 322 min, as follow-up 5; run_timeout_min 30 per target.
+
+description: follow-up 23, featurisation only, Intel Sapphire Rapids host
+label: feh
+weights: none
+featurise_only: true
+save_arrays: true
+manifest: inputs/feat/manifest.csv
+ccd_sha256: f1bef735f3d74171fb7e79af6b46fb1a3e753f6602f5b08ec90312013e33244b
+launch_by: 2026-12-10
+finish_by: 2026-12-11
+eigen_source: archive
+
+host:
+  machine_type: c3-standard-22
+  min_cpu_platform: Intel Sapphire Rapids
+  image_project: af2-tpu-benchmark
+  image_family: af3-accel-2204-nvidia-580
+
+targets:
+  default: all
+
+seeds: [1, 2, 3, 4, 5]
+run_timeout_min: 30
+
+deadline_min:
+  cpu: 322

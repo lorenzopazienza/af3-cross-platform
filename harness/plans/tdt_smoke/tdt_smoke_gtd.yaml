@@ -1,0 +1,28 @@
+# Follow-up 22 L4 smoke test of l4_triton_det (label smoke): engineering check only, never a finding, never in a
+# contrast, as the smoke test of h100_triton (follow-up 18). One L4 (g2-standard-8, on demand), official weights, 7U3J,
+# seed 1, r1. XLA's deterministic flag has never run with Triton attention in this study: the test shows that the
+# Triton custom calls of the attention compile and run with the flag. If the process does not exit 0, no part of
+# follow-up 22 is launched and the cause is recorded in a row. Its wall of 7U3J against the GT median of the 256 bucket
+# (115.1 s) is recorded; above 1.4 times (the worst factor of item g), the parts are regenerated with that factor
+# before any of them is launched.
+
+description: follow-up 22 L4 smoke test, l4_triton_det (engineering check only)
+label: smoke
+weights: gcs
+eigen_source: archive
+
+configs:
+  l4: l4_triton_det
+
+targets:
+  default: [7U3J]
+
+seeds: [1]
+fresh_reps: 1
+warm_rerun_seed: none
+num_recycles: default
+num_diffusion_samples: default
+run_timeout_min: 60
+
+deadline_min:
+  l4: 60

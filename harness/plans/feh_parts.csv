@@ -1,0 +1,2 @@
+part,arm,row_part,label,platform,config,what,targets,seeds,repetitions,processes,fetch,factor_expected,factor_worst,expected_vm_h,worst_vm_h,deadline_min,lifetime_h,usd_per_h_on_demand,usd_per_h_planned,provisioning,expected_usd_planned,worst_usd_planned,worst_preempted_usd_planned,lifetime_usd_planned,expected_usd_on_demand,worst_usd_on_demand
+feh_spr_01,F_spr,A,feh,cpu,featurise_only,featurisation only on Intel Sapphire Rapids (c3-standard-22),90,1 2 3 4 5,r1,90,light,1.0,2.5,2.1,5.45,322,5.87,1.164286,0.698588,spot,1.46,3.81,7.61,4.1,2.44,6.35
