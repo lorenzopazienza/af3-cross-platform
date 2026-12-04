@@ -78,6 +78,13 @@ jaxlib and libtpu; GPU platforms jax, jaxlib, jax-cuda12-plugin and jax-cuda12-p
 must be given, jax and jaxlib at the same version. cloud/af3_run.sh passes it to the VM and refuses a stack given any
 other way; without the key nothing changes.
 
+python_install (optional, a mapping with exactly uv, python and exclude_newer; follow-up 28, label pyv): the uv release
+the VM installs (a version like 0.13.0), the CPython patch release uv sync asks for (a version like 3.12.15; the build
+is the one that uv release lists), and a UTC time (YYYY-MM-DDTHH:MM:SSZ) before which AlphaFold3's build requirements,
+which uv.lock does not pin, were uploaded (UV_EXCLUDE_NEWER of uv sync). cloud/af3_run.sh passes it to the VM
+(cloud/vm_af3_setup.sh), which checks the installed uv and Python and records them in python_install.json, and refuses
+it given any other way; not for featurise-only plans. Without the key nothing changes.
+
 rep_start (optional, default 1; follow-up 6, notes/analysis_plan.md section 10, row of 2026-10-19): the first
 fresh repetition, so a plan with rep_start: 2 and fresh_reps: 1 runs r2 only (rep2 in the run names), for an arm
 whose r2 is launched apart from its r1 (follow-up 6 launches Go r2 last). The warm rerun's source is always rep 1, so
@@ -253,6 +260,8 @@ def expand(plan_path, platform, manifest_path):
   stack = per_platform(plan['stack'], platform) if 'stack' in plan else None
   if stack is not None:
     extra['stack'] = check_stack(stack, platform)
+  if 'python_install' in plan:
+    extra['python_install'] = check_python_install(plan['python_install'])
   if rep_start != 1:
     extra['rep_start'] = rep_start
   for key in ('launch_by', 'finish_by'):
@@ -273,6 +282,21 @@ def expand(plan_path, platform, manifest_path):
       'libtpu': libtpu, 'compare_reference': None if reference == 'none' else reference,
       'runs': runs, 'processes': len(runs) * len(targets), **extra,
   }
+
+
+def check_python_install(pi):
+  """Follow-up 28: the plan's uv release, CPython patch release and upload time of the build requirements."""
+  if not isinstance(pi, dict) or sorted(pi) != ['exclude_newer', 'python', 'uv']:
+    raise SystemExit(f'plan: python_install is a mapping with exactly uv, python and exclude_newer, not {pi!r}')
+  out = {k: str(pi[k]) for k in ('uv', 'python', 'exclude_newer')}
+  if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', out['uv']):
+    raise SystemExit(f'plan: python_install uv {out["uv"]!r} is not a version like 0.13.0')
+  if not re.fullmatch(r'3\.[0-9]+\.[0-9]+', out['python']):
+    raise SystemExit(f'plan: python_install python {out["python"]!r} is not a CPython patch release like 3.12.15')
+  if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', out['exclude_newer']):
+    raise SystemExit(f'plan: python_install exclude_newer {out["exclude_newer"]!r} is not a UTC time like '
+                     '2026-12-03T17:00:00Z')
+  return out
 
 
 def check_stack(stack, platform):
@@ -299,6 +323,8 @@ def expand_featurise(plan, plan_path, platform, manifest, plan_manifest):
     raise SystemExit(f'plan: a featurise_only plan runs on PLATFORM cpu (no accelerator), not {platform}')
   if plan.get('weights') != 'none':
     raise SystemExit('plan: a featurise_only plan takes weights: none (featurisation never loads them)')
+  if 'python_install' in plan:
+    raise SystemExit('plan: python_install (follow-up 28) is not for featurise_only plans')
   spec = as_list(per_platform(plan['targets'], platform))
   targets = sorted(manifest) if spec == ['all'] else spec
   missing = [t for t in targets if t not in manifest]

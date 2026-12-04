@@ -1,0 +1,29 @@
+# Follow-up 28 L4 smoke test of GTp's Python install (label smoke): engineering check only, never a finding, never in a contrast.
+# The smoke plan of follow-up 22 (harness/plans/tdt_smoke/tdt_smoke_gtd.yaml: l4_triton_det, one L4 on demand, official weights, 7U3J, seed 1) with GTp's
+# python_install (uv 0.13.0 installed CPython 3.12.15 (build 20261009) in the 7 GT r1 sessions of the main study). The test shows that the VM installs uv 0.13.0 and CPython 3.12.15, records them in python_install.json and runs
+# AlphaFold 3. If the setup or the process does not exit 0, no part of follow-up 28 is launched and the cause is recorded in a row.
+
+description: follow-up 28 L4 smoke test, GTp's Python install (engineering check only)
+label: smoke
+weights: gcs
+eigen_source: archive
+python_install:
+  uv: 0.13.0
+  python: 3.12.15
+  exclude_newer: 2026-12-03T17:00:00Z
+
+configs:
+  l4: l4_triton_det
+
+targets:
+  default: [7U3J]
+
+seeds: [1]
+fresh_reps: 1
+warm_rerun_seed: none
+num_recycles: default
+num_diffusion_samples: default
+run_timeout_min: 60
+
+deadline_min:
+  l4: 60

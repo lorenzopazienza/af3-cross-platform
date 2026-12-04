@@ -19,6 +19,16 @@
 # pjrt are installed over AlphaFold3's pinned ones after uv sync, and each installed version must be the pinned one
 # (exit 5 otherwise). pip_freeze.txt and setup.json record them. Without STACK, nothing changes.
 #
+# PIN_UV, PIN_PYTHON and PIN_EXCLUDE_NEWER (follow-up 28, a plan's python_install key; cloud/af3_run.sh): uv PIN_UV
+# comes from its versioned installer (https://astral.sh/uv/PIN_UV/install.sh) instead of the newest uv; uv sync runs
+# with --python PIN_PYTHON --managed-python instead of --python 3.12, so the CPython it downloads is the build of
+# PIN_PYTHON that this uv release lists; and with UV_EXCLUDE_NEWER=PIN_EXCLUDE_NEWER, so AlphaFold3's build
+# requirements (its pyproject.toml [build-system], which uv.lock does not pin) are the newest uploaded before that
+# time. uv.lock's packages are installed as they are (--frozen). Exit 5 if the installed uv or the venv's Python is
+# not the pinned one. OUT/python_install.json records the pins, uv --version, the Python version and sys.version (its
+# build date and compiler), the interpreter's SHA-256, and the build requirements as uv resolves them with the same
+# time. Without them, nothing changes.
+#
 # CCD_SHA256 (featurise-only plans of follow-up 5): build_data reads ~/components.cif.zst, uploaded by
 # cloud/af3_run.sh, which must have that SHA-256 once decompressed (exit 3 otherwise), instead of the
 # components.cif the AlphaFold3 build downloads; OUT/ccd.json records both SHA-256. Without it, nothing changes.
@@ -60,8 +70,18 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git gcc g++ make zlib1g-dev zstd
 
 step "uv"
-command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
+if [ -n "${PIN_UV:-}${PIN_PYTHON:-}${PIN_EXCLUDE_NEWER:-}" ]; then
+  [ -n "${PIN_UV:-}" ] && [ -n "${PIN_PYTHON:-}" ] && [ -n "${PIN_EXCLUDE_NEWER:-}" ] \
+    || { echo "!! PIN_UV, PIN_PYTHON and PIN_EXCLUDE_NEWER go together (the plan's python_install)" >&2; exit 5; }
+  echo "   the plan's python_install: uv $PIN_UV, CPython $PIN_PYTHON, build requirements uploaded before $PIN_EXCLUDE_NEWER"
+  curl -LsSf "https://astral.sh/uv/$PIN_UV/install.sh" | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  GOT_UV=$(uv --version | awk '{print $2}')
+  [ "$GOT_UV" = "$PIN_UV" ] || { echo "!! uv $GOT_UV is installed, not the plan's $PIN_UV" >&2; exit 5; }
+else
+  command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+fi
 uv --version
 
 step "AlphaFold3 $AF3_TAG ($AF3_COMMIT) with af3_tpu.patch"
@@ -81,12 +101,34 @@ esac
 
 step "install from uv.lock (uv sync --frozen, as in docker/Dockerfile)"
 cd "$AF3"
+SYNC=(uv sync --frozen --python 3.12)
+[ -z "${PIN_UV:-}" ] || SYNC=(env "UV_EXCLUDE_NEWER=$PIN_EXCLUDE_NEWER" uv sync --frozen --python "$PIN_PYTHON" --managed-python)
 if [ "${EIGEN_SOURCE:-}" = "archive" ]; then
   # Only for the build: a git URL on gitlab.com becomes an invalid host, so a clone of Eigen fails instead of happening.
   GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://gitlab.invalid/.insteadOf GIT_CONFIG_VALUE_0=https://gitlab.com/ \
-    uv sync --frozen --python 3.12
+    "${SYNC[@]}"
 else
-  uv sync --frozen --python 3.12
+  "${SYNC[@]}"
+fi
+
+if [ -n "${PIN_UV:-}" ]; then
+  step "the plan's Python (python_install): check and record"
+  GOT_PY=$("$PY" -c 'import platform; print(platform.python_version())')
+  [ "$GOT_PY" = "$PIN_PYTHON" ] || { echo "!! the venv's Python is $GOT_PY, not the plan's $PIN_PYTHON" >&2; exit 5; }
+  # AlphaFold3's build requirements, as uv resolves them with the same upload time (uv.lock does not pin them).
+  BUILD_REQS=$("$PY" -c 'import tomllib; print("\n".join(tomllib.load(open("pyproject.toml", "rb"))["build-system"]["requires"]))')
+  BUILD_RES=$(echo "$BUILD_REQS" | UV_EXCLUDE_NEWER="$PIN_EXCLUDE_NEWER" uv pip compile - --python "$PY" --no-header \
+    --no-annotate -q 2>&1) || BUILD_RES="not resolved: $BUILD_RES"
+  "$PY" - "$OUT/python_install.json" "$PIN_UV" "$PIN_PYTHON" "$PIN_EXCLUDE_NEWER" "$(uv --version)" "$BUILD_RES" <<'PYEOF'
+import hashlib, json, os, platform, sys
+out, uv_pin, py_pin, excl, uv_version, build = sys.argv[1:7]
+exe = os.path.realpath(sys.executable)
+json.dump({'uv_pinned': uv_pin, 'uv_version': uv_version, 'python_pinned': py_pin,
+           'python_version': platform.python_version(), 'sys_version': sys.version, 'executable': exe,
+           'executable_sha256': hashlib.sha256(open(exe, 'rb').read()).hexdigest(), 'exclude_newer': excl,
+           'build_requirements': [l.strip() for l in build.splitlines() if l.strip()]}, open(out, 'w'), indent=1)
+PYEOF
+  echo "   Python $GOT_PY: $("$PY" -c 'import sys; print(sys.version)')"
 fi
 
 # From here on, never `uv run`: it re-syncs to uv.lock and would undo the TPU

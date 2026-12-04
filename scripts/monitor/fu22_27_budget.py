@@ -11,6 +11,8 @@ every running or started part of the six follow-ups still needs, less this part'
 reason is written to results/fu22_27_balance_stop.txt, which refuses every later part of the six follow-ups until
 Lorenzo decides in a row. (3) Parts planned on demand (the L4 and the A100 of these follow-ups, the v5e) carry a small
 loss allowance instead of the Spot fallback; the CPU, like the H100 before it, is relaunched on Spot again.
+Follow-up 28 (label pyv; scripts/monitor/fu28_budget.py) runs on the same credit: the estimated balance also subtracts
+the spend of its sessions (its specification row, item g).
 
     python3 scripts/monitor/fu22_27_budget.py check LABEL WRAPPER [BALANCE_USD]   # before each wrapper
     python3 scripts/monitor/fu22_27_budget.py guard PLAN                          # before each part (guarded launcher)
@@ -213,8 +215,17 @@ def running_wrappers(aps, ss):
   return out
 
 
+def fu28_spend():
+  """The spend of every session of follow-up 28 (label pyv), which runs on the same credit (its specification row,
+  item g): this rule subtracts it from its estimated balance. 0 without follow-up 28's parts file."""
+  if not (REPO / 'harness' / 'plans' / 'pyv_parts.csv').is_file():
+    return 0.0
+  import fu28_budget  # noqa: E402 (imported here: fu28_budget imports this module)
+  return sum(s['spent'] for s in fu28_budget.sessions(fu28_budget.parts(), fb.now(), fu28_budget.SESSION))
+
+
 def estimated_balance(ss):
-  return BAL0 + new_credit() - SMOKE_ALLOWANCE - sum(s['spent'] for s in ss)
+  return BAL0 + new_credit() - SMOKE_ALLOWANCE - sum(s['spent'] for s in ss) - fu28_spend()
 
 
 def check(label, wrapper, bal_read=None):
@@ -231,7 +242,7 @@ def check(label, wrapper, bal_read=None):
   print(f'follow-up {cfg["fu"]} ({label}), wrapper {wrapper} ({", ".join(cfg["wrappers"][wrapper])}; {len(rows)} parts, '
         f'{rows[0]["provisioning"]}): expected {est:.2f} USD, worst case with fallback {worst:.2f}; estimated TPU '
         f'Builders balance {bal_est:.2f} USD ({BAL0:.2f} read on {BAL0_READ}, plus a recorded new credit of '
-        f'{new_credit():.2f}, less {SMOKE_ALLOWANCE:.2f} for the smoke tests and the spend of follow-ups 22 to 27)'
+        f'{new_credit():.2f}, less {SMOKE_ALLOWANCE:.2f} for the smoke tests and the spend of follow-ups 22 to 28)'
         + ('' if bal_read is None else f'; console reading {bal_read:.2f}') + f'; balance used {bal:.2f}; follow-up '
         f'{cfg["fu"]} spend so far {spent:.2f}')
   if any(p['arm'] in cfg['B'] for p in rows):

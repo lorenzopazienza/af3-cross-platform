@@ -65,6 +65,11 @@
 # instead of cloning gitlab.com (EIGEN_SOURCE=archive on the VM, recorded in the launch record). An EIGEN_SOURCE in
 # this shell is refused; without the key nothing changes.
 #
+# Python install (follow-up 28, plan key python_install: uv, python, exclude_newer; harness/run_plan.py): the VM
+# installs that uv release, the CPython patch release it lists, and AlphaFold3's build requirements as uploaded before
+# exclude_newer (PIN_UV, PIN_PYTHON and PIN_EXCLUDE_NEWER on the VM, cloud/vm_af3_setup.sh; PYTHON_INSTALL in the
+# launch record). A PIN_UV, PIN_PYTHON or PIN_EXCLUDE_NEWER in this shell is refused; without the key nothing changes.
+#
 # Plan dates (follow-up 6 stop rules, plan keys launch_by and finish_by): both are
 # printed; a new launch after launch_by (UTC date) is refused before anything is
 # created; a part not finished by finish_by is reported as incomplete.
@@ -197,6 +202,8 @@ fi
 : "${PLATFORM:?set PLATFORM to cpu, l4, a100, h100, v5e or v6e}"
 [ -z "${STACK:-}" ] || die "STACK is set in this shell; an alternative stack comes only from a plan's stack key."
 [ -z "${EIGEN_SOURCE:-}" ] || die "EIGEN_SOURCE is set in this shell; the Eigen archive comes only from a plan's eigen_source key."
+[ -z "${PIN_UV:-}${PIN_PYTHON:-}${PIN_EXCLUDE_NEWER:-}" ] \
+  || die "PIN_UV, PIN_PYTHON or PIN_EXCLUDE_NEWER is set in this shell; the Python install comes only from a plan's python_install key."
 command -v gcloud > /dev/null || die "gcloud not found."
 command -v python3 > /dev/null || die "python3 not found."
 
@@ -400,6 +407,10 @@ STACK_SPEC=$(jget ".get('stack') or {}" | python3 -c "import ast,sys; d=ast.lite
 STACK_LIBTPU=$(echo "$STACK_SPEC" | tr ',' '\n' | sed -n 's/^libtpu==//p')
 STACK_JAX=$(echo "$STACK_SPEC" | tr ',' '\n' | sed -n 's/^jax==//p')
 EIGEN_SOURCE=$(jget ".get('eigen_source') or ''")   # plan key eigen_source (cloud/vm_eigen_source.sh); empty: unchanged
+# plan key python_install (follow-up 28, cloud/vm_af3_setup.sh); empty: unchanged
+PIN_UV=$(jget ".get('python_install', {}).get('uv', '')")
+PIN_PYTHON=$(jget ".get('python_install', {}).get('python', '')")
+PIN_EXCLUDE_NEWER=$(jget ".get('python_install', {}).get('exclude_newer', '')")
 [ -z "$STACK_SPEC" ] || [ -z "$PLAN_LIBTPU" ] || die "The plan has both a stack and a libtpu list; a stack plan pins its own libtpu."
 case "$PLATFORM" in
   v5e | v6e)
@@ -562,6 +573,7 @@ esac
 if [ "$EIGEN_SOURCE" = "archive" ]; then
   ( source cloud/eigen_pin.sh; echo "   Eigen (libcifpp build): the plan's archive $EIGEN_ARCHIVE_URI, sha256 $(echo "$EIGEN_ARCHIVE_SHA256" | cut -c1-12)..., commit $(echo "$EIGEN_COMMIT" | cut -c1-12) (tag $EIGEN_TAG), not gitlab.com" )
 fi
+[ -z "$PIN_UV" ] || echo "   Python: uv $PIN_UV, CPython $PIN_PYTHON, AlphaFold3's build requirements uploaded before $PIN_EXCLUDE_NEWER (the plan's python_install)"
 [ -z "$PLAN_LAUNCH_BY$PLAN_FINISH_BY" ] || echo "   dates: launch by ${PLAN_LAUNCH_BY:-any date}; a part not finished by ${PLAN_FINISH_BY:-any date} is reported as incomplete"
 if [ -n "$LIBTPU_VERSION" ]; then
   STACK_NOTE=""
@@ -807,6 +819,7 @@ record FETCH "$FETCH"; record LIBTPU_VERSION "$LIBTPU_VERSION"; record DEADLINE_
 record MAX_RUN_DURATION "$MAX_RUN_DURATION"; record COMMIT "$BENCH_COMMIT"; record DIRTY_FILES "$BENCH_DIRTY"
 [ -z "$STACK_SPEC" ] || record STACK "$STACK_SPEC"
 [ -z "$EIGEN_SOURCE" ] || record EIGEN_SOURCE "$EIGEN_SOURCE"
+[ -z "$PIN_UV" ] || record PYTHON_INSTALL "uv==$PIN_UV,python==$PIN_PYTHON,exclude_newer==$PIN_EXCLUDE_NEWER"
 record LAUNCHED_UTC "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 detached_event "launch: session $SESSION, VM $VM_NAME ($MACHINE_TYPE, $PROVISIONING), plan $PLAN, commit $BENCH_COMMIT, $BENCH_DIRTY uncommitted file(s) under af3_tpu harness targets inputs cloud"
 
@@ -918,7 +931,7 @@ DETACHED_SCRIPT=cloud/vm_af3_job.sh
 DETACHED_LOG=job.log
 STARTED=1
 detached_start "$OUT_REL" \
-  "PLATFORM=$PLATFORM PLAN=$PLAN WEIGHTS=$WEIGHTS TARGETS=$TARGETS SESSION=$SESSION RESULTS_URI=$RESULTS_SESSION_URI LIBTPU_VERSION=$LIBTPU_VERSION${PLAN_CCD:+ CCD_SHA256=$PLAN_CCD}${STACK_SPEC:+ STACK=$STACK_SPEC}${EIGEN_SOURCE:+ EIGEN_SOURCE=$EIGEN_SOURCE}" \
+  "PLATFORM=$PLATFORM PLAN=$PLAN WEIGHTS=$WEIGHTS TARGETS=$TARGETS SESSION=$SESSION RESULTS_URI=$RESULTS_SESSION_URI LIBTPU_VERSION=$LIBTPU_VERSION${PLAN_CCD:+ CCD_SHA256=$PLAN_CCD}${STACK_SPEC:+ STACK=$STACK_SPEC}${EIGEN_SOURCE:+ EIGEN_SOURCE=$EIGEN_SOURCE}${PIN_UV:+ PIN_UV=$PIN_UV PIN_PYTHON=$PIN_PYTHON PIN_EXCLUDE_NEWER=$PIN_EXCLUDE_NEWER}" \
   || die "Could not start the job on the VM."
 record STARTED_UTC "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 detached_event "job: started on the VM"
