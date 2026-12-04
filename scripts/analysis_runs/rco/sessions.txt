@@ -2,3 +2,11 @@
 # scripts/analysis_runs/rco/check_sessions.py --write (one session per part: final status exit 0 with the final upload
 # complete, every planned harness run and process exit 0, outputs local, "Plan finished" in the wrapper log) and
 # committed before any analysis run (scripts/analysis_runs/rco/reproduce.sh).
+20261203T210038Z_v5e_rco_v5o_r2_01
+20261203T210043Z_v5e_rco_v5o_r2_02
+20261203T210048Z_v5e_rco_v5o_r2_03
+20261203T210712Z_v5e_rco_v5o_r2_04
+20261203T223854Z_v6e_rco_v6o_r2_01
+20261203T223925Z_v6e_rco_v6o_r2_02
+20261203T223958Z_v6e_rco_v6o_r2_03
+20261203T223942Z_v6e_rco_v6o_r2_04

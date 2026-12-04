@@ -2,3 +2,31 @@
 # scripts/analysis_runs/rch/check_sessions.py --write (one session per part: final status exit 0 with the final upload
 # complete, every planned harness run and process exit 0, outputs local, "Plan finished" in the wrapper log) and
 # committed before any analysis run (scripts/analysis_runs/rch/reproduce.sh).
+20261203T171107Z_v6e_rch_v6h_r2_01
+20261203T171111Z_v6e_rch_v6h_r2_02
+20261203T171116Z_v6e_rch_v6h_r2_03
+20261203T171122Z_v6e_rch_v6h_r2_04
+20261203T190832Z_l4_rch_gh_r2_01
+20261203T173204Z_l4_rch_gh_r2_02
+20261203T195759Z_l4_rch_gh_r2_03
+20261203T192440Z_l4_rch_gh_r2_04
+20261203T171303Z_l4_rch_gh_r2_05
+20261203T174025Z_l4_rch_gh_r2_06
+20261203T194730Z_l4_rch_gh_r2_07
+20261203T202759Z_l4_rch_gh_r2_08
+20261203T171136Z_l4_rch_gh_r2_09
+20261203T173135Z_l4_rch_gh_r2_10
+20261203T203909Z_l4_rch_gh_r2_11
+20261203T185303Z_l4_rch_gh_r2_12
+20261203T185956Z_l4_rch_gh_r2_13
+20261203T171202Z_l4_rch_gh_r2_14
+20261203T171207Z_l4_rch_gh_r2_15
+20261203T193931Z_l4_rch_gh_r2_16
+20261203T195848Z_l4_rch_gh_r2_17
+20261203T175258Z_l4_rch_gh_r2_18
+20261203T171226Z_l4_rch_gh_r2_19
+20261203T192257Z_l4_rch_gh_r2_20
+20261203T202816Z_l4_rch_gh_r2_21
+20261203T190101Z_l4_rch_gh_r2_22
+20261203T192104Z_l4_rch_gh_r2_23
+20261203T171247Z_l4_rch_gh_r2_24

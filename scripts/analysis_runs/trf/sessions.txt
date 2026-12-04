@@ -2,3 +2,26 @@
 # scripts/analysis_runs/trf/check_sessions.py --write (one session per part: final status exit 0 with the final upload
 # complete, every planned harness run and process exit 0, outputs local, "Plan finished" in the wrapper log) and
 # committed before any analysis run (scripts/analysis_runs/trf/reproduce.sh).
+20261203T173310Z_l4_trf_gtf_01
+20261203T173314Z_l4_trf_gtf_02
+20261203T191521Z_l4_trf_gtf_03
+20261203T193512Z_l4_trf_gtf_04
+20261203T190726Z_l4_trf_gtf_05
+20261203T193616Z_l4_trf_gtf_06
+20261203T171844Z_l4_trf_gtf_07
+20261203T195455Z_l4_trf_gtf_08
+20261203T191357Z_l4_trf_gtf_09
+20261203T182918Z_l4_trf_gtf_10
+20261203T191504Z_l4_trf_gtf_11
+20261203T171025Z_l4_trf_gtf_12
+20261203T195320Z_l4_trf_gtf_13
+20261203T185727Z_l4_trf_gtf_14
+20261203T171040Z_l4_trf_gtf_15
+20261203T172423Z_l4_trf_gtf_16
+20261203T190709Z_l4_trf_gtf_17
+20261203T173152Z_l4_trf_gtf_18
+20261203T171100Z_l4_trf_gtf_19
+20261203T183151Z_l4_trf_gtf_r2_01
+20261203T193146Z_l4_trf_gtf_r2_02
+20261203T201439Z_l4_trf_gtf_r2_03
+20261203T171750Z_l4_trf_gtf_r2_04

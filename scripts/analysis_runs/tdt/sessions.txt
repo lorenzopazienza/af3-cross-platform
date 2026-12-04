@@ -2,3 +2,27 @@
 # scripts/analysis_runs/tdt/check_sessions.py --write (one session per part: final status exit 0 with the final upload
 # complete, every planned harness run and process exit 0, outputs local, "Plan finished" in the wrapper log) and
 # committed before any analysis run (scripts/analysis_runs/tdt/reproduce.sh).
+20261203T195113Z_l4_tdt_gtd_01
+20261203T183144Z_l4_tdt_gtd_02
+20261203T201012Z_l4_tdt_gtd_03
+20261203T202108Z_l4_tdt_gtd_04
+20261203T170513Z_l4_tdt_gtd_05
+20261203T174421Z_l4_tdt_gtd_06
+20261203T200837Z_l4_tdt_gtd_07
+20261203T170642Z_l4_tdt_gtd_08
+20261203T194050Z_l4_tdt_gtd_09
+20261203T200025Z_l4_tdt_gtd_10
+20261203T172640Z_l4_tdt_gtd_11
+20261203T174444Z_l4_tdt_gtd_12
+20261203T183207Z_l4_tdt_gtd_r2_01
+20261203T195802Z_l4_tdt_gtd_r2_02
+20261203T194045Z_l4_tdt_gtd_r2_03
+20261203T170537Z_l4_tdt_gtd_r2_04
+20261203T172619Z_l4_tdt_gtd_r2_05
+20261203T194818Z_l4_tdt_gtd_r2_06
+20261203T202035Z_l4_tdt_gtd_r2_07
+20261203T190145Z_l4_tdt_gtd_r2_08
+20261203T175251Z_l4_tdt_gtd_r2_09
+20261203T194124Z_l4_tdt_gtd_r2_10
+20261203T203816Z_l4_tdt_gtd_r2_11
+20261203T195040Z_l4_tdt_gtd_r2_12

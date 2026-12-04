@@ -2,3 +2,4 @@
 # written by scripts/analysis_runs/feh/check_sessions.py --write (final status exit 0 with the final upload complete,
 # every planned target exit 0 with its features.jsonl and arrays local, "Plan finished" in the wrapper log) and
 # committed before the analysis run (scripts/analysis_runs/feh/reproduce.sh).
+20261203T170740Z_cpu_feh_spr_01
