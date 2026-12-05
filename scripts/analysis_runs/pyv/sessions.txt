@@ -3,3 +3,15 @@
 # complete, python_install.json with the plan's uv release and Python, every planned harness run and process exit 0,
 # outputs local, "Plan finished" in the wrapper log) and committed before any analysis run
 # (scripts/analysis_runs/pyv/reproduce.sh).
+20261204T215817Z_l4_pyv_gtp_01
+20261204T214223Z_l4_pyv_gtp_02
+20261204T220005Z_l4_pyv_gtp_03
+20261204T212445Z_l4_pyv_gtp_04
+20261204T220021Z_l4_pyv_gtp_05
+20261204T212455Z_l4_pyv_gtp_06
+20261204T220026Z_l4_pyv_gtp_07
+20261204T222437Z_l4_pyv_gtp_08
+20261204T220043Z_l4_pyv_gtp_09
+20261204T214243Z_l4_pyv_gtp_10
+20261204T214248Z_l4_pyv_gtp_11
+20261204T222406Z_l4_pyv_gtp_12
