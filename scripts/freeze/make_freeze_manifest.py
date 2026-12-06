@@ -2,9 +2,9 @@
 results bucket.
 
     analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --bucket gs://BUCKET [--out results/freeze]
-        [--followups34] [--feat] [--followups612] [--followups1316] [--followups1721]
+        [--followups34] [--feat] [--followups612] [--followups1316] [--followups1721] [--followups2228]
     analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --local_only --out FOLDER [--followups612]
-        [--followups1316] [--followups1721]
+        [--followups1316] [--followups1721] [--followups2228]
 
 Sessions: the 13 pilot2 sessions of results/analysis/pilot2_20261012/sessions_pilot2.txt, the pilot2 sessions
 excluded there, the 53 main sessions of results/analysis/main_20261014/sessions_main.txt, and the 4 memory-limit
@@ -51,6 +51,18 @@ every local folder named like a session of those labels that no list holds must 
 row that explains it, and is listed in summary.md; one that is not stops the script before anything is hashed, as does an
 explained session that a list holds. summary.md lists the files of the sessions of freeze 4ec185c5 (PREVIOUS_1721) added,
 changed or removed locally since it was made, as above.
+With --followups2228 (added 2026-12-06, implies --followups1721, so the freeze stays cumulative and one identifier covers
+everything; section 10, the launch, completion and analysis rows of follow-ups 22 to 28, 2026-12-03 to the end of part B
+of follow-up 22), also exactly the sessions of scripts/analysis_runs/{tdt,feh,trf,rch,rcc,rco,pyv}/sessions.txt, read
+when the script runs, labelled by those names, with the same checks and the same prefix check. The lists of the six
+follow-ups that are complete have a fixed length (FOLLOWUP2228). The list of follow-up 22 (tdt) has none: part B adds its
+A100 sessions to it after this flag was written. Their session folder names carry the label itself (NAME_TAG_2228). Their
+smoke and other unlisted sessions are not frozen: every local folder named like a session of those labels that no list
+holds must be in NOT_FROZEN_2228 with the section 10 row that explains it, and is listed in summary.md; one that is not
+stops the script before anything is hashed, as does an explained session that a list holds. summary.md lists the files of
+the sessions of freeze d706dffc (PREVIOUS_2228) added, changed or removed locally since it was made, as above. The
+featurisation session of follow-up 23 (feh) runs no model: --local_only checks it against its featurisation records
+(featurise_problems) instead of the inference records.
 --local_only (added 2026-11-08, a dry run, not a freeze): no gcloud at all, no bucket, no CRC32C; writes sessions.tsv,
 manifest_sha256.tsv (crc32c empty, so its SHA-256 is not a freeze identifier), session_check.tsv (session_problems: what looks
 incomplete next to each session's final_status.json, plan_runs.jsonl, runs.jsonl and run.json files) and summary.md, into an
@@ -194,8 +206,28 @@ NOT_FROZEN_1721 = {
 }
 # The freeze that --followups1721 extends: its files are compared with the local ones of the same sessions (summary.md).
 PREVIOUS_1721 = FREEZE_DIR / 'followups1316_20261117' / 'manifest_sha256.tsv'
+# Follow-ups 22 to 28 (--followups2228): label and number of sessions of scripts/analysis_runs/<label>/sessions.txt, in
+# the order of the follow-ups; None means no fixed number (follow-up 22, whose part B adds sessions to its list after
+# this flag was written: the list is read when the script runs). The session folder names carry the label itself.
+FOLLOWUP2228 = {'tdt': None, 'feh': 1, 'trf': 23, 'rch': 28, 'rcc': 54, 'rco': 8, 'pyv': 16}
+NAME_TAG_2228 = {k: k for k in FOLLOWUP2228}
+# Labels whose sessions only featurise (no model, no runs.jsonl): --local_only checks them with featurise_problems().
+FEATURISE_ONLY = ('feh',)
+# Local session folders of those labels that no list holds, each with the section 10 row that explains it; not frozen.
+# A local folder of those labels that is neither listed nor here stops the script before anything is hashed. The launch
+# attempts that created no VM have no session folder (results/af3/.launcher/ only).
+NOT_FROZEN_2228 = {
+    '20261203T162304Z_l4_tdt_smoke_gtd': ('tdt smoke test (GTd, 7U3J seed 1, light fetch), passed, not a part; row of '
+                                          '2026-12-03 (follow-ups 22 to 27, smoke tests)'),
+    '20261203T162311Z_l4_trf_smoke_gtf': ('trf smoke test (GTf, 7U3J seed 1, light fetch), passed, not a part; row of '
+                                          '2026-12-03 (follow-ups 22 to 27, smoke tests)'),
+    '20261204T205744Z_l4_pyv_smoke_gtp': ('pyv smoke test (GTp, 7U3J seed 1), passed after two launches without L4 '
+                                          'capacity, not a part; row of 2026-12-04 (follow-up 28, smoke test)'),
+}
+# The freeze that --followups2228 extends: its files are compared with the local ones of the same sessions (summary.md).
+PREVIOUS_2228 = FREEZE_DIR / 'followups1721_20261125' / 'manifest_sha256.tsv'
 PREFIX_CHECKED = (('cpu60', 'a100', 'feat') + tuple(FOLLOWUP612) + tuple(FOLLOWUP1316)
-                  + tuple(FOLLOWUP1721))   # appended logs: prefix check
+                  + tuple(FOLLOWUP1721) + tuple(FOLLOWUP2228))   # appended logs: prefix check
 # Follow-up 6 data-pipeline deliveries: not in the bucket; their own freezes (scripts/nas/ingest_official.py).
 NAS_FREEZES = {'msa_naspaz8-af3_run1': '3c21b4afbdfbcf310e7e289ea7ff326c2e1579ed18cea425a1616dd8f1c7b9da',
                'msa_naspaz6-af3_run1': '781f4ee3221df5f2e8f09b9dec91ad919a87c80480eba838eedb946cf0c131b2',
@@ -207,6 +239,16 @@ AFTER_UPLOAD_LOCAL = re.compile(r'^(\.uploaded|\.wrapper_done|finish\.log|upload
 AFTER_UPLOAD_APPENDED = re.compile(r'^(job\.log|upload_final\.log)$')
 
 
+class _Listed:
+  """The labels whose sessions come from scripts/analysis_runs/<label>/sessions.txt (follow-ups 6 to 28), read at each
+  use, so that a test that replaces one of the tables sees the change."""
+  def __contains__(self, kind):
+    return kind in FOLLOWUP612 or kind in FOLLOWUP1316 or kind in FOLLOWUP1721 or kind in FOLLOWUP2228
+
+
+LISTED_LABELS = _Listed()
+
+
 def session_list(label):
   """The sessions of scripts/analysis_runs/<label>/sessions.txt, in file order; comments and blank lines left out."""
   path = ANALYSIS_RUNS / label / 'sessions.txt'
@@ -215,11 +257,13 @@ def session_list(label):
 
 def add_lists(out, labels):
   """Appends the sessions of scripts/analysis_runs/<label>/sessions.txt for each label, in order; stops on a list of
-  another length, a session listed twice or a session already in the freeze."""
+  another length (want None: any length but 0), a session listed twice or a session already in the freeze."""
   earlier = {s for s, _ in out}
   for label, want in labels.items():
     listed = session_list(label)
-    if len(listed) != want:
+    if want is None and not listed:
+      raise SystemExit(f'scripts/analysis_runs/{label}/sessions.txt lists no session')
+    if want is not None and len(listed) != want:
       raise SystemExit(f'scripts/analysis_runs/{label}/sessions.txt lists {len(listed)} sessions, not {want}')
     again = sorted(s for s in listed if s in earlier) + sorted({s for s in listed if listed.count(s) > 1})
     if again:
@@ -228,7 +272,9 @@ def add_lists(out, labels):
     out += [(s, label) for s in listed]
 
 
-def sessions(followups34=False, feat=False, followups612=False, followups1316=False, followups1721=False):
+def sessions(followups34=False, feat=False, followups612=False, followups1316=False, followups1721=False,
+             followups2228=False):
+  followups1721 = followups1721 or followups2228
   followups1316 = followups1316 or followups1721
   followups612 = followups612 or followups1316
   feat = feat or followups612
@@ -251,16 +297,18 @@ def sessions(followups34=False, feat=False, followups612=False, followups1316=Fa
     add_lists(out, FOLLOWUP1316)
   if followups1721:
     add_lists(out, FOLLOWUP1721)
+  if followups2228:
+    add_lists(out, FOLLOWUP2228)
   return out
 
 
 def check_local_folders(selection):
-  """Stops if a session of follow-ups 6 to 21 (lists of --followups612, --followups1316 and --followups1721) has no
-  local folder. Earlier
+  """Stops if a session of follow-ups 6 to 28 (lists of --followups612, --followups1316, --followups1721 and
+  --followups2228) has no local folder. Earlier
   labels keep their record: sessions without a folder are listed in summary.md (the excluded pilot2 attempts of freeze
   14e1fc4c)."""
   missing = [f'{s} ({k})' for s, k in selection
-             if (k in FOLLOWUP612 or k in FOLLOWUP1316 or k in FOLLOWUP1721) and not (AF3 / s).is_dir()]
+             if k in LISTED_LABELS and not (AF3 / s).is_dir()]
   if missing:
     raise SystemExit(f'{len(missing)} session(s) of the follow-up lists have no folder under results/af3/, nothing '
                      'was frozen: ' + ', '.join(missing))
@@ -282,6 +330,11 @@ def label_of_1316(name):
 def label_of_1721(name):
   """The --followups1721 label whose word the session folder name carries, or None."""
   return label_of(name, NAME_TAG_1721)
+
+
+def label_of_2228(name):
+  """The --followups2228 label whose word the session folder name carries, or None."""
+  return label_of(name, NAME_TAG_2228)
 
 
 def not_frozen(selection, tags, explained, span, table):
@@ -315,6 +368,11 @@ def not_frozen_1316(selection):
 def not_frozen_1721(selection):
   """not_frozen for the --followups1721 labels (NAME_TAG_1721, NOT_FROZEN_1721)."""
   return not_frozen(selection, NAME_TAG_1721, NOT_FROZEN_1721, '17 to 21', 'NOT_FROZEN_1721')
+
+
+def not_frozen_2228(selection):
+  """not_frozen for the --followups2228 labels (NAME_TAG_2228, NOT_FROZEN_2228)."""
+  return not_frozen(selection, NAME_TAG_2228, NOT_FROZEN_2228, '22 to 28', 'NOT_FROZEN_2228')
 
 
 def hlo_dumps(selection):
@@ -387,6 +445,30 @@ def session_problems(folder):
   return out
 
 
+def featurise_problems(folder):
+  """What looks incomplete in a featurisation session (follow-up 23, FEATURISE_ONLY): final_status.json as in
+  session_problems(), and for each line of plan_runs.jsonl exit 0, its features.jsonl with one line per seed and an
+  array file per seed (local only; a dry-run check)."""
+  out = [x for x in session_problems(folder) if x.startswith(('no final_status', 'final_status'))]
+  plan = folder / 'plan_runs.jsonl'
+  runs = [json.loads(l) for l in plan.read_text().splitlines() if l.strip()] if plan.is_file() else []
+  if not runs:
+    out.append('no plan_runs.jsonl lines')
+  for r in runs:
+    t, seeds = r.get('target'), r.get('seeds') or []
+    where = folder / r.get('run', '') / str(t)
+    if r.get('exit_code') != 0:
+      out.append(f'{r.get("run")}/{t}: exit {r.get("exit_code")}')
+    jl = where / 'features.jsonl'
+    got = {json.loads(l).get('seed') for l in jl.read_text().splitlines() if l.strip()} if jl.is_file() else set()
+    if got != set(seeds):
+      out.append(f'{r.get("run")}/{t}: features.jsonl seeds {sorted(got)}, plan {seeds}')
+    for s in seeds:
+      if not (where / 'arrays' / f'seed-{s}.npz').is_file():
+        out.append(f'{r.get("run")}/{t}: no arrays/seed-{s}.npz')
+  return out
+
+
 def sha256(path, chunk=1 << 24):
   h = hashlib.sha256()
   with open(path, 'rb') as f:
@@ -454,26 +536,32 @@ def main():
                   help='also freeze the follow-up 13 to 16, memlimit_ah and warm_th sessions (implies --followups612)')
   ap.add_argument('--followups1721', action='store_true',
                   help='also freeze the follow-up 17 to 21 sessions (implies --followups1316)')
+  ap.add_argument('--followups2228', action='store_true',
+                  help='also freeze the follow-up 22 to 28 sessions (implies --followups1721)')
   ap.add_argument('--local_only', action='store_true', help='dry run: no bucket and no gcloud; not a freeze')
   args = ap.parse_args()
   if bool(args.bucket) == args.local_only:
     ap.error('give --bucket, or --local_only without it')
+  args.followups1721 = args.followups1721 or args.followups2228
   args.followups1316 = args.followups1316 or args.followups1721
   args.followups612 = args.followups612 or args.followups1316
   args.feat = args.feat or args.followups612
-  selection = sessions(args.followups34, args.feat, args.followups612, args.followups1316, args.followups1721)
+  selection = sessions(args.followups34, args.feat, args.followups612, args.followups1316, args.followups1721,
+                       args.followups2228)
   check_local_folders(selection)
   skipped = not_frozen_1316(selection) if args.followups1316 else []
   skipped1721 = not_frozen_1721(selection) if args.followups1721 else []
+  skipped2228 = not_frozen_2228(selection) if args.followups2228 else []
   dumps = hlo_dumps(selection) if args.followups1316 else []
   nas = nas_freezes() if args.followups612 else []
-  flag = '--followups1721' if args.followups1721 else '--followups1316' if args.followups1316 else '--followups612'
-  previous = PREVIOUS_1721 if args.followups1721 else None
+  flag = ('--followups2228' if args.followups2228 else '--followups1721' if args.followups1721 else
+          '--followups1316' if args.followups1316 else '--followups612')
+  previous = PREVIOUS_2228 if args.followups2228 else PREVIOUS_1721 if args.followups1721 else None
   out = pathlib.Path(args.out)
   if args.local_only:
     if out.resolve().is_relative_to(FREEZE_DIR.resolve()):
       raise SystemExit('--local_only does not write under results/freeze: its output is not a freeze')
-    return local_only(selection, nas, out, skipped, dumps, flag, skipped1721, previous)
+    return local_only(selection, nas, out, skipped, dumps, flag, skipped1721, previous, skipped2228)
   out.mkdir(parents=True, exist_ok=True)
   started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
   rows_s, rows_m, rows_b, rows_c = [], [], [], []
@@ -534,6 +622,8 @@ def main():
   tsv('comparison.tsv', ['session', 'path', 'status', 'note'], rows_c)
   ours = {s for s, _, *_ in rows_s}
   named = (r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
+           r'|_(dtp|tri|rcf|aut|xvm)_|_(tdt|feh|trf|rch|rcc|rco|pyv)_' if args.followups2228 else
+           r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
            r'|_(dtp|tri|rcf|aut|xvm)_' if args.followups1721 else
            r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
            if args.followups1316 else
@@ -550,7 +640,7 @@ def main():
   for kind in ('pilot2', 'pilot2, excluded', 'main', 'memlimit', 'embed', 'ppi') + (
       ('cpu60', 'a100') if args.followups34 or args.feat else ()) + (('feat',) if args.feat else ()) + (
       tuple(FOLLOWUP612) if args.followups612 else ()) + (tuple(FOLLOWUP1316) if args.followups1316 else ()) + (
-      tuple(FOLLOWUP1721) if args.followups1721 else ()):
+      tuple(FOLLOWUP1721) if args.followups1721 else ()) + (tuple(FOLLOWUP2228) if args.followups2228 else ()):
     sel = [r for r in rows_s if (r[1].startswith('pilot2, excluded') if kind == 'pilot2, excluded' else r[1] == kind)]
     lines.append(f'| {kind}: {len(sel)} | {sum(r[3] for r in sel)} | {sum(r[4] for r in sel):,} | '
                  f'{sum(r[5] for r in sel)} | {sum(r[6] for r in sel):,} |')
@@ -573,6 +663,7 @@ def main():
             f'{", ".join(others) if others else "none"}']
   lines += report_1316(skipped, dumps)
   lines += report_1721(skipped1721) if args.followups1721 else []
+  lines += report_2228(skipped2228) if args.followups2228 else []
   if args.followups1316:
     lines += since_previous(rows_m, previous)
   if nas:
@@ -586,8 +677,9 @@ def main():
 
 
 def since_previous(rows_m, previous=None):
-  """summary.md lines: the files of the sessions of the freeze --followups1316 extends that were added, changed (bytes or
-  SHA-256) or removed locally since it was made, by session and kind of file. Added files are frozen with the rest."""
+  """summary.md lines: the files of the sessions of the freeze this flag extends (previous; by default the one
+  --followups1316 extends) that were added, changed (bytes or SHA-256) or removed locally since it was made, by session
+  and kind of file. Added files are frozen with the rest."""
   previous = previous or PREVIOUS_1316
   old = {}
   with open(previous) as f:
@@ -629,14 +721,20 @@ def report_1316(skipped, dumps):
   return lines
 
 
-def report_1721(skipped):
+def report_1721(skipped, span='17 to 21'):
   """summary.md lines of --followups1721: the local folders of its labels not frozen, with their rows."""
-  lines = ['', f'## Follow-ups 17 to 21: local session folders in no list, not frozen: {len(skipped)}', '',
+  lines = ['', f'## Follow-ups {span}: local session folders in no list, not frozen: {len(skipped)}', '',
            '| session | label | why not frozen (section 10) |', '|---|---|---|']
   return lines + [f'| {s} | {k} | {why} |' for s, k, why in skipped]
 
 
-def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612', skipped1721=(), previous=None):
+def report_2228(skipped):
+  """summary.md lines of --followups2228: the local folders of its labels not frozen, with their rows."""
+  return report_1721(skipped, '22 to 28')
+
+
+def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612', skipped1721=(), previous=None,
+               skipped2228=()):
   """The dry run: local files only, no gcloud, no CRC32C, no comparison. Not a freeze."""
   out.mkdir(parents=True, exist_ok=True)
   started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -652,8 +750,9 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
       if '/' not in rel:
         names.setdefault(kind, {}).setdefault(rel, set()).add(session)
     rows_s.append((session, kind, folder.is_dir(), len(local), size))
-    if kind in FOLLOWUP612 or kind in FOLLOWUP1316 or kind in FOLLOWUP1721:
-      rows_p += [(session, kind, x) for x in session_problems(folder)]
+    if kind in LISTED_LABELS:
+      check = featurise_problems if kind in FEATURISE_ONLY else session_problems
+      rows_p += [(session, kind, x) for x in check(folder)]
     print(f'{session:44} {kind[:16]:16} local {len(local):6} files', flush=True)
 
   def tsv(name, header, rows):
@@ -678,15 +777,19 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
   new = [r for r in rows_s if r[1] in FOLLOWUP1721]
   if new:
     lines.append(f'| follow-ups 17 to 21 | {len(new)} | {sum(r[3] for r in new)} | {sum(r[4] for r in new):,} |')
+  new = [r for r in rows_s if r[1] in FOLLOWUP2228]
+  if new:
+    lines.append(f'| follow-ups 22 to 28 | {len(new)} | {sum(r[3] for r in new)} | {sum(r[4] for r in new):,} |')
   lines.append(f'| all | {len(rows_s)} | {sum(r[3] for r in rows_s)} | {sum(r[4] for r in rows_s):,} |')
-  last = {'--followups1721': 21, '--followups1316': 16}.get(flag, 12)
+  last = {'--followups2228': 28, '--followups1721': 21, '--followups1316': 16}.get(flag, 12)
   lines += ['', f'## Follow-ups 6 to {last}: what looks incomplete next to the session '
             f'records: {len(rows_p)} (session_check.tsv)', '']
   for session in dict.fromkeys(r[0] for r in rows_p):
     sel = [r[2] for r in rows_p if r[0] == session]
     lines.append(f'- {session}: {len(sel)}: ' + '; '.join(sel[:3]) + (' ...' if len(sel) > 3 else ''))
   lines += ['', f'## Follow-ups 6 to {last}: top-level files not in every session of the label', '']
-  for kind in tuple(FOLLOWUP612) + (tuple(FOLLOWUP1316) if last >= 16 else ()) + (tuple(FOLLOWUP1721) if last >= 21 else ()):
+  for kind in (tuple(FOLLOWUP612) + (tuple(FOLLOWUP1316) if last >= 16 else ()) + (tuple(FOLLOWUP1721) if last >= 21 else ())
+               + (tuple(FOLLOWUP2228) if last >= 28 else ())):
     n = sum(1 for r in rows_s if r[1] == kind)
     odd = {f: v for f, v in names.get(kind, {}).items() if len(v) != n}
     if odd:
@@ -696,6 +799,7 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
     lines += [f'- results/freeze/{n}: `{i}`, {f}, made {m}' for n, i, f, m in nas]
   lines += report_1316(skipped, dumps)
   lines += report_1721(skipped1721) if last >= 21 else []
+  lines += report_2228(skipped2228) if last >= 28 else []
   if last >= 16:
     lines += since_previous(rows_m, previous)
   (out / 'summary.md').write_text('\n'.join(lines) + '\n')

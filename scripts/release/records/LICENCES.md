@@ -2,7 +2,9 @@
 
 Prepared on 2026-11-08 from the pages cited below. Extended on 2026-11-17 to freeze `4ec185c5` (follow-ups 13 to 16,
 `memlimit_ah`, `warm_th`), on 2026-11-18 to the copy of the code in R1, and on 2026-11-30 to version 2 of the records
-(follow-ups 17 to 21, which ran on the inputs of the main study, and the post hoc analyses made after version 1). This
+(follow-ups 17 to 21, which ran on the inputs of the main study, and the post hoc analyses made after version 1), and on
+2026-12-06 to version 3 (follow-ups 22 to 28, which ran on inputs already in the records: the inputs of the main study and,
+for follow-up 27, the results of AlphaFold3's data pipeline of follow-up 6). This
 table says what each source states. It is not legal advice. "Unclear" means the source does not settle the point, and no
 guess is made.
 
@@ -28,15 +30,15 @@ sharing and adaptation with attribution.
 | AlphaFold 3 pipeline: PDB mmCIF templates (`mmcif_files`) | in record R2: the template coordinates inside the official inputs | CC0 1.0 | https://www.wwpdb.org/about/usage-policies | yes (CC0) | encouraged, as for the PDB |
 | AlphaFold 3 pipeline: NT, Rfam, RNAcentral | **nothing**: these RNA databases were not used. Every official input holds proteins and ligands only, and the pipeline logs show no `nhmmer` run | not applicable (Rfam and RNAcentral CC0 1.0 and NT not stated, in AlphaFold 3's README) | https://github.com/google-deepmind/alphafold3 | not applicable | not applicable |
 | Chemical Component Dictionary (CCD) | ligand codes in targets and inputs; ligand definitions inside the AlphaFold 3 outputs and features | **unclear**: the CCD page states no licence, and the wwPDB statement covers "data files contained in the PDB archive" without naming the CCD. CC0 is the likely reading, supported only by a mailing-list message | https://www.wwpdb.org/data/ccd, https://www.wwpdb.org/about/usage-policies | not applicable | requested on the page: Westbrook, J. D. et al. *Bioinformatics* (2015), https://doi.org/10.1093/bioinformatics/btu789 |
-| AlphaFold 3 outputs (predicted structures, confidences, ranking scores, embeddings, feature arrays of follow-up 5, data-pipeline results of follow-up 6, layer captures of follow-up 13) and what derives from them | record R2 | AlphaFold 3 Output Terms of Use: non-commercial use only; no training of similar structure-prediction models; conspicuous notice; no additional or conflicting terms; citation | https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md | not applicable | required: Abramson, J. et al. *Nature* 630, 493-500 (2024) |
+| AlphaFold 3 outputs (predicted structures, confidences, ranking scores, embeddings, feature arrays of follow-ups 5 and 23, data-pipeline results of follow-up 6, layer captures of follow-up 13) and what derives from them | record R2 | AlphaFold 3 Output Terms of Use: non-commercial use only; no training of similar structure-prediction models; conspicuous notice; no additional or conflicting terms; citation | https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md | not applicable | required: Abramson, J. et al. *Nature* 630, 493-500 (2024) |
 
 ## The licence line of each archive
 
 | record | archives | licence line |
 |---|---|---|
 | R1 | `inputs_targets_manifests.tar.gz`, `inputs_repl_large.tar.gz` | CC BY 4.0, with attribution of the ColabFold databases, UniProt, PoseBusters and Runs N' Poses; PDB data CC0 1.0 |
-| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `session_records_followups1721.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, `outside_freeze_records_followups1721.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
-| R1 | `code_alphafold-on-tpu_zenodo-v2.tar.gz` (the copy of the code, without `paper/assets/`) | MIT, as in the repository (`LICENSE` in the archive); the files `NOTICE` lists, copied from github.com/lorenzopazienza/alphafold-tpu-benchmark, under that repository's MIT licence (Lorenzo Pazienza and Ihab El Bani, `LICENSES/MIT-alphafold-tpu-benchmark` in the archive); the lines of AlphaFold 3's `run_alphafold.py` that `af3_tpu/af3_tpu.patch` carries, under the Apache License 2.0 (`LICENSES/Apache-2.0` in the archive). It holds no AlphaFold 3 output file and no model parameters |
+| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `session_records_followups1721.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, `outside_freeze_records_followups1721.tar.gz`, `session_records_followups2228.tar.gz`, `outside_freeze_records_followups2228.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
+| R1 | `code_alphafold-on-tpu_zenodo-v3.tar.gz` (the copy of the code, without `paper/assets/`) | MIT, as in the repository (`LICENSE` in the archive); the files `NOTICE` lists, copied from github.com/lorenzopazienza/alphafold-tpu-benchmark, under that repository's MIT licence (Lorenzo Pazienza and Ihab El Bani, `LICENSES/MIT-alphafold-tpu-benchmark` in the archive); the lines of AlphaFold 3's `run_alphafold.py` that `af3_tpu/af3_tpu.patch` carries, under the Apache License 2.0 (`LICENSES/Apache-2.0` in the archive). It holds no AlphaFold 3 output file and no model parameters |
 | R2 | `inputs_official_pipeline.tar.gz`, `nas_naspaz8-af3_run1.tar.gz`, `nas_naspaz6-af3_run1.tar.gz`, `nas_naspaz8-af3_run2.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The databases behind the alignments are attributed in R2's README: UniRef90, UniProt and small BFD (modified by Google DeepMind), CC BY 4.0 at their sources; MGnify and the PDB, CC0 1.0 |
 | R2 | `hlo_xla_dumps.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The archive also carries the Apache License 2.0 of AlphaFold 3's code the dumps are compiled from (last section). |
 | R2 | every other archive, including `af3_feat_features.tar.gz` and `analysis_outputs.tar.gz` (with the paper's `paper/assets/`) | AlphaFold 3 Output Terms of Use, no Creative Commons |
@@ -95,7 +97,7 @@ while AlphaFold 3 runs with the official parameters, so they are treated as Outp
 Like every archive of R2, `hlo_xla_dumps.tar.gz` holds `LEGALLY_BINDING_TERMS_OF_USE.txt` and `OUTPUT_TERMS_OF_USE.md`. It
 also holds the text of the Apache License 2.0 of AlphaFold 3's code (`LICENSE_ALPHAFOLD3_CODE_APACHE-2.0.txt`, from
 https://github.com/google-deepmind/alphafold3/blob/main/LICENSE) and `NOTICE_XLA_DUMPS.txt` (what the files are, the
-copyright of the code, the redaction of home paths). The dumps are a compiled form of that code, and section 4 of the Apache
+copyright of the code, the statement on the licences below, the redaction of home paths). The dumps are a compiled form of that code, and section 4 of the Apache
 License 2.0 asks that the licence and the notices go with a derivative work.
 
 The Apache License 2.0 covers AlphaFold 3's code. It grants no use of these files beyond what the Output Terms allow, and

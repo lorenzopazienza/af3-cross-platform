@@ -7,7 +7,8 @@ holding sessions.tsv and manifest_sha256.tsv. For each: the identifier, computed
 manifest_sha256.tsv and checked against its summary.md; the flag, recognized from the labels in sessions.tsv; the date, from
 "Made" in summary.md; the sessions by label. NAS freezes (scripts/nas/ingest_official.py): every subfolder holding
 files_sha256.tsv, read the same way. The final freeze for the paper is the newest session freeze that holds every label of
-follow-ups 6 to 21 (flag --followups1721, added 2026-11-25); until one exists, the newest that holds every label of
+follow-ups 6 to 28 (flag --followups2228, added 2026-12-06); until one exists, the newest that holds every label of
+follow-ups 6 to 21 (flag --followups1721, added 2026-11-25); until that exists, the newest that holds every label of
 follow-ups 6 to 16 (flag --followups1316, added 2026-11-17); until that exists, the newest that holds every label of
 follow-ups 6 to 12 (flag --followups612); until that exists the index says so and names none. Each freeze is cumulative, so
 the final one's identifier covers every earlier session freeze: the index checks that each freeze's manifest rows are, byte
@@ -28,6 +29,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LABELS_612 = ('msa', 'sw', 'seeds', 'h100', 'repl', 'prec5', 'large')
 LABELS_1316 = ('fu13', 'fu14', 'rcx', 'hlo', 'memlimit_ah', 'warm_th')
 LABELS_1721 = ('dtp', 'tri', 'rcf', 'aut', 'xvm')
+LABELS_2228 = ('tdt', 'feh', 'trf', 'rch', 'rcc', 'rco', 'pyv')
 
 
 def sha256(path):
@@ -39,6 +41,10 @@ def sha256(path):
 
 
 def flag_of(labels):
+  if set(LABELS_612) | set(LABELS_1316) | set(LABELS_1721) | set(LABELS_2228) <= labels:
+    return '--followups2228'
+  if labels & set(LABELS_2228):
+    return 'unknown (only some follow-up 6 to 28 labels)'
   if set(LABELS_612) | set(LABELS_1316) | set(LABELS_1721) <= labels:
     return '--followups1721'
   if labels & set(LABELS_1721):
@@ -116,7 +122,8 @@ def build(root):
     manifest = (root.parent / s['name'] / 'manifest_sha256.tsv').read_bytes()
     s['holds_previous'] = '-' if previous is None else holds(previous, manifest)
     previous = manifest
-  candidates = ([s for s in sessions if s['flag'] == '--followups1721' and s['check'] == 'ok'] or
+  candidates = ([s for s in sessions if s['flag'] == '--followups2228' and s['check'] == 'ok'] or
+                [s for s in sessions if s['flag'] == '--followups1721' and s['check'] == 'ok'] or
                 [s for s in sessions if s['flag'] == '--followups1316' and s['check'] == 'ok'] or
                 [s for s in sessions if s['flag'] == '--followups612' and s['check'] == 'ok'])
   final = candidates[-1] if candidates else None
@@ -125,9 +132,9 @@ def build(root):
     L += [f'**Final freeze for the paper:** `{final["identifier"]}` ({final["name"]}, made {final["made"]}). It holds every '
           'earlier session freeze; the follow-up 6 NAS deliveries keep their own freezes, below.', '']
   else:
-    L += ['**Final freeze for the paper: none yet.** It is the newest freeze made with --followups1721 '
-          '(DATE=YYYYMMDD bash scripts/freeze/reproduce_followups1721.sh), or, until one exists, with --followups1316, '
-          'or with --followups612.', '']
+    L += ['**Final freeze for the paper: none yet.** It is the newest freeze made with --followups2228 '
+          '(DATE=YYYYMMDD bash scripts/freeze/reproduce_followups2228.sh), or, until one exists, with --followups1721, '
+          '--followups1316 or --followups612.', '']
   L += ['## Session freezes', '', '| folder | identifier | identifier check | flag | made | sessions | earlier rows byte-identical | by label |',
         '|---|---|---|---|---|---|---|---|']
   for s in sessions:

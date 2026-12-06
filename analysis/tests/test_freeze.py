@@ -1,6 +1,8 @@
 """The data freeze (scripts/freeze/make_freeze_manifest.py, freeze_index.py): the session selection of each flag, against the
-local records of the four earlier freezes; the follow-up 6 to 12, 13 to 16 and 17 to 21 extensions; the comparison and the index on
-synthetic folders. No bucket and no gcloud: every gcloud helper is replaced, and subprocess is refused."""
+local records of the earlier freezes; the follow-up 6 to 12, 13 to 16, 17 to 21 and 22 to 28 extensions; the comparison and the
+index on synthetic folders. No bucket and no gcloud: every gcloud helper is replaced, and subprocess is refused. No test of
+follow-ups 22 to 28 depends on how many sessions scripts/analysis_runs/tdt/sessions.txt lists: part B of follow-up 22 adds
+sessions to it."""
 import csv
 import hashlib
 import importlib.util
@@ -31,6 +33,9 @@ LABELS = {'msa': 20, 'sw': 9, 'seeds': 27, 'h100': 6, 'repl': 18, 'prec5': 6, 'l
 LABELS_1316 = {'fu13': 79, 'fu14': 44, 'rcx': 15, 'hlo': 2, 'memlimit_ah': 2, 'warm_th': 2}
 LABELS_1721 = {'dtp': 85, 'tri': 17, 'rcf': 21, 'aut': 24, 'xvm': 21}
 HAVE_1316 = (FREEZE / 'followups1316_20261117' / 'sessions.tsv').is_file()
+HAVE_1721 = (FREEZE / 'followups1721_20261125' / 'sessions.tsv').is_file()
+# Follow-ups 22 to 28: the fixed list lengths of the six complete follow-ups; tdt has none (its part B adds sessions).
+LABELS_2228 = {'tdt': None, 'feh': 1, 'trf': 23, 'rch': 28, 'rcc': 54, 'rco': 8, 'pyv': 16}
 
 
 def recorded(rel):
@@ -106,14 +111,16 @@ def test_new_flag_adds_exactly_the_135_sessions_after_the_feat_list():
     assert '_smoke' not in s
 
 
-def world(tmp_path, monkeypatch, lists, lists1316=None, tags=None, lists1721=None):
+def world(tmp_path, monkeypatch, lists, lists1316=None, tags=None, lists1721=None, lists2228=None, fixed2228=True):
   """A results tree with sessions.txt lists and no earlier freeze's records (the base list is empty); lists1316 are the
-  --followups1316 labels, tags the words their session names carry; lists1721 the --followups1721 labels, whose names
-  carry the label itself."""
+  --followups1316 labels, tags the words their session names carry; lists1721 and lists2228 the --followups1721 and
+  --followups2228 labels, whose names carry the label itself (fixed2228 False: no fixed length for the 2228 lists, as
+  for tdt)."""
   lists1316 = lists1316 or {}
   lists1721 = lists1721 or {}
+  lists2228 = lists2228 or {}
   runs = tmp_path / 'scripts' / 'analysis_runs'
-  for label, names in {**lists, **lists1316, **lists1721}.items():
+  for label, names in {**lists, **lists1316, **lists1721, **lists2228}.items():
     (runs / label).mkdir(parents=True)
     (runs / label / 'sessions.txt').write_text('# header\n\n' + ''.join(f'{n}  # note\n' for n in names))
   monkeypatch.setattr(mf, 'ANALYSIS_RUNS', runs)
@@ -130,6 +137,11 @@ def world(tmp_path, monkeypatch, lists, lists1316=None, tags=None, lists1721=Non
   monkeypatch.setattr(mf, 'NOT_FROZEN_1721', {})
   (tmp_path / 'previous1721.tsv').write_text('session\tpath\tbytes\tsha256\tcrc32c\n')
   monkeypatch.setattr(mf, 'PREVIOUS_1721', tmp_path / 'previous1721.tsv')
+  monkeypatch.setattr(mf, 'FOLLOWUP2228', {k: (len(v) if fixed2228 else None) for k, v in lists2228.items()})
+  monkeypatch.setattr(mf, 'NAME_TAG_2228', {k: k for k in lists2228})
+  monkeypatch.setattr(mf, 'NOT_FROZEN_2228', {})
+  (tmp_path / 'previous2228.tsv').write_text('session\tpath\tbytes\tsha256\tcrc32c\n')
+  monkeypatch.setattr(mf, 'PREVIOUS_2228', tmp_path / 'previous2228.tsv')
   (tmp_path / 'results' / 'af3').mkdir(parents=True)
   pil = tmp_path / 'p'
   pil.mkdir()
@@ -143,7 +155,7 @@ def world(tmp_path, monkeypatch, lists, lists1316=None, tags=None, lists1721=Non
   monkeypatch.setattr(mf, 'FOLLOWUP_WRAPPER', pil / 'summary.txt')
   monkeypatch.setattr(mf, 'FOLLOWUP34_WRAPPERS', [])
   monkeypatch.setattr(mf, 'FEAT_WRAPPERS', [])
-  monkeypatch.setattr(mf, 'PREFIX_CHECKED', tuple(lists) + tuple(lists1316) + tuple(lists1721))
+  monkeypatch.setattr(mf, 'PREFIX_CHECKED', tuple(lists) + tuple(lists1316) + tuple(lists1721) + tuple(lists2228))
   monkeypatch.setattr(subprocess, 'run', lambda *a, **k: (_ for _ in ()).throw(AssertionError(f'no subprocess: {a}')))
   return tmp_path
 
@@ -601,3 +613,223 @@ def test_index_of_the_local_freezes_is_unchanged_until_the_1721_freeze():
   text, sessions, _, final = fi.build(FREEZE)
   if not any(s['flag'] == '--followups1721' for s in sessions):
     assert final['identifier'].startswith('4ec185c5') and text == (FREEZE / 'INDEX.md').read_text()
+
+
+# Follow-ups 22 to 28 (--followups2228, added 2026-12-06). Nothing here depends on the length of tdt/sessions.txt.
+
+@needs_records
+@pytest.mark.skipif(not HAVE_1721, reason='freeze d706dffc is absent')
+def test_the_1721_flag_still_gives_the_session_list_of_freeze_d706dffc():
+  assert mf.sessions(followups1721=True) == recorded('followups1721_20261125/sessions.tsv')
+  want = ''.join('\t'.join(l.split('\t')[:2]) + '\n'
+                 for l in (FREEZE / 'followups1721_20261125' / 'sessions.tsv').read_text().splitlines()[1:])
+  assert ''.join(f'{s}\t{k}\n' for s, k in mf.sessions(followups1721=True)) == want      # byte for byte
+  expected_identifier('followups1721_20261125/manifest_sha256.tsv',
+                      'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f')
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_1721, reason='freeze d706dffc is absent')
+def test_every_earlier_flag_is_unchanged_by_the_2228_flag():
+  for kw, rel in ((dict(followups1316=True), 'followups1316_20261117/sessions.tsv'),
+                  (dict(followups1721=True), 'followups1721_20261125/sessions.tsv')):
+    assert mf.sessions(**kw) == recorded(rel)
+  assert mf.PREVIOUS_2228 == FREEZE / 'followups1721_20261125' / 'manifest_sha256.tsv'
+
+
+@needs_records
+def test_new_flag_2228_adds_exactly_the_listed_sessions_after_the_1721_list():
+  old, new = mf.sessions(followups1721=True), mf.sessions(followups2228=True)
+  assert new[:len(old)] == old                                # implies --followups1721, in the same order
+  added = new[len(old):]
+  assert mf.FOLLOWUP2228 == LABELS_2228 and list(mf.FOLLOWUP2228) == ['tdt', 'feh', 'trf', 'rch', 'rcc', 'rco', 'pyv']
+  assert [k for k in dict.fromkeys(k for _, k in added)] == list(LABELS_2228)   # the order of the follow-ups
+  for label, n in LABELS_2228.items():
+    listed = mf.session_list(label)                           # read now, as the script reads it when it runs
+    assert [s for s, k in added if k == label] == listed and listed
+    assert n is None or len(listed) == n
+    assert all(mf.label_of_2228(s) == label for s, k in added if k == label)   # the name carries the label
+  assert len(added) == sum(len(mf.session_list(k)) for k in LABELS_2228)
+  names = [s for s, _ in new]
+  assert len(set(names)) == len(names)                        # no duplicates, no overlap with earlier labels
+  assert not {k for _, k in old} & set(LABELS_2228)
+  assert not any('_smoke' in s for s, _ in added)
+  assert mf.check_local_folders(new) is None                  # every listed session has a local folder
+
+
+@needs_records
+def test_the_part_a_sessions_of_tdt_stay_first_in_its_list():
+  # Part B appends its A100 sessions; the 24 part A sessions of the completion row of 2026-12-04 stay, in order.
+  listed = mf.session_list('tdt')
+  part_a = [s for s in listed if '_l4_tdt_gtd_' in s]
+  assert listed[:len(part_a)] == part_a and len(part_a) == 24
+  assert all('_a100_tdt_' in s for s in listed[len(part_a):])
+
+
+@needs_records
+def test_every_unlisted_local_folder_of_the_2228_labels_is_explained():
+  sel = mf.sessions(followups2228=True)
+  skipped = mf.not_frozen_2228(sel)                           # stops if a folder is neither listed nor explained
+  assert {s for s, _, _ in skipped} == {s for s in mf.NOT_FROZEN_2228 if (mf.AF3 / s).is_dir()}
+  smoke = {'20261203T162304Z_l4_tdt_smoke_gtd': 'tdt', '20261203T162311Z_l4_trf_smoke_gtf': 'trf',
+           '20261204T205744Z_l4_pyv_smoke_gtp': 'pyv'}
+  assert {s: k for s, k, _ in skipped if s in smoke} == smoke
+  assert all(mf.label_of_2228(s) == k for s, k, _ in skipped)
+  assert all('row of 2026-12' in why or 'rows of 2026-12' in why for _, _, why in skipped)
+  assert mf.label_of_2228('20261124T113837Z_h100_rcf_hf_r2b_04') is None       # rcf (follow-up 19) is not rcc or rco
+  assert mf.label_of_2228('20261114T191329Z_a100_rcx_af_r2_03') is None
+  assert mf.not_frozen_1721(sel) == mf.not_frozen_1721(mf.sessions(followups1721=True))
+  assert mf.not_frozen_1316(sel) == mf.not_frozen_1316(mf.sessions(followups1316=True))
+
+
+S22 = '20261203T000000Z_l4_tdt_gtd_01'
+S22B = '20261203T000001Z_l4_tdt_gtd_02'
+S22A = '20261208T000000Z_a100_tdt_atd_01'
+S23 = '20261203T000000Z_cpu_feh_spr_01'
+S28 = '20261204T000000Z_l4_pyv_gtp_01'
+
+
+def world2228(tmp_path, monkeypatch, tdt=(S22,), fixed=False):
+  w = world(tmp_path, monkeypatch, {'msa': ['M1']}, {'fu13': [S13]}, {'fu13': 'why'}, {'dtp': [S17]},
+            {'tdt': list(tdt), 'feh': [S23], 'pyv': [S28]}, fixed2228=fixed)
+  if not fixed:
+    monkeypatch.setattr(mf, 'FOLLOWUP2228', {'tdt': None, 'feh': 1, 'pyv': 1})
+  return w
+
+
+def featurise_folder(w, name, seeds=(1, 2), missing=None):
+  s = w / 'results' / 'af3' / name
+  t = s / 'featurise' / 'T1'
+  (t / 'arrays').mkdir(parents=True)
+  (s / 'final_status.json').write_text('{"exit_code": 0, "final_upload_complete": true}')
+  (s / 'plan_runs.jsonl').write_text(f'{{"run": "featurise", "target": "T1", "seeds": {list(seeds)}, "exit_code": 0}}\n')
+  (t / 'features.jsonl').write_text(''.join(f'{{"target": "T1", "seed": {k}}}\n' for k in seeds))
+  for k in seeds:
+    if k != missing:
+      (t / 'arrays' / f'seed-{k}.npz').write_bytes(b'x')
+  (s / 'job.log').write_text('line 1\n')
+  return s
+
+
+def test_2228_selection_any_length_for_tdt_and_fixed_for_the_others(tmp_path, monkeypatch):
+  world2228(tmp_path, monkeypatch)
+  sel = mf.sessions(followups2228=True)
+  assert sel == [('M1', 'msa'), (S13, 'fu13'), (S17, 'dtp'), (S22, 'tdt'), (S23, 'feh'), (S28, 'pyv')]
+  assert mf.sessions(followups1721=True) == sel[:3]                     # without the flag, nothing new
+  world2228(tmp_path / 'b', monkeypatch, tdt=(S22, S22B, S22A))           # part B appends: no length to change
+  assert [s for s, k in mf.sessions(followups2228=True) if k == 'tdt'] == [S22, S22B, S22A]
+  world2228(tmp_path / 'c', monkeypatch, tdt=())
+  with pytest.raises(SystemExit, match='tdt/sessions.txt lists no session'):
+    mf.sessions(followups2228=True)
+  world2228(tmp_path / 'd', monkeypatch)
+  monkeypatch.setattr(mf, 'FOLLOWUP2228', {'tdt': None, 'feh': 2, 'pyv': 1})
+  with pytest.raises(SystemExit, match='feh/sessions.txt lists 1 sessions, not 2'):
+    mf.sessions(followups2228=True)
+  world(tmp_path / 'e', monkeypatch, {'msa': ['M1']}, {}, None, {}, {'tdt': ['M1']}, fixed2228=False)
+  with pytest.raises(SystemExit, match='tdt: sessions already in the freeze'):
+    mf.sessions(followups2228=True)
+
+
+def test_2228_missing_folder_and_unlisted_folders(tmp_path, monkeypatch):
+  w = world2228(tmp_path, monkeypatch)
+  sel = mf.sessions(followups2228=True)
+  for s in ('M1', S13, S17, S22, S23):
+    (w / 'results' / 'af3' / s).mkdir()
+  with pytest.raises(SystemExit, match=rf'1 session\(s\).*{S28} \(pyv\)'):
+    mf.check_local_folders(sel)
+  for s in (S28, S22B):
+    (w / 'results' / 'af3' / s).mkdir()
+  with pytest.raises(SystemExit, match=rf'follow-up 22 to 28 labels.*NOT_FROZEN_2228.*{S22B} \(tdt\)'):
+    mf.not_frozen_2228(sel)
+  monkeypatch.setattr(mf, 'NOT_FROZEN_2228', {S22B: 'smoke test; row of 2026-12-03'})
+  assert mf.not_frozen_2228(sel) == [(S22B, 'tdt', 'smoke test; row of 2026-12-03')]
+  monkeypatch.setattr(mf, 'NOT_FROZEN_2228', {S22: 'contradiction'})
+  with pytest.raises(SystemExit, match='both listed and recorded as not frozen'):
+    mf.not_frozen_2228(sel)
+
+
+def test_2228_real_mode(tmp_path, monkeypatch):
+  w = world2228(tmp_path, monkeypatch)
+  nas_world(tmp_path, monkeypatch)
+  for s in ('M1', S13, S17, S22, S28):
+    session_folder(w, s)
+  featurise_folder(w, S23)
+  (w / 'results' / 'af3' / S22B).mkdir()
+  monkeypatch.setattr(mf, 'NOT_FROZEN_2228', {S22B: 'smoke test; row of 2026-12-03'})
+  (tmp_path / 'previous2228.tsv').write_text('session\tpath\tbytes\tsha256\tcrc32c\nM1\tgone.cif\t1\taa\t\n')
+  def local_crc(folder):
+    return {str(p.relative_to(folder)): 'crc' for p in folder.rglob('*') if p.is_file()}
+  monkeypatch.setattr(mf, 'local_crc32c', local_crc)
+  monkeypatch.setattr(mf, 'bucket_objects', lambda b, sess: {
+      r: ((w / 'results' / 'af3' / sess / r).stat().st_size, c) for r, c in local_crc(w / 'results' / 'af3' / sess).items()})
+  monkeypatch.setattr(mf, 'bucket_sessions', lambda b: ['M1', S13, S17, S22, S22B, S23, S28,
+                                                        '20261203T170523Z_l4_tdt_gtd_r2_01', '20261203T000000Z_l4_gtd_x'])
+  out = tmp_path / 'out'
+  monkeypatch.setattr(sys, 'argv', ['m', '--bucket', 'gs://b', '--followups2228', '--out', str(out)])
+  assert mf.main() == 0
+  text = (out / 'summary.md').read_text()
+  assert 'not labelled expected above: 0' in text and '| tdt: 1 |' in text and '| feh: 1 |' in text and '| pyv: 1 |' in text
+  assert '| dtp: 1 |' in text                                                   # the 1721 labels are still counted
+  assert 'Follow-ups 22 to 28: local session folders in no list, not frozen: 1' in text
+  assert 'Follow-ups 17 to 21: local session folders in no list, not frozen: 0' in text
+  assert f'| {S22B} | tdt | smoke test; row of 2026-12-03 |' in text
+  assert 'Flag of this freeze: --followups2228' in text
+  others = text.split('not in the lists above:')[1].split('\n')[0]
+  assert S22B in others and '_tdt_gtd_r2_01' in others and '_l4_gtd_x' not in others   # listed, not compared
+  assert 'removed 1: CHANGED OR REMOVED' in text and 'results/freeze/' in text          # compared with PREVIOUS_2228
+  manifest = (out / 'manifest_sha256.tsv').read_text()
+  assert S22 in manifest and S23 in manifest and S28 in manifest and S22B not in manifest
+  assert f'{S23}\tfeaturise/T1/arrays/seed-1.npz' in manifest
+
+
+def test_2228_local_only_checks_the_featurisation_session_with_its_own_records(tmp_path, monkeypatch):
+  w = world2228(tmp_path, monkeypatch)
+  nas_world(tmp_path, monkeypatch)
+  for s in ('M1', S13, S17, S22):
+    session_folder(w, s)
+  session_folder(w, S28, plan_ok=False)
+  featurise_folder(w, S23)
+  out = tmp_path / 'dry'
+  monkeypatch.setattr(sys, 'argv', ['m', '--local_only', '--followups2228', '--out', str(out)])
+  assert mf.main() == 0
+  text = (out / 'summary.md').read_text()
+  assert '| follow-ups 22 to 28 | 3 |' in text and 'Follow-ups 6 to 28: what looks incomplete' in text
+  assert '| follow-ups 17 to 21 | 1 |' in text
+  assert 'Follow-ups 22 to 28: local session folders in no list, not frozen: 0' in text
+  assert {r['session'] for r in csv.DictReader(open(out / 'session_check.tsv'), delimiter='\t')} == {S28}
+  featurise_folder(w / 'x', 'F', missing=2)
+  assert mf.featurise_problems(w / 'x' / 'results' / 'af3' / 'F') == ['featurise/T1: no arrays/seed-2.npz']
+  assert mf.featurise_problems(w / 'results' / 'af3' / S23) == []
+
+
+def test_index_prefers_the_2228_freeze(tmp_path):
+  root = tmp_path / 'freeze'
+  h = 'session\tpath\n'
+  session_freeze(root, '2026-10-15T09:00:00+00:00', ['main'], h + 'a\n')
+  old = session_freeze(root / 'followups1721_20261125', '2026-11-25T11:00:00+00:00',
+                       ['main'] + list(LABELS) + list(LABELS_1316) + list(LABELS_1721), h + 'a\nb\n')
+  some = session_freeze(root / 'partial', '2026-12-01T10:00:00+00:00', ['main', 'tdt'], h + 'a\nb\nc\n')
+  text, sessions, _, final = fi.build(root)
+  assert final['identifier'] == old and sessions[-1]['flag'].startswith('unknown (only some follow-up 6 to 28')
+  (root / 'partial' / 'sessions.tsv').unlink()
+  (root / 'partial' / 'manifest_sha256.tsv').unlink()
+  new = session_freeze(root / 'followups2228_20261211', '2026-12-11T10:00:00+00:00',
+                       ['main'] + list(LABELS) + list(LABELS_1316) + list(LABELS_1721) + list(LABELS_2228), h + 'a\nb\nc\n')
+  text, sessions, _, final = fi.build(root)
+  assert final['identifier'] == new and [s['flag'] for s in sessions] == ['(none)', '--followups1721', '--followups2228']
+  assert [s['holds_previous'] for s in sessions] == ['-', 'yes', 'yes']
+  assert 'followups2228_20261211 (final)' in text and 'reproduce_followups2228.sh' not in text
+  assert fi.LABELS_2228 == tuple(LABELS_2228)
+
+
+@needs_records
+def test_index_of_the_local_freezes_is_unchanged_until_the_2228_freeze():
+  text, sessions, _, final = fi.build(FREEZE)
+  if not any(s['flag'] == '--followups2228' for s in sessions):
+    assert final['identifier'].startswith('d706dffc') and text == (FREEZE / 'INDEX.md').read_text()
+
+
+def test_the_2228_reproduce_script_runs_the_new_flag_into_its_own_folder():
+  text = (REPO / 'scripts' / 'freeze' / 'reproduce_followups2228.sh').read_text()
+  assert '--followups2228' in text and 'followups2228_${DATE' in text and 'never overwritten' in text
+  assert 'freeze_index.py' in text and 'set -o pipefail' in text

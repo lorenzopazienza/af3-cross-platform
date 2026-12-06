@@ -6,7 +6,7 @@ reproducibility study of AlphaFold 3 inference on TPUs, GPUs and CPUs.
 ## Status
 
 The study is complete. Its data are frozen in the final data freeze
-`d706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f`, made on 25 November 2026: 607 sessions.
+`FREEZE_V3_ID`, made on FREEZE_V3_DAY, which covers FREEZE_V3_SESSIONS sessions.
 
 ## Where things are
 
@@ -30,7 +30,8 @@ The study is complete. Its data are frozen in the final data freeze
 The plan and its addenda are registered on OSF: the main study at https://osf.io/fegsy, and the addenda of follow-ups
 10 (https://osf.io/nsbgp), 11 (https://osf.io/64bpy), 13 (https://osf.io/c4kh7), 14 (https://osf.io/eafkx),
 15 (https://osf.io/h9yw8), 16 (https://osf.io/hcxm7), 17 (https://osf.io/x4hry), 18 (https://osf.io/mq8fh),
-19 (https://osf.io/4cbgf), 20 (https://osf.io/hjf8z) and 21 (https://osf.io/ctv2d).
+19 (https://osf.io/4cbgf), 20 (https://osf.io/hjf8z), 21 (https://osf.io/ctv2d), 22 to 27 (one addendum for the six,
+https://osf.io/tnk2x) and 28 (https://osf.io/qud2y).
 
 ## Reproducing an analysis
 
@@ -54,15 +55,17 @@ into `paper/assets/`, checks every input's SHA-256 and writes the derived and re
 
 - Record R1, DOI [10.5281/zenodo.24057469](https://doi.org/10.5281/zenodo.24057469) (all versions), CC BY 4.0: inputs
   with their alignments, target lists, manifests, the data freeze, session lists and run records, and a copy of this
-  repository at the commit tagged `zenodo-v2`, without `paper/assets/` (in R2, under the AlphaFold 3 Output Terms).
+  repository at the commit tagged `zenodo-v3`, without `paper/assets/` (in R2, under the AlphaFold 3 Output Terms).
   Version 1, DOI [10.5281/zenodo.24057470](https://doi.org/10.5281/zenodo.24057470), holds the copy at the commit tagged
-  `zenodo-v1`.
+  `zenodo-v1`, and version 2, DOI [10.5281/zenodo.24665482](https://doi.org/10.5281/zenodo.24665482), the copy at the
+  commit tagged `zenodo-v2`.
 - Record R2, DOI [10.5281/zenodo.24057543](https://doi.org/10.5281/zenodo.24057543) (all versions), under the AlphaFold 3
   Output Terms of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
-  Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544).
-- The layer captures of follow-up 13, and the full confidences and `*_data.json` of follow-ups 17 to 21 (except the 20
-  processes of follow-up 17's check 5, in R2), are in neither record. The freeze manifest lists them with their SHA-256;
-  they are available on request.
+  Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), and version 2 the DOI
+  [10.5281/zenodo.24665587](https://doi.org/10.5281/zenodo.24665587).
+- The layer captures of follow-up 13, and the full confidences and `*_data.json` of follow-ups 17 to 28 (except the 20
+  processes of follow-up 17's check 5, in R2), are in neither record. The freeze manifest lists them with their SHA-256,
+  and they are available on request.
 
 ## Paper
 

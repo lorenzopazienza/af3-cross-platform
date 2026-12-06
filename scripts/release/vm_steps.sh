@@ -8,12 +8,17 @@
 # An incremental version (RUNBOOK.md, "Later versions") sets BATCH (for example BATCH=followups1316, or several batches
 # comma-separated, BATCH=followups1316,followups1721): the copy lists then
 # hold only that batch's sessions, and build makes only that batch's VM archives.
+# A second, separate build on the same VM (RUNBOOK.md, Part E: the XLA dumps rebuilt for their notice) sets ROOT, OUT,
+# LISTS (the folder of its sessions_release.txt and sessions_outside.txt) and ARCHIVES (the archives to build, in place
+# of the batch's), so that its copy, its check of the inputs and its archives stay apart from the batch's.
 set -eu
 set -o pipefail
 BUCKET=gs://af2-tpu-benchmark-af3-results/af3
 REPO=$HOME/repo
-ROOT=$HOME/bucket/af3
-OUT=$HOME/release
+ROOT=${ROOT:-$HOME/bucket/af3}
+OUT=${OUT:-$HOME/release}
+LISTS=${LISTS:-$HOME}
+ARCHIVES=${ARCHIVES:-}
 JOBS=${JOBS:-6}
 BATCH=${BATCH:-}
 # Sessions outside the freeze: records only, so their AlphaFold3 outputs (and XLA dumps) are not copied.
@@ -31,13 +36,13 @@ copy_list() {  # copy_list FILE [gcloud storage rsync options]
 copy() {
   date -u +'%FT%TZ copy: start'
   mkdir -p "$ROOT"
-  { copy_list "$HOME/sessions_release.txt"; copy_list "$HOME/sessions_outside.txt" "--exclude=$OUTPUTS"; } | tee "$HOME/copy_failed.txt"
-  if [ -s "$HOME/copy_failed.txt" ]; then
-    echo "copy: $(wc -l < "$HOME/copy_failed.txt") session(s) failed; rerun this step (rsync copies only what is missing)"
+  { copy_list "$LISTS/sessions_release.txt"; copy_list "$LISTS/sessions_outside.txt" "--exclude=$OUTPUTS"; } | tee "$LISTS/copy_failed.txt"
+  if [ -s "$LISTS/copy_failed.txt" ]; then
+    echo "copy: $(wc -l < "$LISTS/copy_failed.txt") session(s) failed; rerun this step (rsync copies only what is missing)"
     exit 1
   fi
   du -sh "$ROOT"
-  echo "folders: $(find "$ROOT" -mindepth 1 -maxdepth 1 -type d | wc -l); expected: $(cat "$HOME/sessions_release.txt" "$HOME/sessions_outside.txt" | wc -l)"
+  echo "folders: $(find "$ROOT" -mindepth 1 -maxdepth 1 -type d | wc -l); expected: $(cat "$LISTS/sessions_release.txt" "$LISTS/sessions_outside.txt" | wc -l)"
   date -u +'%FT%TZ copy: done'
 }
 
@@ -49,7 +54,9 @@ check() {
 
 build() {
   date -u +'%FT%TZ build: start'
-  if [ -n "$BATCH" ]; then
+  if [ -n "$ARCHIVES" ]; then
+    archives=$ARCHIVES
+  elif [ -n "$BATCH" ]; then
     archives=$(python3 "$REPO/scripts/release/release.py" archives --built_on vm --batch "$BATCH")
   else
     archives=$(python3 "$REPO/scripts/release/release.py" archives --built_on vm)

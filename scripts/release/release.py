@@ -16,7 +16,8 @@ only; this script never contacts a bucket or Zenodo). Build plan: scripts/releas
 
 Sessions (classify()): the data freeze's sessions (FREEZE/sessions.tsv: main, pilot2, memlimit, ppi, embed, the
 follow-ups cpu60, a100, feat, msa, sw, seeds, h100, repl, prec5, large, and the labels added after the first build,
-LATER_LABELS: fu13, fu14, rcx, hlo, memlimit_ah, warm_th, whose sessions outside the freeze are "outside_<batch>",
+LATER_LABELS: fu13, fu14, rcx, hlo, memlimit_ah, warm_th, dtp, tri, rcf, aut, xvm, tdt, feh, trf, rch, rcc, rco and
+pyv, whose sessions outside the freeze are "outside_<batch>",
 records only, each mapped to its row by the label's rules; a session of these labels no rule maps, or any session
 launched after the first build that no label covers, is "unmapped" and stops the build); "superseded" sessions with the official weights
 that no reported result uses (SUPERSEDED, each with its section 10 row; released apart in R2,
@@ -100,6 +101,7 @@ OUT_DIR = REPO / 'results' / 'release'   # inventory and layout outputs
 FREEZE = REPO / 'results' / 'freeze' / 'followups1721_20261125'   # the final freeze (results/freeze/INDEX.md)
 FREEZE_ID = 'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f'
 FREEZE_1316_ID = '4ec185c5a929738439de3b916a9c8475c4c3abd218fa140bfd460acf917d4486'   # the freeze of batch followups1316
+FREEZE_1721_ID = 'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f'   # the freeze of batch followups1721
 # The first build (uploaded to the two drafts on 2026-11-09) was made from freeze 68923012, at commit 366159b, then tagged
 # zenodo-v1 (the tag now names the commit of this release, CODE_TAG; 'zenodo-v1' stays the name of the first build's
 # batch in BATCH_OF); its archives are kept byte for byte unless a later batch rebuilds them (BATCH_OF,
@@ -269,12 +271,18 @@ FOLLOWUP_KINDS = ('cpu60', 'a100', 'feat', 'msa', 'sw', 'seeds', 'h100', 'repl',
 BATCHES = {
     'followups1316': {'freeze': 'followups1316_20261117', 'freeze_id': FREEZE_1316_ID, 'sessions': 439,
                       'what': 'follow-ups 13 to 16, memlimit_ah and warm_th'},
-    'followups1721': {'freeze': 'followups1721_20261125', 'freeze_id': FREEZE_ID, 'sessions': 607,
+    'followups1721': {'freeze': 'followups1721_20261125', 'freeze_id': FREEZE_1721_ID, 'sessions': 607,
                       'what': 'follow-ups 17 to 21'},
+    # Version 3 of the records: the freeze made with --followups2228 (scripts/freeze/reproduce_followups2228.sh) after
+    # part B of follow-up 22. Its folder, identifier and number of sessions are set here, and FREEZE and FREEZE_ID point
+    # at it, once it is made (RUNBOOK.md, Part E); until then they are None and FREEZE is the freeze of batch followups1721.
+    'followups2228': {'freeze': None, 'freeze_id': None, 'sessions': None,
+                      'what': 'follow-ups 22 to 28'},
 }
-# The batch of this release, which also carries the code copy. The release of 2026-11-25 builds both batches at once
-# (--batch followups1316,followups1721): followups1316 was prepared on 2026-11-17 and never uploaded.
-CURRENT_BATCH = 'followups1721'
+# The batch of this release, which also carries the code copy. The release of 2026-11-25 built two batches at once
+# (--batch followups1316,followups1721): followups1316 was prepared on 2026-11-17 and never uploaded. Version 3 of the
+# records (RUNBOOK.md, Part E) builds batch followups2228.
+CURRENT_BATCH = 'followups2228'
 OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'full_confidences', 'af3_logs']
 # The record of follow-up 16's XLA dumps is Lorenzo's decision (records/LICENCES.md, "XLA dumps of follow-up 16"):
 # R2 is the proposal, by the reading of decision (5) of 2026-11-08; set 'R1' here if he decides otherwise.
@@ -287,6 +295,16 @@ R18 = '2026-11-24, Follow-up 18 (label tri), complete'
 R19 = '2026-11-24, Follow-up 19 (label rcf), complete'
 R20 = '2026-11-24, Follow-up 20 (label aut), complete'
 R21 = '2026-11-24, Follow-up 21 (label xvm), complete'
+R22_SMOKE = ('2026-12-03, Follow-ups 22 to 27, smoke tests, launch-day readings, and one launch rule changed before any '
+             'part was launched')
+R22 = '2026-12-04, Follow-up 22 (label tdt), part A complete, part B not launched'
+R24 = '2026-12-04, Follow-up 24 (label trf), complete'
+R25 = '2026-12-04, Follow-up 25 (label rch), complete'
+R27 = '2026-12-04, Follow-up 27 (label rco), complete'
+R28_SMOKE = '2026-12-04, Follow-up 28 (label pyv), smoke test'
+R28_GTP = '2026-12-05, Follow-up 28 (label pyv), GTp complete, ATp not launched yet'
+R28_RZ = '2026-12-05, Follow-up 28 (label pyv), the A100 parts of ATp are relaunched over us-central1, us-east4 and us-east5'
+R28_ATP = '2026-12-06, Follow-up 28 (label pyv), ATp complete'
 # Follow-ups 17 to 21 (decision of 2026-11-25): R2 would pass 50 GB with their full confidences (about 52.8 GB by the
 # layout of 2026-11-17), so their archive holds the structures, ranking summaries, terms and logs; their full
 # confidences and *_data.json stay in the results bucket and in the freeze manifest with their SHA-256, available on
@@ -296,6 +314,14 @@ FU1721_OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'af3_logs']
 FU1721_LEFT_OUT = ('the full confidences and *_data.json of follow-ups 17 to 21 (decision of 2026-11-25: R2 would pass '
                    '50 GB with them), except those of the 20 follow-up 17 processes its check 5 compares byte for byte; '
                    'they stay in the results bucket and in the freeze manifest with their SHA-256, available on request')
+# Follow-ups 22 to 28 (version 3 of the records), as follow-ups 17 to 21: R2 holds about 46.4 GB after version 2, so
+# their archive holds the structures, ranking summaries, terms and logs, and the feature arrays of follow-up 23 (a
+# featurisation run, as follow-up 5); their full confidences and *_data.json stay in the results bucket and in the freeze
+# manifest with their SHA-256, available on request. Their analyses read only the files of the light fetch.
+FU2228_OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'af3_logs', 'features']
+FU2228_LEFT_OUT = ('the full confidences and *_data.json of follow-ups 22 to 28 (R2 would pass 50 GB with them, and no '
+                   'analysis of these follow-ups reads them), which stay in the results bucket and in the freeze manifest '
+                   'with their SHA-256 and are available on request')
 LATER_LABELS = [
     {'kind': 'fu13', 'plans': ('why_',), 'batch': 'followups1316',
      'archives': {'af3_fu13.tar.gz': ('R2', OUTPUTS)},   # its layer captures are left out (LEFT_OUT, decision of 2026-11-17)
@@ -365,6 +391,52 @@ LATER_LABELS = [
                 f'{R21}, items 1 and 2 (G r3: the 11 Spot VMs lost in round 1, attempts with no VM; A r3: attempts with '
                 'no VM, no capacity or quota, the move to us-central1; finished processes of the lost sessions kept and '
                 'not used)')]},
+    # Follow-ups 22 to 28 (batch followups2228, version 3 of the records): structures, ranking summaries, terms, logs and
+    # the feature arrays of follow-up 23 in one archive; their full confidences and *_data.json stay out (FU2228_LEFT_OUT).
+    # Each rule's window runs from the first launch of its arm to the exit of its wrapper. The sessions of part B of
+    # follow-up 22 (A100, tdt_atd_) get their rule with the row that records part B.
+    {'kind': 'tdt', 'plans': ('tdt_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
+     'rules': [('tdt_smoke_', '20261203T162300Z', '20261203T162400Z',
+                f'{R22_SMOKE} (the smoke test of follow-up 22, passed, not a part)'),
+               ('tdt_gtd_', '20261203T170400Z', '20261203T223000Z',
+                f'{R22}, item 1 (GTd and GTd r2: launches that created no VM, for lack of capacity, QUOTA_EXCEEDED or '
+                'HTTP 409 for the VM name, each retried unchanged)')]},
+    {'kind': 'feh', 'plans': ('feh_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)}, 'rules': []},
+    {'kind': 'trf', 'plans': ('trf_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
+     'rules': [('trf_smoke_', '20261203T162300Z', '20261203T162400Z',
+                f'{R22_SMOKE} (the smoke test of follow-up 24, passed, not a part)'),
+               ('trf_gtf_', '20261203T170900Z', '20261203T220700Z',
+                f'{R24} (GTf and GTf r2: launches that created no VM, for lack of capacity, QUOTA_EXCEEDED, an HTTP 503 '
+                'error or HTTP 409 for the VM name, each retried unchanged)')]},
+    {'kind': 'rch', 'plans': ('rch_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
+     'rules': [('rch_gh_r2_', '20261203T171100Z', '20261203T220300Z',
+                f'{R25}, item 2 (Gh r2: launches that created no VM, for lack of capacity, QUOTA_EXCEEDED or HTTP 409 '
+                'for the VM name, each retried unchanged)')]},
+    {'kind': 'rcc', 'plans': ('rcc_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)}, 'rules': []},
+    {'kind': 'rco', 'plans': ('rco_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
+     'rules': [('rco_v5o_r2_', '20261203T210000Z', '20261204T000400Z',
+                f'{R27}, item 1 (V5o r2: the first launch of rco_v5o_r2_04 created no VM, no capacity, and was relaunched '
+                'unchanged)'),
+               ('rco_v6o_r2_', '20261203T221500Z', '20261204T013700Z',
+                f'{R27}, item 2 (V6o r2: the first launch of each part created no VM, the Flex-start request without '
+                'capacity, then INTERNAL_ERROR, and was relaunched unchanged)')]},
+    {'kind': 'pyv', 'plans': ('pyv_',), 'batch': 'followups2228',
+     'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
+     'rules': [('pyv_smoke_', '20261204T201800Z', '20261204T211000Z',
+                f'{R28_SMOKE} (two launches that created no VM, no L4 capacity, and the smoke test that passed, not a '
+                'part)'),
+               ('pyv_gtp_', '20261204T212400Z', '20261205T001300Z',
+                f'{R28_GTP} (GTp: launches that created no VM, for lack of capacity or a create error, each retried '
+                'unchanged)'),
+               ('pyv_atp_', '20261205T122200Z', '20261205T222900Z',
+                f'{R28_RZ}, and {R28_ATP} (ATp: launches of the two wrappers that created no VM, no A100 capacity, each '
+                'retried unchanged)')]},
 ]
 LATER_KINDS = tuple(lab['kind'] for lab in LATER_LABELS)
 OUTSIDE_KINDS = ('outside',) + tuple(f'outside_{b}' for b in BATCHES)
@@ -661,9 +733,10 @@ ARCHIVE_SELECT = {'af3_fu17_v6fd_full_outputs.tar.gz': fu17_full_outputs}
 # stay out: paper/assets/ holds tables and figures computed from AlphaFold 3 outputs, which belong in R2 under the Output
 # Terms (analysis_outputs.tar.gz takes them from the same commit, build --paper_ref). Each version of the records has its
 # own tag and so its own code archive (RUNBOOK.md, Part C): version 1 (2026-11-25) held code_alphafold-on-tpu_zenodo-v1.tar.gz,
-# the commit tagged zenodo-v1 (564883a); version 2 (RUNBOOK.md, Part D) holds the commit tagged zenodo-v2, and its R1
-# deletes the archive of version 1, which stays in version 1 of the record.
-CODE_TAG = 'zenodo-v2'
+# the commit tagged zenodo-v1 (564883a); version 2 (RUNBOOK.md, Part D) held the commit tagged zenodo-v2 (9400c50), and
+# its R1 deleted the archive of version 1; version 3 (RUNBOOK.md, Part E) holds the commit tagged zenodo-v3, with the code
+# of follow-ups 22 to 28, and its R1 deletes the archive of version 2, which stays in version 2 of the record.
+CODE_TAG = 'zenodo-v3'
 CODE_ARCHIVE = f'code_alphafold-on-tpu_{CODE_TAG}.tar.gz'
 CODE_PREFIX = f'alphafold-on-tpu-{CODE_TAG}/'
 CODE_COMMIT_FILE = 'CODE_COMMIT.txt'
@@ -696,6 +769,10 @@ constants. Checked before release on every one of the 21,696 files: no printed c
 all files and at most 5,024 bytes in one file, against 1,145,669,864 bytes of parameters named like weights in the entry
 of each compiled model and a weights file of 1,020,545,840 bytes. The release build refuses any dump file whose printed
 constants exceed 65,536 characters, or that holds an MLIR resource blob (release.py, XLA_DUMP_CONSTANT_LIMIT).
+
+As released in this record, the files are AlphaFold 3 Output under the AlphaFold 3 Output Terms of Use
+(OUTPUT_TERMS_OF_USE.md). The Apache License 2.0 covers AlphaFold 3's code. It grants no use of these files beyond what
+the Output Terms allow, and the Output Terms govern the files as released in this record.
 
 Changes: home paths are replaced by /home/<user> (REDACTIONS.tsv of the record lists each file, with the SHA-256 of the
 original and of the released copy); nothing else is changed.
@@ -788,8 +865,8 @@ def layout(args):
     lines.append('')
   lines += ['## Left out', '', '| category | files | GiB | why |', '|---|---|---|---|']
   lines += [f'| {c} | {v[0]} | {gib(v[1])} | {LEFT_OUT[c]} |' for c, v in sorted(left.items())]
-  lines += ['', 'Also left out: random-weight engineering sessions, the AlphaFold3 outputs of the sessions of follow-ups 3 to 21 outside the freeze (their records are released), '
-            f'{FU1721_LEFT_OUT}, the freeze\'s unexplained files '
+  lines += ['', 'Also left out: random-weight engineering sessions, the AlphaFold3 outputs of the sessions of follow-ups 3 to 28 outside the freeze (their records are released), '
+            f'{FU1721_LEFT_OUT}, {FU2228_LEFT_OUT}, the freeze\'s unexplained files '
             'except launcher records of attempts that never ran (inventory/excluded_sessions.csv, inventory/excluded_files.csv), and the AlphaFold3 model weights, '
             'which are never packaged (guard() in release.py).', '']
   (out / 'layout.md').write_text('\n'.join(lines) + '\n')
@@ -1501,11 +1578,21 @@ def outside_table(sessions):
   return 'session,label,section_10_row\n' + ''.join(f'{s},"{OUTSIDE_LABEL}","{outside_row(s)}"\n' for s in sessions)
 
 
+# The record texts of version 3 carry placeholders named FREEZE_V3_ and a capital name until the freeze of batch
+# followups2228 is made and its values are filled in (RUNBOOK.md, Part E): a plain file that still holds one stops sums.
+PLACEHOLDER = re.compile(rb'FREEZE_V3_[A-Z0-9_]+')
+
+
 def plain_guard(src, rel):
-  """A plain file of a record is not redacted: private network data in one stops the build."""
+  """A plain file of a record is not redacted: private network data in one stops the build, and so does a placeholder
+  not yet filled in (PLACEHOLDER)."""
   findings = inspect(src, rel)[2]
   if findings:
     raise Refused(f'{rel}: a plain file of the record with {", ".join(sorted(findings))}')
+  left = sorted({m.decode() for m in PLACEHOLDER.findall(pathlib.Path(src).read_bytes())})
+  if left:
+    raise Refused(f'{rel}: placeholders not filled in ({", ".join(left)}): make the freeze of batch {CURRENT_BATCH} and '
+                  'fill them in first (RUNBOOK.md, Part E)')
 
 
 def finish_or_refuse(dirs, previous=None):
