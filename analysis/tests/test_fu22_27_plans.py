@@ -62,7 +62,8 @@ def arm_units(label):
     for r in d['runs']:
       for t in d['targets']:
         out.setdefault(p['arm'], set()).add((t, r['seed'], r['rep'], r['config']))
-    assert d['launch_by'] == '2026-12-10' and d['finish_by'] == '2026-12-11' and d['eigen_source'] == 'archive'
+    dates = ('2026-12-16', '2026-12-17') if label == 'tdt' and p['row_part'] == 'B' else ('2026-12-10', '2026-12-11')
+    assert (d['launch_by'], d['finish_by']) == dates and d['eigen_source'] == 'archive'     # part B: deviation row of part B
     assert d['warm_rerun_seed'] is None
   return out
 

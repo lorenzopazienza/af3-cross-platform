@@ -66,11 +66,13 @@ def test_caps_are_the_rule_on_the_worst_case_with_fallback(label):
 def test_balance_floor_and_dates_are_the_rows():
   assert fb2.BAL0 == 352.83 and fb2.BAL0_READ == '2026-12-03' and fb2.FLOOR == 25.0
   assert fb2.ORDER == ('tdt', 'feh', 'trf', 'rch', 'rcc', 'rco')
+  assert fb2.DATES_B == {'tdt': ('2026-12-16', '2026-12-17')}              # part B: deviation row of part B
   for label in LABELS:
     assert fb2.DATES[label] == ('2026-12-10', '2026-12-11')
     for p in parts(label):
       text = (REPO / 'harness' / 'plans' / label / f'{p["part"]}.yaml').read_text()
-      assert 'launch_by: 2026-12-10\n' in text and 'finish_by: 2026-12-11\n' in text, p['part']
+      launch_by, finish_by = fb2.dates_of(label, p['row_part'] == 'B')
+      assert f'launch_by: {launch_by}\n' in text and f'finish_by: {finish_by}\n' in text, p['part']
 
 
 def test_allowances_on_demand_spot_and_cpu():
@@ -148,6 +150,22 @@ def test_part_b_needs_part_a_and_the_new_credit(tmp_path):
   (tmp_path / 'credit.txt').write_text('1000 2026-12-08\n')
   r = budget(['check', 'tdt', 'a100'], tmp_path, now='2026-12-04T09:00:00Z')
   assert r.returncode == 0 and r.stdout.strip().endswith('GO'), r.stdout + r.stderr
+
+
+def test_part_b_dates_of_the_deviation_row(tmp_path):
+  # part B launches by 2026-12-16 and ends by 2026-12-17; part A keeps 2026-12-10 and 2026-12-11
+  part_a_done(tmp_path, 'tdt')
+  (tmp_path / 'credit.txt').write_text('1000 2026-12-12\n')
+  r = budget(['check', 'tdt', 'a100'], tmp_path, now='2026-12-12T09:00:00Z')
+  assert r.returncode == 0 and 'launch by 2026-12-16, finish by 2026-12-17' in r.stdout, r.stdout + r.stderr
+  r = budget(['guard', 'harness/plans/tdt/tdt_atd_01.yaml'], tmp_path, now='2026-12-16T23:00:00Z')
+  assert r.returncode == 0 and r.stdout.strip().endswith('GO'), r.stdout
+  r = budget(['guard', 'harness/plans/tdt/tdt_atd_r2_04.yaml'], tmp_path, now='2026-12-17T00:00:00Z')
+  assert r.returncode == 1 and 'launch after 2026-12-16' in r.stdout
+  r = budget(['check', 'tdt', 'a100'], tmp_path, now='2026-12-17T22:00:00Z')            # 3.3 h: past 2026-12-17
+  assert r.returncode == 1 and 'cannot finish by 2026-12-17' in r.stdout
+  r = budget(['guard', 'harness/plans/tdt/tdt_gtd_01.yaml'], tmp_path, now='2026-12-11T00:00:00Z')
+  assert r.returncode == 1 and 'launch after 2026-12-10' in r.stdout
 
 
 def test_running_wrappers_of_other_follow_ups_are_subtracted(tmp_path):
