@@ -1,0 +1,4 @@
+# Follow-up 29 (label pyh) sessions that enter the analysis (notes/analysis_plan.md section 10, the launch rows of
+# follow-up 29): one complete session per part, written by
+# scripts/analysis_runs/fu29_33/check_sessions.py --label pyh --write and committed before any analysis run.
+# No session is listed yet: the parts have not run.

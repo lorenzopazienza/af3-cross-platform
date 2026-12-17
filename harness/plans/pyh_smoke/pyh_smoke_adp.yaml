@@ -1,0 +1,31 @@
+# Follow-up 29 A100 smoke test of Adp's Python install (label smoke): engineering check only, never a finding, never in a contrast.
+# The smoke plan of follow-up 28 (harness/plans/pyv_smoke/pyv_smoke_gtp.yaml) with the python_install of follow-ups 29 and 30, on the cheaper of the two cards
+# follow-up 29 uses. The test shows that the VM installs uv 0.13.8 and CPython 3.12.15 (build 20261021 of that uv release), records them in python_install.json
+# and runs AlphaFold 3 to exit 0. The install path is the same on every platform (cloud/vm_af3_setup.sh), so this one test clears the Hdp and Adp parts of
+# follow-up 29 and the Hfd r2 part of follow-up 30, which pins the same way with uv 0.13.9 and CPython 3.12.16. If the setup or the process does not exit 0,
+# no part of follow-up 29 or 30 is launched and the cause is recorded in a row.
+
+description: follow-up 29 A100 smoke test, Adp's Python install (engineering check only)
+label: smoke
+weights: gcs
+eigen_source: archive
+python_install:
+  uv: 0.13.8
+  python: 3.12.15
+  exclude_newer: 2026-11-13T12:00:00Z
+
+configs:
+  a100: a100_xla_det
+
+targets:
+  default: [7U3J]
+
+seeds: [1]
+fresh_reps: 1
+warm_rerun_seed: none
+num_recycles: default
+num_diffusion_samples: default
+run_timeout_min: 60
+
+deadline_min:
+  a100: 60

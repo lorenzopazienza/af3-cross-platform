@@ -1,0 +1,27 @@
+# Follow-up 32 CPU smoke test of cpu_xla_f32 (label smoke): engineering check only, never a finding, never in a contrast.
+# The new configuration of follow-up 32 on one n2-highmem-16 VM, on the smallest pilot target (7U3J, 205 tokens, the 256-token bucket). The test shows that
+# the float32 trunk builds and runs on the CPU backend, that session.json records AF3_FU13_BFLOAT16=none and JAX_DEFAULT_MATMUL_PRECISION=highest, and that
+# harness/fu13_probe.py reports no bfloat16 cast in the trunk, as it does on the other platforms. A CPU process of this bucket took 28 min in follow-up 4, so
+# the test costs about 0.2 USD on Spot. If the process does not exit 0, or the probe reports a bfloat16 cast, no part of follow-up 32 is launched and the
+# cause is recorded in a row.
+
+description: follow-up 32 CPU smoke test, float32 trunk on the Xeon (engineering check only)
+label: smoke
+weights: gcs
+eigen_source: archive
+
+configs:
+  cpu: cpu_xla_f32
+
+targets:
+  default: [7U3J]
+
+seeds: [1]
+fresh_reps: 1
+warm_rerun_seed: none
+num_recycles: default
+num_diffusion_samples: default
+run_timeout_min: 120
+
+deadline_min:
+  cpu: 90

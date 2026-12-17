@@ -282,7 +282,8 @@ def test_earlier_configurations_are_unchanged(tmp_path):
   prep = {'tpu_xla_dtp_f32def', 'l4_xla_dtp_f32def', 'a100_xla_dtp_f32def', 'h100_xla_dtp_f32def',  # follow-up 17
           'h100_triton'}                                              # follow-up 18 (test_dtp.py, test_tri.py)
   fu22_27 = {'l4_triton_det', 'a100_triton_det', 'l4_triton_fu24_f32'}   # follow-ups 22 and 24, test_fu22_27_plans.py
-  added = set(new) - set(old) - fu14 - fu16 - prep - fu22_27
+  fu32 = {'cpu_xla_f32'}                                                 # follow-up 32, test_f32c.py
+  added = set(new) - set(old) - fu14 - fu16 - prep - fu22_27 - fu32
   assert added == {f'tpu_xla_fu13_p{k}' for k in (0, 14, 11, 8, 7, 6, 5)} | {
       'tpu_xla_fu13_capture', 'l4_xla_fu13_capture', 'tpu_xla_fu13_f32', 'l4_xla_fu13_f32'}
   for k in added:   # each is tpu_xla or l4_xla plus follow-up 13 settings only
@@ -320,7 +321,7 @@ def test_only_the_l4_capture_lists_cpu_and_cuda_stays_first():
   (jax 0.10.2, xla_bridge.backends()), so cuda, listed first, stays the default backend."""
   configs = read_configs(REPO / 'harness' / 'configs.yaml')
   with_cpu = {k for k, c in configs.items() if 'cpu' in c.get('env', {}).get('JAX_PLATFORMS', '').split(',')}
-  assert with_cpu == {'cpu_xla', 'l4_xla_fu13_capture'}
+  assert with_cpu == {'cpu_xla', 'cpu_xla_f32', 'l4_xla_fu13_capture'}   # cpu_xla_f32: follow-up 32
   assert configs['l4_xla_fu13_capture']['env']['JAX_PLATFORMS'] == 'cuda,cpu'
   assert all(c['env']['JAX_PLATFORMS'] == 'cuda' for k, c in configs.items()
              if c.get('jax_backend') == 'gpu' and k != 'l4_xla_fu13_capture')

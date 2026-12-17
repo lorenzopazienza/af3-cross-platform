@@ -44,7 +44,7 @@ def test_plans_are_what_the_generator_writes():
 
 
 @pytest.mark.parametrize('plan', sorted(p for p in PLANS.rglob('*.yaml') if not {'memlimit', 'embed', 'ppi', 'feat', 'msa', 'msa_smoke', 'sw_smoke', 'h100_smoke', 'eigen_check',
-                                                         'repl', 'large', 'memlimit_ah', 'feh', 'rco'} & set(p.parts)))
+                                                         'repl', 'large', 'memlimit_ah', 'feh', 'rco', 'mlf'} & set(p.parts)))
 def test_other_plans_get_no_new_keys(plan):
   for platform in run_plan.PLATFORMS:
     try:
@@ -124,6 +124,39 @@ def test_memlimit_ah_is_the_memlimit_measurement_with_the_follow_up_configuratio
   for k in ('targets', 'seeds', 'buckets', 'stop_rule', 'run_timeout_min', 'num_recycles', 'num_diffusion_samples'):
     assert new[k] == ref[k], k
   assert [r['run'].replace(config, 'C') for r in new['runs']] == [r['run'].replace('l4_xla', 'C') for r in ref['runs']]
+
+
+MLF = PLANS / 'mlf'
+MLF_ARMS = [('v5f', 1280, 'v5e', 'tpu_xla_fu13_f32'), ('v6f', 2560, 'v6e', 'tpu_xla_fu13_f32'),
+            ('gf', 3072, 'l4', 'l4_xla_fu13_f32'), ('gtf', 1536, 'l4', 'l4_triton_fu24_f32'),
+            ('af', 5120, 'a100', 'a100_xla_fu14_f32'), ('hf', 4096, 'h100', 'h100_xla_fu14_f32')]
+
+
+@pytest.mark.parametrize('arm,size,platform,config', MLF_ARMS)
+def test_mlf_is_the_memlimit_measurement_at_one_size_with_the_float32_configuration(arm, size, platform, config):
+  """Follow-up 33 (label mlf): the measurement of 2026-10-14 with the float32 trunk, one size per VM, every other
+  setting unchanged. These plans carry buckets and stop_rule, so the folder is left out of
+  test_other_plans_get_no_new_keys above and checked here."""
+  new = expand(MLF / f'mlf_{arm}_{size}.yaml', platform, MANIFEST)
+  ref = expand(PLANS / 'memlimit' / 'memlimit_g.yaml', 'l4', MANIFEST)
+  assert new['label'] == 'mlf' and new['configs'] == [config] and new['eigen_source'] == 'archive'
+  assert new['buckets'] == [size] and new['stop_rule'] == 'first_failure' and new['processes'] == 1
+  for k in ('targets', 'tokens', 'seeds', 'fresh_reps', 'warm_rerun_seed', 'weights',
+            'run_timeout_min', 'num_recycles', 'num_diffusion_samples'):
+    assert new[k] == ref[k], k
+  assert [r['buckets'] for r in new['runs']] == [size]
+  assert [r['run'] for r in new['runs']] == [f'{config}_bucket{size}_rep1_seed1_fresh']
+  assert all(r['cache'] == 'fresh' and not r['save_cache'] for r in new['runs'])
+
+
+def test_every_mlf_plan_is_one_size_of_its_arm():
+  plans = sorted(MLF.glob('mlf_*.yaml'))
+  assert len(plans) == 35
+  for p in plans:
+    arm, size = p.stem.split('_')[1], int(p.stem.split('_')[2])
+    platform, config = next((pl, c) for a, _, pl, c in MLF_ARMS if a == arm)
+    d = expand(p, platform, MANIFEST)
+    assert d['buckets'] == [size] and d['configs'] == [config] and d['label'] == 'mlf'
 
 
 GATE = REPO / 'scripts' / 'monitor' / 'credit_check_memlimit_ah.sh'

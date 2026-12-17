@@ -36,6 +36,13 @@ HAVE_1316 = (FREEZE / 'followups1316_20261117' / 'sessions.tsv').is_file()
 HAVE_1721 = (FREEZE / 'followups1721_20261125' / 'sessions.tsv').is_file()
 # Follow-ups 22 to 28: the fixed list lengths of the six complete follow-ups; tdt has none (its part B adds sessions).
 LABELS_2228 = {'tdt': None, 'feh': 1, 'trf': 23, 'rch': 28, 'rcc': 54, 'rco': 8, 'pyv': 16}
+# Follow-ups 29 to 33: pyh and mlf have no fixed length (the row allows a run without the A100 arm, and the arms of
+# follow-up 33 stop at different sizes); follow-up 31 (cch) is not in the flag.
+LABELS_2933 = {'pyh': None, 'rcd': 8, 'f32c': 120, 'mlf': None}
+HAVE_2228 = (FREEZE / 'followups2228_20261217' / 'sessions.tsv').is_file()
+LISTED_2933 = all(mf.session_list(k) for k in LABELS_2933
+                  if (mf.ANALYSIS_RUNS / k / 'sessions.txt').is_file())
+HAVE_2933_LISTS = LISTED_2933 and all((mf.ANALYSIS_RUNS / k / 'sessions.txt').is_file() for k in LABELS_2933)
 
 
 def recorded(rel):
@@ -833,3 +840,91 @@ def test_the_2228_reproduce_script_runs_the_new_flag_into_its_own_folder():
   text = (REPO / 'scripts' / 'freeze' / 'reproduce_followups2228.sh').read_text()
   assert '--followups2228' in text and 'followups2228_${DATE' in text and 'never overwritten' in text
   assert 'freeze_index.py' in text and 'set -o pipefail' in text
+
+
+# Follow-ups 29 to 33 (--followups2933, added 2026-12-18). Follow-up 31 (cch) is not in the flag: its row fetches its
+# outputs in full and its freeze is specified with its own row. The tests that need the sessions are skipped until the
+# parts have run and the lists are written.
+
+@needs_records
+@pytest.mark.skipif(not HAVE_2228, reason='freeze 253f4c40 is absent')
+def test_the_2228_flag_still_gives_the_session_list_of_freeze_253f4c40():
+  assert mf.sessions(followups2228=True) == recorded('followups2228_20261217/sessions.tsv')
+  want = ''.join('\t'.join(l.split('\t')[:2]) + '\n'
+                 for l in (FREEZE / 'followups2228_20261217' / 'sessions.tsv').read_text().splitlines()[1:])
+  assert ''.join(f'{s}\t{k}\n' for s, k in mf.sessions(followups2228=True)) == want      # byte for byte
+  expected_identifier('followups2228_20261217/manifest_sha256.tsv',
+                      '253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912')
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_2228, reason='freeze 253f4c40 is absent')
+def test_every_earlier_flag_is_unchanged_by_the_2933_flag():
+  for kw, rel in ((dict(followups1316=True), 'followups1316_20261117/sessions.tsv'),
+                  (dict(followups1721=True), 'followups1721_20261125/sessions.tsv'),
+                  (dict(followups2228=True), 'followups2228_20261217/sessions.tsv')):
+    assert mf.sessions(**kw) == recorded(rel)
+  assert mf.PREVIOUS_2933 == FREEZE / 'followups2228_20261217' / 'manifest_sha256.tsv'
+  assert mf.PREVIOUS_2228 == FREEZE / 'followups1721_20261125' / 'manifest_sha256.tsv'
+
+
+def test_the_2933_tables_name_the_four_labels_of_the_flag():
+  assert mf.FOLLOWUP2933 == LABELS_2933
+  assert list(mf.FOLLOWUP2933) == ['pyh', 'rcd', 'f32c', 'mlf']
+  assert 'cch' not in mf.FOLLOWUP2933 and 'cch' not in mf.NAME_TAG_2933
+  assert mf.NAME_TAG_2933 == {k: k for k in LABELS_2933}
+  assert all(k in mf.LISTED_LABELS for k in LABELS_2933)
+  assert all(k in mf.PREFIX_CHECKED for k in LABELS_2933)
+
+
+def test_label_of_2933_reads_the_label_from_the_session_name():
+  assert mf.label_of_2933('20261219T010203Z_h100_rcd_hfd_r2_01') == 'rcd'
+  assert mf.label_of_2933('20261219T010203Z_cpu_f32c_cf_001') == 'f32c'
+  assert mf.label_of_2933('20261219T010203Z_a100_mlf_af_5120') == 'mlf'
+  assert mf.label_of_2933('20261219T010203Z_h100_pyh_hdp_01') == 'pyh'
+  # The smoke tests of follow-ups 29 and 32 carry label smoke inside, but their session folders carry the plan name,
+  # so label_of_2933 reads the label from them and NOT_FROZEN_2933 must name them, as NOT_FROZEN_2228 names the smoke
+  # sessions of follow-ups 22, 24 and 28.
+  assert mf.label_of_2933('20261219T010203Z_a100_pyh_smoke_adp') == 'pyh'
+  assert mf.label_of_2933('20261219T010203Z_cpu_f32c_smoke_cf') == 'f32c'
+  assert mf.label_of_2933('20261204T205744Z_l4_pyv_gtp_01') is None           # follow-up 28
+  assert mf.label_of_2933('20261219T010203Z_l4_cch_ga_01') is None            # follow-up 31 is not in the flag
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_2933_LISTS, reason='the follow-up 29 to 33 lists are empty (the parts have not run)')
+def test_new_flag_2933_adds_exactly_the_listed_sessions_after_the_2228_list():
+  old, new = mf.sessions(followups2228=True), mf.sessions(followups2933=True)
+  assert new[:len(old)] == old                                # implies --followups2228, in the same order
+  added = new[len(old):]
+  assert [k for k in dict.fromkeys(k for _, k in added)] == list(LABELS_2933)   # the order of the follow-ups
+  for label, n in LABELS_2933.items():
+    listed = mf.session_list(label)                           # read now, as the script reads it when it runs
+    assert [s for s, k in added if k == label] == listed and listed
+    assert n is None or len(listed) == n
+    assert all(mf.label_of_2933(s) == label for s, k in added if k == label)   # the name carries the label
+  assert len(added) == sum(len(mf.session_list(k)) for k in LABELS_2933)
+  names = [s for s, _ in new]
+  assert len(set(names)) == len(names)                        # no duplicates, no overlap with earlier labels
+  assert not {k for _, k in old} & set(LABELS_2933)
+  assert not any('_smoke' in s for s, _ in added)
+  assert mf.check_local_folders(new) is None                  # every listed session has a local folder
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_2933_LISTS, reason='the follow-up 29 to 33 lists are empty (the parts have not run)')
+def test_every_unlisted_local_folder_of_the_2933_labels_is_explained():
+  sel = mf.sessions(followups2933=True)
+  skipped = mf.not_frozen_2933(sel)                           # stops if a folder is neither listed nor explained
+  assert {s for s, _, _ in skipped} == {s for s in mf.NOT_FROZEN_2933 if (mf.AF3 / s).is_dir()}
+  assert all(mf.label_of_2933(s) == k for s, k, _ in skipped)
+  assert mf.not_frozen_2228(sel) == mf.not_frozen_2228(mf.sessions(followups2228=True))
+  assert mf.not_frozen_1721(sel) == mf.not_frozen_1721(mf.sessions(followups1721=True))
+
+
+def test_the_reproduce_script_of_the_2933_freeze_names_the_flag_and_refuses_to_overwrite():
+  s = (REPO / 'scripts' / 'freeze' / 'reproduce_followups2933.sh').read_text()
+  assert '--followups2933' in s and 'followups2933_${DATE' in s
+  assert 'a freeze is never overwritten' in s
+  assert 'freeze_index.py' in s
+  assert '253f4c40' in s                                      # the freeze it extends

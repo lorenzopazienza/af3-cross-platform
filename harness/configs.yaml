@@ -427,3 +427,19 @@ l4_triton_fu24_f32:
     XLA_CLIENT_MEM_FRACTION: 0.95
     JAX_DEFAULT_MATMUL_PRECISION: highest
     AF3_FU13_BFLOAT16: none
+
+# Follow-up 32 (label f32c; notes/analysis_plan.md section 10, row "Follow-up experiment 32"). Cf: the float32 trunk
+# of follow-ups 13 and 14 (AF3_FU13_BFLOAT16=none, read by harness/fu13_probe.py through harness/af3_entry.py, with
+# JAX_DEFAULT_MATMUL_PRECISION=highest) on the Xeon CPU: cpu_xla plus those two settings, as l4_xla_fu13_f32 is
+# l4_xla plus them. On this backend the precision setting changes no matmul: XLA on the CPU has no TensorFloat-32 and
+# no multi-pass bfloat16 matmul, so a float32 matmul without an explicit precision is already IEEE float32 at every
+# setting. It is set all the same, so that the arm is the float32 arm of the other platforms, and session.json's
+# xla_env records it (check 4 of the row).
+cpu_xla_f32:
+  description: CPU only, XLA attention, float32 trunk (bfloat16 none, matmuls highest; follow-up 32, Cf)
+  jax_backend: cpu
+  flash_attention_implementation: xla
+  env:
+    JAX_PLATFORMS: cpu
+    JAX_DEFAULT_MATMUL_PRECISION: highest
+    AF3_FU13_BFLOAT16: none
