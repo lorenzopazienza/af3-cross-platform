@@ -298,6 +298,7 @@ R21 = '2026-11-24, Follow-up 21 (label xvm), complete'
 R22_SMOKE = ('2026-12-03, Follow-ups 22 to 27, smoke tests, launch-day readings, and one launch rule changed before any '
              'part was launched')
 R22 = '2026-12-04, Follow-up 22 (label tdt), part A complete, part B not launched'
+R22_B = '2026-12-12, Follow-up 22 (label tdt), part B complete'
 R24 = '2026-12-04, Follow-up 24 (label trf), complete'
 R25 = '2026-12-04, Follow-up 25 (label rch), complete'
 R27 = '2026-12-04, Follow-up 27 (label rco), complete'
@@ -393,15 +394,16 @@ LATER_LABELS = [
                 'not used)')]},
     # Follow-ups 22 to 28 (batch followups2228, version 3 of the records): structures, ranking summaries, terms, logs and
     # the feature arrays of follow-up 23 in one archive; their full confidences and *_data.json stay out (FU2228_LEFT_OUT).
-    # Each rule's window runs from the first launch of its arm to the exit of its wrapper. The sessions of part B of
-    # follow-up 22 (A100, tdt_atd_) get their rule with the row that records part B.
+    # Each rule's window runs from the first launch of its arm to the exit of its wrapper.
     {'kind': 'tdt', 'plans': ('tdt_',), 'batch': 'followups2228',
      'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
      'rules': [('tdt_smoke_', '20261203T162300Z', '20261203T162400Z',
                 f'{R22_SMOKE} (the smoke test of follow-up 22, passed, not a part)'),
                ('tdt_gtd_', '20261203T170400Z', '20261203T223000Z',
                 f'{R22}, item 1 (GTd and GTd r2: launches that created no VM, for lack of capacity, QUOTA_EXCEEDED or '
-                'HTTP 409 for the VM name, each retried unchanged)')]},
+                'HTTP 409 for the VM name, each retried unchanged)'),
+               ('tdt_atd_', '20261211T211600Z', '20261212T035300Z',
+                f'{R22_B} (ATd and ATd r2: launches that created no VM, no A100 capacity, each retried unchanged)')]},
     {'kind': 'feh', 'plans': ('feh_',), 'batch': 'followups2228',
      'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)}, 'rules': []},
     {'kind': 'trf', 'plans': ('trf_',), 'batch': 'followups2228',

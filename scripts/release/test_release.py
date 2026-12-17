@@ -1172,15 +1172,14 @@ def test_later_mapping_covers_the_local_launcher_records():
   kinds = [release.classify(d, ['launch_record.txt'], frozen)[0] for d in dirs]
   assert 'unmapped' not in kinds and kinds.count('outside_followups1316') == 247
   assert kinds.count('outside_followups1721') == 882                     # follow-ups 17 to 21 (batch of 2026-11-25)
-  # follow-ups 22 to 28: the launcher records of 2026-12-06 that no list holds (smoke tests, and launch attempts that
-  # created no VM). Part B of follow-up 22 adds its own (tdt_atd_, with its row), so tdt
-  # has a lower bound only.
+  # follow-ups 22 to 28: the launcher records that no list holds (smoke tests, and launch attempts that created no VM);
+  # tdt: 238 of part A and its smoke test, and the 93 launches of part B that created no VM
   per = {}
   for d, k in zip(dirs, kinds):
     if k == 'outside_followups2228':
       lab = release.later_label(d)[0]['kind']
       per[lab] = per.get(lab, 0) + 1
-  assert per.pop('tdt') >= 238 and per == {'trf': 195, 'rch': 205, 'rco': 5, 'pyv': 222}
+  assert per == {'tdt': 331, 'trf': 195, 'rch': 205, 'rco': 5, 'pyv': 222}
 
 
 def test_later_outside_archive_holds_records_only_and_its_table(tmp_path, monkeypatch):
@@ -1801,6 +1800,8 @@ def test_fu2228_sessions_outside_the_freeze_map_to_their_rows():
   for s, row in (('20261203T162304Z_l4_tdt_smoke_gtd', release.R22_SMOKE),
                  ('20261203T162311Z_l4_trf_smoke_gtf', release.R22_SMOKE),
                  ('20261204T205744Z_l4_pyv_smoke_gtp', release.R28_SMOKE),
+                 ('20261211T211629Z_a100_tdt_atd_01', release.R22_B),
+                 ('20261212T003700Z_a100_tdt_atd_r2_04', release.R22_B),
                  ('20261203T210053Z_v5e_rco_v5o_r2_04', release.R27),
                  ('20261205T130000Z_a100_pyv_atp_02', release.R28_ATP)):
     kind, reason = release.classify(s, ['launch_record.txt'], {})
