@@ -31,7 +31,7 @@ H100 (`memlimit_ah`) and of the warm cost on the L4 Triton arm and the H100 (`wa
 | `session_records_followups.tar.gz` | the same for the frozen sessions of follow-ups 3 to 12 (`cpu60`, `a100`, `feat`, `msa`, `sw`, `seeds`, `h100`, `repl`, `prec5`, `large`) |
 | `session_records_followups1316.tar.gz` | the same for the frozen sessions of follow-ups 13 to 16 and the two later measurements (`fu13`, `fu14`, `rcx`, `hlo`, `memlimit_ah`, `warm_th`; 144 sessions). The XLA dumps of follow-up 16 are in record R2; the layer captures of follow-up 13 are listed in the freeze but not released (R2's README says why) |
 | `session_records_followups1721.tar.gz` | the same for the frozen sessions of follow-ups 17 to 21 (`dtp`, `tri`, `rcf`, `aut`, `xvm`; 168 sessions) |
-| `session_records_followups2228.tar.gz` | the same for the frozen sessions of follow-ups 22 to 28 (the labels `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`, FREEZE_V3_NEW_SESSIONS sessions). The session of follow-up 23 ran AlphaFold3's featurisation only, with no model, and its feature arrays are in record R2 |
+| `session_records_followups2228.tar.gz` | the same for the frozen sessions of follow-ups 22 to 28 (the labels `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`, 162 sessions). The session of follow-up 23 ran AlphaFold3's featurisation only, with no model, and its feature arrays are in record R2 |
 | `attempt_superseded_records.tar.gz` | from the results bucket: the launcher records of launch attempts that never ran (no VM run; for example no TPU capacity), and the run records of the superseded or engineering sessions whose outputs are in R2 (`af3_superseded_engineering.tar.gz`, not used in any reported result) |
 | `outside_freeze_records.tar.gz` | from the results bucket: the launcher and session records of the sessions of follow-ups 3 to 12 outside the freeze (smoke tests, Spot preemptions, interruptions, relaunched-over sessions, `eigen_check`, and attempts of follow-ups 6 to 12 that created no VM). Their AlphaFold3 outputs are not released and enter no analysis. `OUTSIDE_SESSIONS.csv` maps each session to the row of section 10 of the analysis plan that explains it |
 | `outside_freeze_records_followups1316.tar.gz` | the same for follow-ups 13 to 16 (247 sessions: Spot preemptions, setup failures, a first LG session whose processes all failed, and attempts that created no VM), each mapped by `OUTSIDE_SESSIONS.csv` to its row |
@@ -40,11 +40,11 @@ H100 (`memlimit_ah`) and of the warm cost on the L4 Triton arm and the H100 (`wa
 | `code_alphafold-on-tpu_zenodo-v3.tar.gz` | a copy of the code: the files of the repository commit tagged `zenodo-v3`, under `alphafold-on-tpu-zenodo-v3/`, read with `git archive` and packaged byte for byte, never redacted (the harness, the analyses, the pre-registered plan `notes/analysis_plan.md`, the freeze and release scripts, the generators of the paper's tables and figures; the text of the paper is on arXiv). `paper/assets/` is left out: its tables and figures are computed from AlphaFold 3 outputs, so they are in record R2 (`analysis_outputs.tar.gz`, from the same commit). `CODE_COMMIT.txt` gives the full commit hash. MIT licence (`LICENSE` inside); the files `NOTICE` lists come from github.com/lorenzopazienza/alphafold-tpu-benchmark under its MIT licence (`LICENSES/MIT-alphafold-tpu-benchmark` inside), and the AlphaFold 3 lines of `af3_tpu/af3_tpu.patch` stay under the Apache License 2.0 (`LICENSES/Apache-2.0` inside) |
 | `REDACTIONS.tsv` (plain file) | every file packaged with a redaction: for each, the archive, the path, the SHA-256 of the original and of the released copy, and what was replaced, never the value. Every other file is packaged byte for byte as recorded |
 | `LICENCES.md` (plain file) | every third-party source, its licence, the official page, and the licence line of each archive |
-| `release_*` (plain files; a Zenodo record has no folders) | `release_release.py` (inventory, privacy scan, layout, input check, archive building and verification), `release_RUNBOOK.md` (how the archives were built), the bucket inventory, the layout, the lists of excluded sessions and files, `release_SUPERSEDED_SESSIONS.csv` and `release_OUTSIDE_SESSIONS.csv` (each session with its row of section 10), `release_inputs_check.csv` and `release_inputs_check.json` (the check of every `_data.json` against its frozen input, sessions of freeze `68923012`), `release_inputs_check_followups1316.csv` and `.json` (the same check for the 144 sessions added by freeze `4ec185c5`), `release_inputs_check_followups1721.csv` and `.json` (the same for the 168 sessions added by freeze `d706dffc`), and `release_inputs_check_followups2228.csv` and `.json` (the same for the FREEZE_V3_NEW_SESSIONS sessions added by freeze `FREEZE_V3_SHORT`) |
+| `release_*` (plain files; a Zenodo record has no folders) | `release_release.py` (inventory, privacy scan, layout, input check, archive building and verification), `release_RUNBOOK.md` (how the archives were built), the bucket inventory, the layout, the lists of excluded sessions and files, `release_SUPERSEDED_SESSIONS.csv` and `release_OUTSIDE_SESSIONS.csv` (each session with its row of section 10), `release_inputs_check.csv` and `release_inputs_check.json` (the check of every `_data.json` against its frozen input, sessions of freeze `68923012`), `release_inputs_check_followups1316.csv` and `.json` (the same check for the 144 sessions added by freeze `4ec185c5`), `release_inputs_check_followups1721.csv` and `.json` (the same for the 168 sessions added by freeze `d706dffc`), and `release_inputs_check_followups2228.csv` and `.json` (the same for the 162 sessions added by freeze `253f4c40`) |
 
-Data freeze identifier: `FREEZE_V3_ID`, the SHA-256 of
-`results/freeze/FREEZE_V3_DIR/manifest_sha256.tsv`. The freeze is cumulative and covers FREEZE_V3_SESSIONS sessions, the
-607 sessions of freeze `d706dffc...` of 2026-11-25 and the FREEZE_V3_NEW_SESSIONS sessions of follow-ups 22 to 28. It holds every row of the earlier
+Data freeze identifier: `253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912`, the SHA-256 of
+`results/freeze/followups2228_20261217/manifest_sha256.tsv`. The freeze is cumulative and covers 769 sessions, the
+607 sessions of freeze `d706dffc...` of 2026-11-25 and the 162 sessions of follow-ups 22 to 28. It holds every row of the earlier
 session freezes, in order and byte for byte; the freeze `689230120499...` (295 sessions) is not a byte prefix of the later ones
 only because 700 full outputs of two main-study sessions, which that freeze lists as bucket only, were later copied to
 the local freeze copy (`results/freeze/INDEX.md`: "yes, plus 700 files added later to its sessions"). The AlphaFold3
@@ -71,7 +71,7 @@ only from Google DeepMind (https://github.com/google-deepmind/alphafold3).
 - Version 2, published on 2026-12-01, DOI 10.5281/zenodo.24665482: the record as built for version 2 of the preprint. Its
   copy of the code at the commit tagged zenodo-v2 (`code_alphafold-on-tpu_zenodo-v2.tar.gz`) replaced the copy of version
   1, and every other archive was the file of version 1. Its companion is version 2 of record R2, 10.5281/zenodo.24665587.
-- Version 3, this one, adds follow-ups 22 to 28. `freeze.tar.gz` holds the data freeze `FREEZE_V3_SHORT` (FREEZE_V3_SESSIONS
+- Version 3, this one, adds follow-ups 22 to 28. `freeze.tar.gz` holds the data freeze `253f4c40` (769
   sessions) with every earlier freeze, and `session_lists_launch_records.tar.gz` holds the session lists and launch
   records of follow-ups 22 to 28 with the earlier ones. The new files are `session_records_followups2228.tar.gz`,
   `outside_freeze_records_followups2228.tar.gz` and the check of the inputs of the new sessions
@@ -124,7 +124,7 @@ results they led to; their SHA-256 are in `inputs/official/manifest.csv`, here.
 ```
 shasum -a 256 -c SHA256SUMS                          # the archives and their manifests (sha256sum -c on Linux)
 tar xzf freeze.tar.gz
-shasum -a 256 results/freeze/FREEZE_V3_DIR/manifest_sha256.tsv    # must print the data freeze identifier above
+shasum -a 256 results/freeze/followups2228_20261217/manifest_sha256.tsv    # must print the data freeze identifier above
 tar xzf inputs_targets_manifests.tar.gz
 shasum -a 256 -c inputs_targets_manifests.tar.gz.sha256
 tar xzf code_alphafold-on-tpu_zenodo-v3.tar.gz

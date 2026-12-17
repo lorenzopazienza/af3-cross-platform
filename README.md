@@ -6,7 +6,7 @@ reproducibility study of AlphaFold 3 inference on TPUs, GPUs and CPUs.
 ## Status
 
 The study is complete. Its data are frozen in the final data freeze
-`FREEZE_V3_ID`, made on FREEZE_V3_DAY, which covers FREEZE_V3_SESSIONS sessions.
+`253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912`, made on 17 December 2026, which covers 769 sessions.
 
 ## Where things are
 

@@ -98,8 +98,8 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent            # scripts/release: this script, records/<R>/README.md
 REPO = HERE.parents[1]
 OUT_DIR = REPO / 'results' / 'release'   # inventory and layout outputs
-FREEZE = REPO / 'results' / 'freeze' / 'followups1721_20261125'   # the final freeze (results/freeze/INDEX.md)
-FREEZE_ID = 'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f'
+FREEZE = REPO / 'results' / 'freeze' / 'followups2228_20261217'   # the final freeze (results/freeze/INDEX.md)
+FREEZE_ID = '253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912'
 FREEZE_1316_ID = '4ec185c5a929738439de3b916a9c8475c4c3abd218fa140bfd460acf917d4486'   # the freeze of batch followups1316
 FREEZE_1721_ID = 'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f'   # the freeze of batch followups1721
 # The first build (uploaded to the two drafts on 2026-11-09) was made from freeze 68923012, at commit 366159b, then tagged
@@ -273,10 +273,9 @@ BATCHES = {
                       'what': 'follow-ups 13 to 16, memlimit_ah and warm_th'},
     'followups1721': {'freeze': 'followups1721_20261125', 'freeze_id': FREEZE_1721_ID, 'sessions': 607,
                       'what': 'follow-ups 17 to 21'},
-    # Version 3 of the records: the freeze made with --followups2228 (scripts/freeze/reproduce_followups2228.sh) after
-    # part B of follow-up 22. Its folder, identifier and number of sessions are set here, and FREEZE and FREEZE_ID point
-    # at it, once it is made (RUNBOOK.md, Part E); until then they are None and FREEZE is the freeze of batch followups1721.
-    'followups2228': {'freeze': None, 'freeze_id': None, 'sessions': None,
+    # Version 3 of the records: the freeze made with --followups2228 (scripts/freeze/reproduce_followups2228.sh) on
+    # 2026-12-17, after part B of follow-up 22 (RUNBOOK.md, Part E).
+    'followups2228': {'freeze': 'followups2228_20261217', 'freeze_id': FREEZE_ID, 'sessions': 769,
                       'what': 'follow-ups 22 to 28'},
 }
 # The batch of this release, which also carries the code copy. The release of 2026-11-25 built two batches at once
