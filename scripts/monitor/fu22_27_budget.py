@@ -26,7 +26,8 @@ estimate, or the console reading when lower), minus what every other running wra
 spend (its worst case with fallback less its spend), minus this wrapper's worst case with fallback, stays at or above
 25 USD; (3) the follow-up's spend so far, plus what its other running wrappers may still spend, plus this wrapper's
 worst case with fallback, stays within the follow-up's cap; (4) no stop marker of the follow-up and no balance marker
-exists; (5) launch on or before the follow-up's launch_by, expected end on or before its finish_by.
+exists; (5) launch on or before the follow-up's launch_by, expected end on or before its finish_by (for part B of
+follow-up 22, the dates of the deviation row of part B, DATES_B).
 guard: NO GO if a marker exists; if the follow-up's projected spend (spend so far, plus what its other parts still
 need, plus this part's expected cost) exceeds its cap; if the estimated balance, less what every part of the six
 follow-ups still needs, less this part's worst case, falls below the floor (rule 2 above, which writes the balance
@@ -77,12 +78,19 @@ LABELS = {
             'wrappers': {'v5e': ('V5o_r2',), 'v6e': ('V6o_r2',)}, 'slots': {'v5e': 4, 'v6e': 4}},
 }
 DATES = {label: ('2026-12-10', '2026-12-11') for label in LABELS}
+# Part B of follow-up 22 (ATd, ATd r2): the dates of the deviation row of part B, fixed before any run of part B.
+DATES_B = {'tdt': ('2026-12-16', '2026-12-17')}
 ORDER = ('tdt', 'feh', 'trf', 'rch', 'rcc', 'rco')        # the launch order decided by Lorenzo
 SESSION = re.compile(r'^\d{8}T\d{6}Z_(v6e|v5e|l4|a100|h100|cpu)_((tdt|feh|trf|rch|rcc|rco)_[a-z0-9_]+_\d\d)$')
 
 
 def _day_after(d):
   return dt.datetime.strptime(d, '%Y-%m-%d') + dt.timedelta(days=1)
+
+
+def dates_of(label, part_b):
+  """(launch_by, finish_by) of a label's parts: those of part B where DATES_B has them, else DATES."""
+  return DATES_B[label] if part_b and label in DATES_B else DATES[label]
 
 
 def marker(label):
@@ -273,15 +281,16 @@ def check(label, wrapper, bal_read=None):
     reasons.append(f'the cap stop marker {marker(label).name} exists (Lorenzo decides)')
   if balance_marker().is_file():
     reasons.append(f'the balance stop marker {balance_marker().name} exists (Lorenzo decides)')
-  launch_by, finish_by = (_day_after(d) for d in DATES[label])
+  dates = dates_of(label, any(p['arm'] in cfg['B'] for p in rows))
+  launch_by, finish_by = (_day_after(d) for d in dates)
   h = hours(rows, cfg['slots'])
   end = t + dt.timedelta(hours=h)
   print(f'expected duration {h:.1f} h: from {t:%Y-%m-%d %H:%M} UTC to about {end:%Y-%m-%d %H:%M} UTC '
-        f'(launch by {DATES[label][0]}, finish by {DATES[label][1]} 24:00 UTC)')
+        f'(launch by {dates[0]}, finish by {dates[1]} 24:00 UTC)')
   if t >= launch_by:
-    reasons.append(f'launch after {DATES[label][0]} (row item h)')
+    reasons.append(f'launch after {dates[0]} (row item h)')
   if end > finish_by:
-    reasons.append(f'its runs cannot finish by {DATES[label][1]} (row item h)')
+    reasons.append(f'its runs cannot finish by {dates[1]} (row item h)')
   print('GO' if not reasons else 'NO GO: ' + '; '.join(reasons))
   return 0 if not reasons else 1
 
@@ -339,8 +348,9 @@ def guard(plan):
       reasons.append(f'part A has not ended ({len(missing)} part(s) without a complete session)')
     if new_credit() <= 0:
       reasons.append('part B runs only with the new credit, and none is recorded')
-  if t >= _day_after(DATES[label][0]):
-    reasons.append(f'launch after {DATES[label][0]} (row item h)')
+  launch_by = dates_of(label, me['arm'] in cfg['B'])[0]
+  if t >= _day_after(launch_by):
+    reasons.append(f'launch after {launch_by} (row item h)')
   print('GO' if not reasons else 'NO GO: ' + '; '.join(reasons))
   return 0 if not reasons else 1
 

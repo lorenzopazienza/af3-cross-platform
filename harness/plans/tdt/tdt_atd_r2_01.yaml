@@ -4,8 +4,8 @@
 description: follow-up tdt, ATd r2 part 1 of 4 (ATd r2, recompilation of ATd on new VMs)
 label: tdt
 weights: gcs
-launch_by: 2026-12-10
-finish_by: 2026-12-11
+launch_by: 2026-12-16
+finish_by: 2026-12-17
 eigen_source: archive
 
 configs:
