@@ -1,0 +1,30 @@
+# Platform pairs with the deterministic flag (label detpairs): the sessions that hold r1 (seeds 1 to 5) of the 10 pilot
+# targets for the six arms of analysis/detpairs.py. Each line is the arm and the session. Every session is in the
+# freeze 253f4c40 (results/freeze/followups2228_20261217/sessions.tsv). No session is collected again: the analysis
+# reads the per-sample tables of the main study, follow-up 3, follow-up 9 and follow-up 14.
+# G and Gd: main study, 13 October 2026
+G 20261013T014901Z_l4_main_g_01
+G 20261013T101531Z_l4_main_g_03
+G 20261013T133756Z_l4_main_g_02
+Gd 20261013T062130Z_l4_main_gd_03
+Gd 20261013T100354Z_l4_main_gd_02
+Gd 20261013T104351Z_l4_main_gd_01
+Gd 20261013T135056Z_l4_main_gd_04
+# A: follow-up 3, 17 October 2026
+A 20261017T172823Z_a100_a100_a_01
+A 20261017T210200Z_a100_a100_a_02
+# H: follow-up 9, 3 November 2026
+H 20261103T213551Z_h100_h100_h_01
+H 20261103T213556Z_h100_h100_h_02
+H 20261103T213601Z_h100_h100_h_03
+# Ad and Hd: follow-up 14, item b2, 13 November 2026
+Ad 20261113T122629Z_a100_f32_ad_03
+Ad 20261113T122634Z_a100_f32_ad_04
+Ad 20261113T122746Z_a100_f32_ad_05
+Ad 20261113T123933Z_a100_f32_ad_01
+Ad 20261113T133628Z_a100_f32_ad_02
+Hd 20261113T122638Z_h100_f32_hd_01
+Hd 20261113T122643Z_h100_f32_hd_02
+Hd 20261113T122649Z_h100_f32_hd_03
+Hd 20261113T122654Z_h100_f32_hd_04
+Hd 20261113T122659Z_h100_f32_hd_05
