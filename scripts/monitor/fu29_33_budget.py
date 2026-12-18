@@ -23,14 +23,17 @@ their cost, so a cap must never stop a relaunch). Each cap is ceil5 of the large
 every part on demand (every part preempted and relaunched at the on-demand price) and every part lost once and
 relaunched at the price it will run at (Spot again on the H100, which has no on-demand quota):
   pyh 80 (71.30 on demand, 75.97 relaunched), rcd 140 (130.80, 139.34), mlf 310 (277.06, 308.56), f32c 325 (361.64,
-  201.44) and cch 10 (provisional, its plans do not exist yet). The caps have to fit in the balance read on
-  2026-12-17 at 22:37 Rome time, 892.48 USD, less the floor, that is 867.48 USD, and they sum to 865. f32c is the one
-  cap below its own larger worst case (325 against 365): it covers every part lost once and relaunched on Spot more
-  than three times over, and 107 of its 120 parts run on demand, but not all 120 of them, which would mean that Spot
-  CPU capacity had gone and is a decision for Lorenzo and a row, not for the guard. cch's cap is what the other four
-  leave under the ceiling and is recomputed from its plans before any run of it. The sum is not itself a rule: the
-  floor is. A part lost to preemption and relaunched passes the guard again, which applies the floor with the part's
-  own worst case.
+  201.44) and cch 30 (12.70 on demand, 25.42 relaunched, smoke parts included). The four caps written on 2026-12-17 fit
+  in the balance read that day at 22:37 Rome time, 892.48 USD, less the floor, that is 867.48 USD: they sum to 855
+  with cch's provisional 10. f32c is the one cap below its own larger worst case (325 against 365): it covers every
+  part lost once and relaunched on Spot more than three times over, and 107 of its 120 parts run on demand, but not
+  all 120 of them, which would mean that Spot CPU capacity had gone and is a decision for Lorenzo and a row, not for
+  the guard. cch's cap was 10 USD, provisional, until its plans existed; recomputed from them by the same rule
+  (harness/plans/cch_table.md, implementation row of follow-up 31) it is 30 USD, and the five caps sum to 885 USD,
+  17.52 USD above 867.48. The sum is not itself a rule: the floor is. A part lost to preemption and relaunched passes
+  the guard again, which applies the floor with the part's own worst case. Follow-up 31's budget wrapper l4 holds
+  all its parts, smoke included; its check runs once, before the first of its launches, and every part passes the
+  guard.
 Dates: every row fixes launch by 2026-12-19 and every run finished by 2026-12-19 at 17:00Z (18:00 Rome). check adds
 the expected duration of the wrapper to the clock and refuses a launch that cannot finish by then; guard refuses a
 part launched after 2026-12-19. The rule never stops a running process and never chooses by results: a part the clock
@@ -68,7 +71,8 @@ LABELS = {
     'pyh': (29, 80.0, {'h100': ('Hdp',), 'a100': ('Adp',)}, {'h100': 5, 'a100': 5},
             'harness/plans/pyh_parts.csv'),
     'rcd': (30, 140.0, {'h100': ('Hfd_r2',)}, {'h100': 8}, 'harness/plans/rcd_parts.csv'),
-    'cch': (31, 10.0, {'l4': ('Ga', 'Gda', 'Gb', 'Gdb')}, {'l4': 4}, 'harness/plans/cch_parts.csv'),
+    'cch': (31, 30.0, {'l4': ('Gs1', 'Gs2', 'Ga', 'Gda', 'Gb1', 'Gdb1', 'Gb2', 'Gdb2')}, {'l4': 4},
+            'harness/plans/cch_parts.csv'),
     'f32c': (32, 325.0, {'cpu': ('Cf',)}, {'cpu': 90}, 'harness/plans/f32c_parts.csv'),
     'mlf': (33, 310.0, {'v5e': ('V5f',), 'v6e': ('V6f',), 'l4': ('Gf', 'GTf'), 'a100': ('Af',), 'h100': ('Hf',)},
             {'v5e': 3, 'v6e': 4, 'l4': 10, 'a100': 9, 'h100': 9}, 'harness/plans/mlf/mlf_parts.csv'),

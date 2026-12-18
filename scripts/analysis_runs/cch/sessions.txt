@@ -1,0 +1,4 @@
+# Follow-up 31 (label cch) sessions that enter the analysis (notes/analysis_plan.md section 10, the launch rows of
+# follow-up 31): one complete session per part of parts A and B (the smoke parts are never listed), written by
+# scripts/analysis_runs/cch/check_sessions.py --write and committed before any analysis run.
+# No session is listed yet: the parts have not run.

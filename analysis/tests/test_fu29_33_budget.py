@@ -191,7 +191,7 @@ def test_the_guarded_launcher_creates_no_vm_on_no_go(tmp_path):
 
 # ---------------------------------------------------------------- the caps of the rows
 
-CAPS = {'pyh': 80.0, 'rcd': 140.0, 'cch': 10.0, 'f32c': 325.0, 'mlf': 310.0}
+CAPS = {'pyh': 80.0, 'rcd': 140.0, 'cch': 30.0, 'f32c': 325.0, 'mlf': 310.0}
 CEILING = 892.48 - 25.0        # the balance read on 2026-12-17 at 22:37 Rome time, less the floor
 
 
@@ -223,13 +223,20 @@ def test_each_cap_covers_every_part_on_demand_except_the_registered_exception():
       assert cap >= on_demand, label
 
 
-def test_the_caps_stay_under_the_balance_less_the_floor():
-  assert sum(cap for _, cap, _, _, _ in fb.LABELS.values()) <= CEILING
-
-
-def test_the_cap_of_follow_up_31_is_provisional_and_takes_what_is_left():
-  """cch has no plans yet. Its cap is what the other four leave under the ceiling, and it is recomputed from its
-  plans before any run of it."""
+def test_the_caps_written_on_2026_12_17_stay_under_the_balance_less_the_floor():
+  """The four caps of 2026-12-17 and cch's provisional 10 USD fit under the ceiling. cch's cap recomputed from its plans
+  by the same rule (implementation row of follow-up 31) brings the sum to 885 USD: the sum is not a rule, the floor
+  is."""
   others = sum(cap for label, (_, cap, _, _, _) in fb.LABELS.items() if label != 'cch')
-  assert fb.LABELS['cch'][1] <= CEILING - others
-  assert not (REPO / fb.LABELS['cch'][4]).is_file()
+  assert others + 10.0 <= CEILING
+  assert others + fb.LABELS['cch'][1] == 885.0
+
+
+def test_the_cap_of_follow_up_31_is_recomputed_from_its_plans():
+  """Implementation row of follow-up 31: ceil5 of the larger of every part on demand and every part lost once."""
+  sys.path.insert(0, str(REPO / 'harness' / 'plans'))
+  import make_fu29_33_plans as mk
+  _, ps = mk.build_cch()
+  assert mk.cch_cap(ps)[2] == fb.LABELS['cch'][1]
+  assert sorted(p['arm'] for p in ps) == sorted(fb.LABELS['cch'][2]['l4'])
+  assert (REPO / fb.LABELS['cch'][4]).is_file()

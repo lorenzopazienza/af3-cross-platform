@@ -39,6 +39,12 @@ executable saved from one directory is never found from another (pilot of
 2026-10-09/10: no warm rerun loaded its source run's executable). With it the
 key does not depend on the directory; on GPU, XLA's autotuning results are
 then kept in memory only, not written next to the cache.
+--cache_env default (follow-up 31, label cch; plan key cache_env of
+harness/run_plan.py): the processes do not get CACHE_ENV, so the cache is
+AlphaFold3's option --jax_compilation_cache_dir alone; every other part of the
+cache handling is unchanged. session.json's xla_env records which of the two
+held, and its compile_cache.cache_env says default. Without the option nothing
+changes, in the records either.
 Each process records in run.json which jit_apply_fn entries its cache held
 before (compile_cache.model_entries_before), which it wrote
 (model_entries_written), whether a fresh cache started empty (started_empty)
@@ -286,6 +292,11 @@ def parse_compiles(text):
           'model_cache_key': model_keys[0] if model_keys else None}
 
 
+def cache_extra_env(compile_cache, cache_env=None):
+  """CACHE_ENV with a persistent cache (fresh or warm), unless --cache_env default (follow-up 31); {} otherwise."""
+  return dict(CACHE_ENV) if compile_cache != 'none' and cache_env != 'default' else {}
+
+
 def model_entries(path):
   """Keys of the jit_apply_fn executables in a persistent cache directory, sorted."""
   if not path or not pathlib.Path(path).is_dir():
@@ -401,6 +412,8 @@ def main():
   ap.add_argument('--python', help='default: <af3_dir>/.venv/bin/python')
   ap.add_argument('--model_dir', default='~/af3_weights', help='outside the repository')
   ap.add_argument('--compile_cache', default='fresh', help='fresh, warm:NAME or none')
+  ap.add_argument('--cache_env', choices=('default',),
+                  help='default: no JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none with the cache (follow-up 31)')
   ap.add_argument('--num_recycles', type=int)
   ap.add_argument('--num_diffusion_samples', type=int)
   ap.add_argument('--seeds', help='comma-separated subset of the frozen seeds, for example 1')
@@ -425,6 +438,8 @@ def main():
   if args.compile_cache not in ('fresh', 'none') and not re.fullmatch(r'warm:[A-Za-z0-9_.-]+',
                                                                        args.compile_cache):
     raise SystemExit('--compile_cache must be fresh, warm:NAME or none')
+  if args.cache_env and args.compile_cache == 'none':
+    raise SystemExit('--cache_env default is for a persistent cache (fresh or warm:NAME), not --compile_cache none')
   if args.upload_uri and not re.fullmatch(r'gs://[a-z0-9][a-z0-9._-]*[a-z0-9](/[A-Za-z0-9._-]+)*/?',
                                           args.upload_uri):
     raise SystemExit('--upload_uri must be gs://BUCKET/FOLDER')
@@ -476,8 +491,7 @@ def main():
   env = dict(os.environ, PYTHONUNBUFFERED='1')
   env.update(cfg.get('env', {}))
   extra_env = {'JAX_LOG_COMPILES': '1'} if args.log_compiles else {}
-  if args.compile_cache != 'none':
-    extra_env.update(CACHE_ENV)
+  extra_env.update(cache_extra_env(args.compile_cache, args.cache_env))
   env.update(extra_env)
   warm_dir = None
   if args.compile_cache.startswith('warm:'):
@@ -491,7 +505,8 @@ def main():
   session_info = {
       'session': session, 'label': args.label, 'created_utc': utc_now(),
       'config_name': args.config, 'config': cfg,
-      'args': dict(vars(args), af3_dir=rel(af3_dir), manifest=rel(manifest_path),
+      'args': dict({k: v for k, v in vars(args).items() if k != 'cache_env' or v},
+                   af3_dir=rel(af3_dir), manifest=rel(manifest_path),
                    python=(os.path.relpath(python, REPO) if python.is_relative_to(REPO)
                            else f'<python: {python.name}>'),
                    model_dir='<model_dir>',
@@ -501,7 +516,8 @@ def main():
       'save_embeddings': args.save_embeddings,
       'compile_cache': {'mode': args.compile_cache.split(':')[0],
                         'warm_dir': rel(warm_dir) if warm_dir else None,
-                        'warm_at_start': dir_stats(warm_dir) if warm_dir else None},
+                        'warm_at_start': dir_stats(warm_dir) if warm_dir else None,
+                        **({'cache_env': args.cache_env} if args.cache_env else {})},
       'host': host_info(), 'probe': env_probe,
       # On TPU: the libtpu build the environment probe loaded (harness/tpu_runtime.py).
       'tpu_runtime': (tpu_runtime(env_probe['packages'].get('libtpu'))

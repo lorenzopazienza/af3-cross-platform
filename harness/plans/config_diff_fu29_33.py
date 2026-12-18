@@ -1,8 +1,8 @@
-"""Follow-ups 29, 30 and 33 (labels pyh, rcd, mlf): every planned setting of each new arm against the recorded settings
+"""Follow-ups 29, 30, 31 and 33 (labels pyh, rcd, cch, mlf): every planned setting of each new arm against the recorded settings
 of the sessions it repeats or derives from, as harness/plans/config_diff_rcx.py does for follow-up 15
 (config_diff_fu7_10's functions, imported). Follow-up 32 has its own script, harness/plans/config_diff_f32c.py.
 
-    python3 harness/plans/config_diff_fu29_33.py --label pyh|rcd|mlf [--out harness/plans/config_diff_<label>.md]
+    python3 harness/plans/config_diff_fu29_33.py --label pyh|rcd|cch|mlf [--out harness/plans/config_diff_<label>.md]
 
 Source side, as recorded in the sessions (launch_record.txt, every fresh harness run's session.json and command), with
 the image each session's wrapper log printed (results/af3/.many/*/<part>*.log) on the GPUs, the Eigen source of the
@@ -21,6 +21,15 @@ plan key python_install.
       Allowed (item a): the label, the seeds, the repetitions, the buckets (one padded size per plan), the per-process
       timeout (4 h, with the entry, log_compiles and order compared again without it), the provisioning, the image
       family, and the uv release and CPython (the release of the day, which no reading uses).
+  cch (follow-up 31): Ga, Gb1 and Gb2 against G, and Gda, Gdb1 and Gdb2 against Gd, the main-study sessions
+      (results/analysis/main_20261014/sessions_main.txt). Allowed (item a): the label, the seeds and the repetitions
+      (seed 1, r1 and w, or w alone on a reading VM, as the main study's warm rerun), the image family (the project
+      copy af3-accel-2204-nvidia-580-gtr1 of the Canonical image the main study ran on), the uv release and CPython
+      (the release of the day; follow-up 28 measured the change), and the Eigen source (every plan since follow-up 7
+      builds from the pinned archive of the commit the main study cloned). For Ga and Gda also the environment and
+      the run_alphafold command, which lack JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none (plan key cache_env: default,
+      the factor under study); for Gb1, Gb2, Gdb1 and Gdb2 they must be the same. The plan keys cache_share and
+      warm_from_cache change no setting of a process and have no row here.
 The run_alphafold command is compared with the quotes that harness/run_af3.py puts around an environment value with
 spaces (shlex.quote; XLA_FLAGS of h100_xla_det and a100_xla_det holds two flags) removed on both sides, because
 config_diff_fu7_10.planned shows the value unquoted (harness/plans/config_diff_hlo.py accepts both forms the same way).
@@ -60,7 +69,13 @@ SOURCES = {
     'GTf': [('scripts/analysis_runs/trf/sessions.txt', r'_l4_trf_gtf_\d+$')],
     'Af': [('scripts/analysis_runs/fu14/sessions.txt', r'_a100_f32_af_\d+$')],
     'Hf': [('scripts/analysis_runs/fu14/sessions.txt', r'_h100_f32_hf_\d+$')],
+    'G': [('results/analysis/main_20261014/sessions_main.txt', r'_l4_main_g_\d+$')],
+    'Gd': [('results/analysis/main_20261014/sessions_main.txt', r'_l4_main_gd_\d+$')],
 }
+# Follow-up 31: the image family of its plans (item a of its row), and the settings the plan key cache_env changes.
+IMAGES = {'cch': 'af2-tpu-benchmark/af3-accel-2204-nvidia-580-gtr1'}
+ENV = 'environment (xla_env)'
+CACHE_VAR = 'JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES'
 # label: follow-up, title, provisioning per platform, allowed differences, {new arm: (plans glob, platform, source)}
 LABELS = {
     'pyh': (29, 'the Python patch release with xla attention on the H100 and the A100',
@@ -69,6 +84,11 @@ LABELS = {
     'rcd': (30, 'recompilation of the H100 float32 arm at the default matmul precision',
             {'h100': 'spot'}, {'label', cd.REPS, 'provisioning', IMG, PY_KEY},
             {'Hfd r2': ('rcd/rcd_hfd_r2_*.yaml', 'h100', 'Hfd')}),
+    'cch': (31, 'the compilation cache without the environment variable and shared between VMs',
+            {'l4': 'standard'}, {'label', cd.SEEDS, cd.REPS, IMG, PY_VER, EIGEN},
+            {'Ga': ('cch/cch_ga_01.yaml', 'l4', 'G'), 'Gb1': ('cch/cch_gb1_01.yaml', 'l4', 'G'),
+             'Gb2': ('cch/cch_gb2_01.yaml', 'l4', 'G'), 'Gda': ('cch/cch_gda_01.yaml', 'l4', 'Gd'),
+             'Gdb1': ('cch/cch_gdb1_01.yaml', 'l4', 'Gd'), 'Gdb2': ('cch/cch_gdb2_01.yaml', 'l4', 'Gd')}),
     'mlf': (33, 'memory limit per chip with the float32 trunk',
             {'v5e': 'standard', 'v6e': 'flex_start', 'l4': 'standard', 'a100': 'spot', 'h100': 'spot'},
             {'label', cd.SEEDS, cd.REPS, 'buckets', TIMEOUT, 'provisioning', IMG, PY_VER},
@@ -151,12 +171,27 @@ def mark(k, a, b, allowed):
   return 'same' if a == b else ('intended' if k in allowed else 'DIFFERS')
 
 
-def compare(arm, glob, platform, source, allowed):
+def without_cache_env(new, glob, platform, repo=REPO):
+  """Follow-up 31: the environment and command of plans with cache_env: default, which harness/run_af3.py runs without
+  JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none (cd.planned always adds it). Returns whether the plans carry the key."""
+  plans = sorted((pathlib.Path(repo) / 'harness' / 'plans').glob(glob))
+  keys = {run_plan.expand(p, platform, pathlib.Path(repo) / 'inputs' / 'manifest.csv').get('cache_env') for p in plans}
+  if keys != {'default'}:
+    return False
+  new[ENV] = sorted(json.dumps({k: v for k, v in json.loads(e).items() if k != CACHE_VAR}, sort_keys=True)
+                    for e in new[ENV])
+  new[CMD] = sorted(c.replace(f' {CACHE_VAR}=none', '') for c in new[CMD])
+  return True
+
+
+def compare(arm, glob, platform, source, allowed, image=IMAGE):
   """The rows of one arm: [(setting, recorded, planned, mark)] and the number of plans and sessions."""
   src, n_src = cd.recorded(source, platform)
   sessions = source_sessions(source)
   one = json.loads(src[cd.STACK][0])
   new, n_new = cd.planned(glob, platform, one)
+  if without_cache_env(new, glob, platform):
+    allowed = set(allowed) | {ENV, CMD}
   if platform == 'a100':
     new['machine type'] = [A100_MACHINE_TYPE]
   if platform in GPU:
@@ -164,7 +199,7 @@ def compare(arm, glob, platform, source, allowed):
     for s in sessions:
       imgs.setdefault(image_of(s) or 'not in any wrapper log', []).append(s)
     src[IMG] = sorted(f'{k} ({len(v)} sessions)' for k, v in imgs.items())
-    new[IMG] = [f'{IMAGE} (set at launch)']
+    new[IMG] = [f'{image} (set at launch)']
     del src['image'], new['image']
   src[EIGEN] = sorted({eigen_of(s) for s in sessions})
   new[EIGEN] = [ARCHIVE]
@@ -189,6 +224,7 @@ def main(argv=None):
   ap.add_argument('--out')
   args = ap.parse_args(argv)
   fu, title, prov, allowed, arms = LABELS[args.label]
+  image = IMAGES.get(args.label, IMAGE)
   out = pathlib.Path(args.out or REPO / 'harness' / 'plans' / f'config_diff_{args.label}.md')
   cd.PLANNED = prov            # cd.planned reads the provisioning of each platform from this name
   L = [f'# Follow-up {fu}: {title}, settings of each arm against its recorded sessions '
@@ -197,11 +233,13 @@ def main(argv=None):
        'source of its build and its Python install (job.log, python_install.json). New: as the plans, '
        'harness/configs.yaml, harness/run_af3.py and cloud/af3_run.sh resolve them, with the provisioning of item f '
        f'({", ".join(f"{k} {v}" for k, v in prov.items())}), the A100 machine type {A100_MACHINE_TYPE}, the image '
-       f'{IMAGE} on the GPUs (set at launch) and the plan key python_install. Allowed differences: '
-       + ', '.join(sorted(allowed)) + '. Every other row must be the same.', '']
+       f'{image} on the GPUs (set at launch) and the plan key python_install. Allowed differences: '
+       + ', '.join(sorted(allowed)) + '. Every other row must be the same.'
+       + (' For Ga and Gda also the environment and the run_alphafold command (plan key cache_env: default, without '
+          f'{CACHE_VAR}=none, the factor under study).' if args.label == 'cch' else ''), '']
   bad = 0
   for arm, (glob, platform, source) in arms.items():
-    rows, n_src, n_new = compare(arm, glob, platform, source, allowed)
+    rows, n_src, n_new = compare(arm, glob, platform, source, allowed, image)
     L += [f'## {arm} against {source} ({n_src} recorded sessions, {n_new} plans)', '',
           '| setting | recorded | planned | |', '|---|---|---|---|']
     for k, a, b, m in rows:

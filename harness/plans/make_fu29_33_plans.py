@@ -1,9 +1,9 @@
-"""Plan parts of follow-ups 29, 30 and 32 (notes/analysis_plan.md section 10, specification rows "Follow-up experiment
-29", "30" and "32"), sized from the run records of the arms they repeat or extend. Sibling of
+"""Plan parts of follow-ups 29, 30, 31 and 32 (notes/analysis_plan.md section 10, specification rows "Follow-up
+experiment 29", "30", "31" and "32"), sized from the run records of the arms they repeat or extend. Sibling of
 harness/plans/make_fu22_27_plans.py and harness/plans/make_prep_plans.py: their timings, dealing of targets, duration
 model, parts-file layout and table are used as they are, and nothing in them is changed.
 
-    python3 harness/plans/make_fu29_33_plans.py --label pyh|rcd|f32c [--check]
+    python3 harness/plans/make_fu29_33_plans.py --label pyh|rcd|cch|f32c [--check]
 
 Labels and arms (item b of each row):
   pyh  follow-up 29, the Python patch release with xla attention on the H100 and the A100
@@ -18,6 +18,19 @@ Labels and arms (item b of each row):
        r1 (its job.log), so that r2 differs from r1 in the VM alone.
   f32c follow-up 32, the float32 trunk on the Xeon CPU
        Cf    cpu_xla_f32 on n2-highmem-16   the 60 targets, seeds 1 and 2, r1   120 parts, one (target, seed) each
+  cch  follow-up 31, the compilation cache without the environment variable and shared between VMs (build_cch below)
+       Ga    l4_xla with cache_env: default       the 10 pilot targets, seed 1, r1 and w on one VM   1 part
+       Gda   l4_xla_det with cache_env: default   the same                                           1 part
+       Gb1   l4_xla with cache_share write        the same, r1 and w, the cache uploaded after it    1 part
+       Gb2   l4_xla with cache_share read and warm_from_cache, the warm rerun on a VM of its own, after Gb1  1 part
+       Gdb1 and Gdb2  the same two steps on l4_xla_det                                           2 parts
+       Gs1 and Gs2  the smoke test of the shared cache (write, then read) on 2PV7 (inputs/official_data/
+       smoke_manifest.csv), l4_xla, seed 1; not analysed                                         2 parts
+       Every part runs on demand with FETCH=full. Sizing as item g of the row: the median fresh wall per bucket of
+       the main study's G sessions (Gd: 1.12 times G's), a warm process at its fresh wall less 65 s of compilation,
+       0.25 h of overhead per part, times 1.0 expected and 1.25 worst (the whole part); the L4 on-demand price.
+       Parts files: results/parts_cch_l4_smoke_w.txt, parts_cch_l4_smoke_r.txt, parts_cch_l4_a.txt,
+       parts_cch_l4_b1.txt and parts_cch_l4_b2.txt (a reading part starts only after its writing part has ended).
 Sizing (item g of each row): per token bucket, the median wall of the fresh processes of the named source sessions
 times a factor, expected and worst, plus the median per-part overheads of those sessions (make_fu7_10_plans.timings
 through timings() here). Parts: with grouping "target" the targets are dealt longest first into a fixed number of
@@ -93,6 +106,34 @@ LABELS = {
         'wrappers': {'cpu': ('cpu', ('Cf',))},
     },
 }
+# Follow-up 31 (label cch), item g of its row.
+CCH = {
+    'fu': 31, 'spec': 'notes/analysis_plan.md section 10, row "Follow-up experiment 31" (label cch)',
+    'dates': ('2026-12-19', '2026-12-19'), 'gd_factor': 1.12, 'compile_s': 65.0, 'overhead_h': 0.25,
+    'factors': (1.0, 1.25), 'share': 'gs://af2-tpu-benchmark-af3-results/jax_cache_share',
+    # part: (arm, row part, step (parts file), config, targets, keys, what)
+    'parts': {
+        'cch_gs1_01': ('Gs1', 'smoke', 'smoke_w', 'l4_xla', 'smoke', {'cache_share': ('write', 'cch_smoke')},
+                       'smoke test: r1 and w of 2PV7, the cache uploaded after the plan'),
+        'cch_gs2_01': ('Gs2', 'smoke', 'smoke_r', 'l4_xla', 'smoke', {'cache_share': ('read', 'cch_smoke'),
+                                                                       'warm_from_cache': True},
+                       'smoke test: the warm rerun of 2PV7 from the cache Gs1 uploaded'),
+        'cch_ga_01': ('Ga', 'A', 'a', 'l4_xla', 'pilot', {'cache_env': 'default'},
+                      'Ga, r1 and w of G without the environment variable'),
+        'cch_gda_01': ('Gda', 'A', 'a', 'l4_xla_det', 'pilot', {'cache_env': 'default'},
+                       'Gda, r1 and w of Gd without the environment variable'),
+        'cch_gb1_01': ('Gb1', 'B', 'b1', 'l4_xla', 'pilot', {'cache_share': ('write', 'cch_gb')},
+                       'Gb1, r1 and w of G, the cache uploaded after the plan'),
+        'cch_gdb1_01': ('Gdb1', 'B', 'b1', 'l4_xla_det', 'pilot', {'cache_share': ('write', 'cch_gdb')},
+                        'Gdb1, r1 and w of Gd, the cache uploaded after the plan'),
+        'cch_gb2_01': ('Gb2', 'B', 'b2', 'l4_xla', 'pilot', {'cache_share': ('read', 'cch_gb'), 'warm_from_cache': True},
+                       'Gb2, the warm rerun of G on a new VM from the cache Gb1 uploaded'),
+        'cch_gdb2_01': ('Gdb2', 'B', 'b2', 'l4_xla_det', 'pilot', {'cache_share': ('read', 'cch_gdb'),
+                                                                    'warm_from_cache': True},
+                        'Gdb2, the warm rerun of Gd on a new VM from the cache Gdb1 uploaded'),
+    },
+}
+SMOKE_MANIFEST = 'inputs/official_data/smoke_manifest.csv'
 EXTRA = {'l4': f' ZONES={mp.L4_ZONES}', 'h100': f' ZONES={mp.H100_ZONES}',
          'v6e': f' ZONES={mp.V6E_ZONES} REQUEST_VALID_FOR={mp.V6E_FLEX_WAIT}'}
 
@@ -278,12 +319,145 @@ def build(label):
   return files, parts
 
 
+def g_walls():
+  """{bucket: median fresh wall s} of the main study's G sessions (make_fu7_10_plans.timings('G'))."""
+  manifest = {r['pdb_id']: r for r in csv.DictReader(open(REPO / 'inputs' / 'manifest.csv'))}
+  return m7.timings('G', manifest)[0]
+
+
+def cch_plan_text(arm, part, config, targets, keys, what, which, deadline, job_e_h, job_w_h, n_runs):
+  c = CCH
+  key_text = ''
+  if 'cache_env' in keys:
+    key_text += f'cache_env: {keys["cache_env"]}\n'
+  if 'cache_share' in keys:
+    mode, prefix = keys['cache_share']
+    key_text += f'cache_share:\n  mode: {mode}\n  uri: {c["share"]}/{prefix}\n'
+  if keys.get('warm_from_cache'):
+    key_text += 'warm_from_cache: true\n'
+  man = f'manifest: {SMOKE_MANIFEST}\n' if which == 'smoke' else ''
+  return (f'# Follow-up {c["fu"]} ({c["spec"]}), part {part}, arm {arm}: {what}.\n'
+          f'# Generated by harness/plans/make_fu29_33_plans.py --label cch: {len(targets)} target(s), seed 1, '
+          f'{n_runs} harness run(s); expected VM {job_e_h:.2f} h (worst {job_w_h:.2f} h: G medians, Gd x '
+          f'{c["gd_factor"]:g}, warm = fresh - {c["compile_s"]:g} s, overhead {c["overhead_h"]:g} h, worst x '
+          f'{c["factors"][1]:g}); deadline ceil(worst min x 1.25 + 20).\n\n'
+          f'description: follow-up cch, {arm} ({what})\nlabel: cch\nweights: gcs\n{man}'
+          f'launch_by: {c["dates"][0]}\nfinish_by: {c["dates"][1]}\n' + m7.EIGEN + key_text
+          + f'\nconfigs:\n  l4: {config}\n\ntargets:\n  default: [{", ".join(targets)}]\n\n'
+          'seeds: [1]\nfresh_reps: 1\nrep_start: 1\nwarm_rerun_seed: 1\n'
+          'num_recycles: default\nnum_diffusion_samples: default\nrun_timeout_min: 180\n\n'
+          f'deadline_min:\n  l4: {deadline}\n')
+
+
+def cch_rows():
+  """The plan files and the parts rows of follow-up 31 (label cch), item g of its row."""
+  c = CCH
+  walls = g_walls()
+  manifest = {r['pdb_id']: r for r in csv.DictReader(open(REPO / 'inputs' / 'manifest.csv'))}
+  smoke = {r['pdb_id']: r for r in csv.DictReader(open(REPO / SMOKE_MANIFEST))}
+  subset = [r['pdb_id'] for r in csv.DictReader(open(REPO / 'targets' / 'posebusters_subset.csv'))]
+  pilot = sorted((t for t in subset if manifest[t]['pilot'] == 'yes'),
+                 key=lambda t: (int(manifest[t]['num_tokens']), t))
+  od = price('l4', 'standard')
+  fe, fw = c['factors']
+  files, parts = {}, []
+  for name, (arm, part, step, config, which, keys, what) in c['parts'].items():
+    ts, man = (sorted(smoke), smoke) if which == 'smoke' else (pilot, manifest)
+    k = c['gd_factor'] if config == 'l4_xla_det' else 1.0
+    fresh = sum(walls[int(man[t]['bucket'])] * k for t in ts)
+    warm = sum(walls[int(man[t]['bucket'])] * k - c['compile_s'] for t in ts)
+    reads = bool(keys.get('warm_from_cache'))
+    n_runs = 1 if reads else 2
+    vm_e = c['overhead_h'] + (warm if reads else fresh + warm) / 3600 * fe
+    vm_w = vm_e * fw
+    deadline = math.ceil(vm_w * 60 * 1.25 + 20)
+    life_h = (deadline + 30) / 60
+    files[f'harness/plans/cch/{name}.yaml'] = cch_plan_text(arm, part, config, ts, keys, what, which, deadline,
+                                                            vm_e, vm_w, n_runs)
+    parts.append({'part': name, 'arm': arm, 'row_part': part, 'label': 'cch', 'platform': 'l4', 'config': config,
+                  'what': what, 'targets': len(ts), 'seeds': '1', 'repetitions': 'w' if reads else 'r1 w',
+                  'processes': len(ts) * n_runs, 'fetch': 'full', 'factor_expected': fe, 'factor_worst': fw,
+                  'expected_vm_h': round(vm_e, 2), 'worst_vm_h': round(vm_w, 2), 'deadline_min': deadline,
+                  'lifetime_h': round(life_h, 2), 'usd_per_h_on_demand': od, 'usd_per_h_planned': od,
+                  'provisioning': 'standard', 'expected_usd_planned': round(od * vm_e, 2),
+                  'worst_usd_planned': round(od * vm_w, 2), 'worst_preempted_usd_planned': round(2 * od * vm_w, 2),
+                  'lifetime_usd_planned': round(od * life_h, 2), 'expected_usd_on_demand': round(od * vm_e, 2),
+                  'worst_usd_on_demand': round(od * vm_w, 2), 'step': step,
+                  'cache_share': (f'{keys["cache_share"][0]} {c["share"]}/{keys["cache_share"][1]}'
+                                  if 'cache_share' in keys else ''),
+                  'cache_env': keys.get('cache_env', '')})
+  return files, parts, walls
+
+
+def cch_cap(parts):
+  """(every part at its worst on demand, every part lost once and relaunched, the cap): the rule of the other four caps
+  of scripts/monitor/fu29_33_budget.py, ceil5 of the larger of the two."""
+  on_demand = sum(float(p['worst_usd_on_demand']) for p in parts)
+  lost = sum(float(p['worst_preempted_usd_planned']) for p in parts)
+  return on_demand, lost, 5 * math.ceil(max(on_demand, lost) / 5)
+
+
+def cch_table(parts, walls):
+  c = CCH
+  s = lambda ps, k: sum(p[k] for p in ps)  # noqa: E731
+  L = ['# Follow-up 31: parts and cost (generated by harness/plans/make_fu29_33_plans.py --label cch)', '',
+       f'Label cch; {c["spec"]}. Every part on demand on g2-standard-8 (L4), FETCH=full. Expected: per target the '
+       'median fresh wall of its bucket in the main study\'s G sessions (Gd: '
+       f'{c["gd_factor"]:g} times G\'s), a warm process at its fresh wall less {c["compile_s"]:g} s of compilation, '
+       f'plus {c["overhead_h"]:g} h per part. Worst: {c["factors"][1]:g} times the whole part. Worst with loss: every '
+       'part lost once at the end of its worst run and relaunched whole. Lifetime: deadline + 30 min. Dates of every '
+       f'plan: launch by {c["dates"][0]}, finish by {c["dates"][1]}. The smoke parts (Gs1, Gs2) are not analysed.', '',
+       '| part | arm | part of the row | step | config | key | processes | VM h expected | VM h worst | '
+       'USD expected | USD worst | USD worst with loss | USD lifetime bound |',
+       '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+  for p in parts:
+    key = '; '.join(x for x in (f'cache_env {p["cache_env"]}' if p['cache_env'] else '',
+                                f'cache_share {p["cache_share"]}' if p['cache_share'] else '',
+                                'warm_from_cache' if p['repetitions'] == 'w' else '') if x)
+    L.append(f'| {p["part"]} | {p["arm"]} | {p["row_part"]} | {p["step"]} | {p["config"]} | {key} | '
+             f'{p["processes"]} | {p["expected_vm_h"]:.2f} | {p["worst_vm_h"]:.2f} | {p["expected_usd_planned"]:.2f} | '
+             f'{p["worst_usd_planned"]:.2f} | {p["worst_preempted_usd_planned"]:.2f} | {p["lifetime_usd_planned"]:.2f} |')
+  for title, ps in (('smoke (Gs1, Gs2)', [p for p in parts if p['row_part'] == 'smoke']),
+                    ('parts A and B', [p for p in parts if p['row_part'] != 'smoke']), ('all', parts)):
+    L.append(f'| {title} | | | | | | {s(ps, "processes")} | {s(ps, "expected_vm_h"):.2f} | {s(ps, "worst_vm_h"):.2f} | '
+             f'{s(ps, "expected_usd_planned"):.2f} | {s(ps, "worst_usd_planned"):.2f} | '
+             f'{s(ps, "worst_preempted_usd_planned"):.2f} | {s(ps, "lifetime_usd_planned"):.2f} |')
+  on_demand, lost, cap = cch_cap(parts)
+  L += ['', 'Process wall per bucket (median s, fresh processes of the main study\'s G sessions): '
+        + ', '.join(f'{b} {walls[b]:.1f}' for b in sorted(walls)) + '.',
+        f'Price: L4 on demand {price("l4", "standard"):.4f} USD/h (the highest among the launcher\'s L4 regions).',
+        f'Cap of scripts/monitor/fu29_33_budget.py, by the rule of the other four caps: ceil5 of the larger of every part '
+        f'at its worst on demand ({on_demand:.2f} USD) and every part lost once and relaunched ({lost:.2f} USD), smoke '
+        f'included: {cap} USD.',
+        'Order: the smoke parts first (results/parts_cch_l4_smoke_w.txt, then parts_cch_l4_smoke_r.txt once Gs1 has '
+        'ended), then part A with the writing parts of B (parts_cch_l4_a.txt and parts_cch_l4_b1.txt in one wrapper, '
+        'MAX_L4=4), then the reading parts (parts_cch_l4_b2.txt) once Gb1 and Gdb1 have ended.']
+  return '\n'.join(L) + '\n'
+
+
+def build_cch():
+  files, parts, walls = cch_rows()
+  buf = io.StringIO()
+  w = csv.DictWriter(buf, fieldnames=list(parts[0]), lineterminator='\n')
+  w.writeheader()
+  w.writerows(parts)
+  files['harness/plans/cch_parts.csv'] = buf.getvalue()
+  for step in dict.fromkeys(p['step'] for p in parts):
+    ps = sorted([p for p in parts if p['step'] == step], key=lambda p: (-p['worst_vm_h'], p['part']))
+    head = (f'# follow-up 31 (label cch), generated by harness/plans/make_fu29_33_plans.py: step {step}, arms '
+            f'{", ".join(p["arm"] for p in ps)} on l4, standard\n')
+    files[f'results/parts_cch_l4_{step}.txt'] = head + ''.join(
+        f'l4 harness/plans/cch/{p["part"]}.yaml FETCH=full{EXTRA["l4"]} PROVISIONING=standard\n' for p in ps)
+  files['harness/plans/cch_table.md'] = cch_table(parts, walls)
+  return files, parts
+
+
 def main():
   ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-  ap.add_argument('--label', required=True, choices=sorted(LABELS))
+  ap.add_argument('--label', required=True, choices=sorted(LABELS) + ['cch'])
   ap.add_argument('--check', action='store_true', help='write nothing; exit 1 if a tracked file differs')
   args = ap.parse_args()
-  files, parts = build(args.label)
+  files, parts = build_cch() if args.label == 'cch' else build(args.label)
   bad = []
   for rel, text in sorted(files.items()):
     path = REPO / rel
