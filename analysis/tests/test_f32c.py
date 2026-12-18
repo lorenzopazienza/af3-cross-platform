@@ -165,3 +165,22 @@ def test_a_wrong_configuration_or_machine_stops_the_analysis(tmp_path):
              machine='n2-standard-16', device='TFRT_CPU_0')
   r = analyse(tmp_path, folders, t, tmp_path / 'o3', cf=bad)
   assert r.returncode != 0 and 'check 1 or 2 failed' in r.stderr
+
+
+def test_check_4a_reads_the_float32_trunk_from_the_settings():
+  """The trunk's setting is bf16 of fu14.settings_of, read from the run folder (row of 2026-12-18)."""
+  r = {'config': 'cpu_xla_f32', 'device_kind': 'cpu'}
+  env = {'JAX_DEFAULT_MATMUL_PRECISION': 'highest'}
+  assert f32c.want_settings(r, None, ('none', env))[0]
+  assert not f32c.want_settings(r, None, (None, env))[0]
+  assert not f32c.want_settings(r, None, ('none', {}))[0]
+
+
+@pytest.mark.skipif(not list((REPO / 'results' / 'af3').glob('*_cpu_f32c_cf_001/cpu_xla_f32_*/*/af3_entry_stats.json')),
+                    reason='follow-up 32 sessions not present')
+def test_check_4a_passes_on_a_real_follow_up_32_process():
+  stats = sorted((REPO / 'results' / 'af3').glob('*_cpu_f32c_cf_001/cpu_xla_f32_*/*/af3_entry_stats.json'))[-1]
+  run, target = stats.parent.parent, stats.parent.name
+  bf16, env = fu14.settings_of({'session': str(run), 'target': target}, pathlib.Path('/'))
+  ok, desc = f32c.want_settings({'config': 'cpu_xla_f32', 'device_kind': 'cpu'}, None, (bf16, env))
+  assert ok, desc

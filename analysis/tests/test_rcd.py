@@ -356,3 +356,21 @@ def test_with_the_term_set_to_0_the_label_reproduces_the_registered_d_t():
     assert (r.estimate, r.ci_low, r.ci_high) == pytest.approx((r.registered_estimate, r.registered_ci_low,
                                                                r.registered_ci_high), abs=1e-12)
     assert r.reading_recomputed == r.registered_reading and r.same_reading
+
+
+def test_check_4a_reads_the_float32_trunk_where_the_harness_records_it():
+  """The trunk's setting comes from af3_entry_stats.json (bf16 of fu14.settings_of), not from xla_env, which never
+  holds AF3_FU13_BFLOAT16, and the default precision means no JAX_DEFAULT_MATMUL_PRECISION (row of 2026-12-18)."""
+  assert rcn.rcd_settings_ok('none', {'JAX_PLATFORMS': 'cuda'})
+  assert not rcn.rcd_settings_ok(None, {'JAX_PLATFORMS': 'cuda'})
+  assert not rcn.rcd_settings_ok('none', {'JAX_DEFAULT_MATMUL_PRECISION': 'highest'})
+
+
+@pytest.mark.skipif(not list((REPO / 'results' / 'af3').glob('*_h100_rcd_hfd_r2_01/*/7*/af3_entry_stats.json')),
+                    reason='follow-up 30 sessions not present')
+def test_check_4a_passes_on_a_real_follow_up_30_process():
+  import fu14
+  stats = sorted((REPO / 'results' / 'af3').glob('*_h100_rcd_hfd_r2_01/*/7*/af3_entry_stats.json'))[-1]
+  run, target = stats.parent.parent, stats.parent.name
+  bf16, env = fu14.settings_of({'session': str(run), 'target': target}, pathlib.Path('/'))
+  assert bf16 == 'none' and rcn.rcd_settings_ok(bf16, env)

@@ -130,6 +130,14 @@ def check_process(d, check, want, root=REPO):
   return rows, detail
 
 
+def rcd_settings_ok(bf16, env):
+  """rcd check 4a: the float32 trunk at the default matmul precision. The harness records the trunk's setting in
+  af3_entry_stats.json (fu13.global_config_bfloat16, which fu14.settings_of returns as bf16), not in session.json's
+  xla_env, so it is read there, and JAX_DEFAULT_MATMUL_PRECISION must be absent from xla_env (row of 2026-12-18: the
+  rule first read AF3_FU13_BFLOAT16 from xla_env, which never holds it, and reported 0 of 300 processes)."""
+  return env.get('JAX_DEFAULT_MATMUL_PRECISION') is None and str(bf16) == 'none'
+
+
 def vm_check(new, ref, check, af3=xvm.AF3):
   """Check 5: every session of new on a VM other than the VMs of ref's sessions of the same (condition, target)."""
   rows, table = xvm.check_vms(new, ref, af3)
@@ -591,15 +599,16 @@ def main():
   devices = {c: set(r1[r1.condition == c].device_kind.dropna().astype(str)) for c in conds}
 
   def want(r, sj, settings):
-    _, env = settings
+    bf16, env = settings
     ok = r['config'] == (cfg['arms'].get(r['condition']) or 'tpu_xla') and str(r.get('device_kind')) in \
         devices.get(r['condition'], set())
     if label == 'rch':
       ok = ok and env.get('JAX_DEFAULT_MATMUL_PRECISION') == 'highest'
     if label == 'rcd':
-      ok = ok and env.get('JAX_DEFAULT_MATMUL_PRECISION') is None and env.get('AF3_FU13_BFLOAT16') == 'none'
+      ok = ok and rcd_settings_ok(bf16, env)
     return ok, (f'config {r["config"]}, device {r.get("device_kind")}, JAX_DEFAULT_MATMUL_PRECISION '
-                f'{env.get("JAX_DEFAULT_MATMUL_PRECISION", "absent")}')
+                f'{env.get("JAX_DEFAULT_MATMUL_PRECISION", "absent")}'
+                + (f', global_config_bfloat16 {bf16 if bf16 is not None else "not recorded"}' if label == 'rcd' else ''))
   s4, det4 = check_process(d, '4a configuration, device (and precision) of r1 in every process', want)
   s4b, stack = xvm.check_stack({c: [xvm.session_name(s) for s in d[d.condition == c].session] for c in conds},
                                {c: [xvm.session_name(s) for s in r1[r1.condition == c].session] for c in conds},

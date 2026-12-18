@@ -203,14 +203,16 @@ def entry_stats(row, root=REPO):
 
 
 def want_settings(r, sj, settings):
-  _, env = settings
-  st = entry_stats(r)
+  """Check 4a. The trunk's setting is fu13.global_config_bfloat16 of the process's af3_entry_stats.json, as
+  fu14.settings_of reads it from the run folder (bf16). The first version read the file one folder too high, where the
+  'session' column already holds the run folder, found nothing and reported 0 of 120 processes (row of 2026-12-18)."""
+  bf16, env = settings
   ok = (r.get('config') == 'cpu_xla_f32' and env.get('JAX_DEFAULT_MATMUL_PRECISION') == 'highest'
-        and str(st.get('global_config_bfloat16')) == 'none'
+        and str(bf16) == 'none'
         and str(r.get('device_kind', '')).lower().startswith('cpu'))
   return ok, (f'config {r.get("config")}, JAX_DEFAULT_MATMUL_PRECISION '
               f'{env.get("JAX_DEFAULT_MATMUL_PRECISION", "absent")}, global_config_bfloat16 '
-              f'{st.get("global_config_bfloat16", "not recorded")}, device {r.get("device_kind")}')
+              f'{bf16 if bf16 is not None else "not recorded"}, device {r.get("device_kind")}')
 
 
 def check_settings(d, root=REPO):
