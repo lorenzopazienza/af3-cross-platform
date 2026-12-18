@@ -242,6 +242,32 @@ def test_the_real_part_b_holds_the_registered_d_t_with_the_expected_columns():
     assert len(pairs['HW(H,A)']) and len(pairs['RC(H)'])
 
 
+def test_the_r1_rows_are_taken_by_configuration_whatever_the_platform_column_holds(tmp_path):
+  """Follow-up 17's real samples.csv holds the platform code H, not the condition Hfd, in its platform column. The r1
+  rows are selected by configuration and named Hfd, so both forms give the same rows (row of 2026-12-18)."""
+  for platform in ('H', 'Hfd'):
+    d = rows('dtp', 'Hfd', 'h100_xla_dtp_f32def', [('r1', S)], T4, 'h100_dtp_hfd', rng_seed=11, **H)
+    d['platform'] = platform
+    folder = tmp_path / platform
+    write(d, folder)
+
+    class A:
+      dtp = folder
+    r1 = rcn.load_r1('rcd', A)
+    assert len(r1) == len(d) and set(r1.condition) == {'Hfd'} and set(r1.repetition) == {'r1'}
+    assert set(r1.machine_type) == {'a3-highgpu-1g'}
+
+
+@pytest.mark.skipif(not (REAL_DTP / 'samples.csv').is_file(), reason='follow-up 17 output not present')
+def test_the_real_follow_up_17_samples_give_the_hfd_r1_rows():
+  """The real samples.csv of follow-up 17: 1,500 Hfd r1 rows (60 targets, seeds 1 to 5, 5 samples) on a3-highgpu-1g."""
+  class A:
+    dtp = REAL_DTP
+  r1 = rcn.load_r1('rcd', A)
+  assert len(r1) == 1500 and set(r1.condition) == {'Hfd'} and set(r1.machine_type) == {'a3-highgpu-1g'}
+  assert r1.target.nunique() == 60 and sorted(r1.seed.unique()) == [1, 2, 3, 4, 5]
+
+
 def test_the_python_check_of_rcd(tmp_path):
   def session(name, uv, py, pi=None):
     d = tmp_path / name

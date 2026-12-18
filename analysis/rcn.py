@@ -298,8 +298,13 @@ def load_r1(label, args):
     c = f34.load_samples(pathlib.Path(args.cpu60) / 'samples.csv', ['cpu60'])
     frames.append(c[(c.condition == 'C') & (c.repetition == 'r1')])
   elif label == 'rcd':
+    # follow-up 17's samples.csv holds the platform code (H) in its platform column, and f34.load_samples takes the
+    # condition from it, so the Hfd r1 rows are taken by their configuration and named Hfd here (row of 2026-12-18:
+    # the first run of this analysis selected no r1 row and stopped at check 2b, before any comparison).
     h = f34.load_samples(pathlib.Path(args.dtp) / 'samples.csv', ['dtp'])
-    frames.append(h[(h.condition == 'Hfd') & (h.repetition == 'r1')])
+    h = h[(h.config == LABELS['rcd']['arms']['Hfd']) & (h.repetition == 'r1')].copy()
+    h['condition'] = 'Hfd'
+    frames.append(h)
   else:
     m = f34.load_samples(pathlib.Path(args.msa) / 'samples.csv', ['msa'])
     m = m[m.condition.isin(['V5', 'V6']) & (m.repetition == 'r1')].copy()
