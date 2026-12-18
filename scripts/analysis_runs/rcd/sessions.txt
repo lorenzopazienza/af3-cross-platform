@@ -2,3 +2,11 @@
 # follow-up 30): one complete session per part, written by
 # scripts/analysis_runs/fu29_33/check_sessions.py --label rcd --write and committed before any analysis run.
 # No session is listed yet: the parts have not run.
+20261217T235826Z_h100_rcd_hfd_r2_01
+20261218T012003Z_h100_rcd_hfd_r2_02
+20261217T235846Z_h100_rcd_hfd_r2_03
+20261217T235851Z_h100_rcd_hfd_r2_04
+20261217T235856Z_h100_rcd_hfd_r2_05
+20261217T235901Z_h100_rcd_hfd_r2_06
+20261217T235836Z_h100_rcd_hfd_r2_07
+20261217T235841Z_h100_rcd_hfd_r2_08

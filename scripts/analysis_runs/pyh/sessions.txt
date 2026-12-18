@@ -2,3 +2,13 @@
 # follow-up 29): one complete session per part, written by
 # scripts/analysis_runs/fu29_33/check_sessions.py --label pyh --write and committed before any analysis run.
 # No session is listed yet: the parts have not run.
+20261218T073956Z_h100_pyh_hdp_01
+20261218T074001Z_h100_pyh_hdp_02
+20261218T074006Z_h100_pyh_hdp_03
+20261218T074011Z_h100_pyh_hdp_04
+20261218T074016Z_h100_pyh_hdp_05
+20261218T073856Z_a100_pyh_adp_01
+20261218T073901Z_a100_pyh_adp_02
+20261218T073906Z_a100_pyh_adp_03
+20261218T073911Z_a100_pyh_adp_04
+20261218T073916Z_a100_pyh_adp_05
