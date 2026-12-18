@@ -70,6 +70,12 @@
 # exclude_newer (PIN_UV, PIN_PYTHON and PIN_EXCLUDE_NEWER on the VM, cloud/vm_af3_setup.sh; PYTHON_INSTALL in the
 # launch record). A PIN_UV, PIN_PYTHON or PIN_EXCLUDE_NEWER in this shell is refused; without the key nothing changes.
 #
+# Shared compilation cache (follow-up 31, plan key cache_share: mode write or read and a gs:// prefix;
+# harness/run_plan.py): the VM uploads its data/jax_cache/ to the prefix after the plan (write) or downloads the prefix's
+# one cache folder into the plan's warm cache folder before it (read), with gcloud storage rsync (CACHE_SHARE_MODE,
+# CACHE_SHARE_URI and CACHE_SHARE_CONFIG on the VM, cloud/vm_af3_job.sh; CACHE_SHARE in the launch record). A
+# CACHE_SHARE_MODE, CACHE_SHARE_URI or CACHE_SHARE_CONFIG in this shell is refused; without the key nothing changes.
+#
 # Plan dates (follow-up 6 stop rules, plan keys launch_by and finish_by): both are
 # printed; a new launch after launch_by (UTC date) is refused before anything is
 # created; a part not finished by finish_by is reported as incomplete.
@@ -204,6 +210,8 @@ fi
 [ -z "${EIGEN_SOURCE:-}" ] || die "EIGEN_SOURCE is set in this shell; the Eigen archive comes only from a plan's eigen_source key."
 [ -z "${PIN_UV:-}${PIN_PYTHON:-}${PIN_EXCLUDE_NEWER:-}" ] \
   || die "PIN_UV, PIN_PYTHON or PIN_EXCLUDE_NEWER is set in this shell; the Python install comes only from a plan's python_install key."
+[ -z "${CACHE_SHARE_MODE:-}${CACHE_SHARE_URI:-}${CACHE_SHARE_CONFIG:-}" ] \
+  || die "CACHE_SHARE_MODE, CACHE_SHARE_URI or CACHE_SHARE_CONFIG is set in this shell; the shared cache comes only from a plan's cache_share key."
 command -v gcloud > /dev/null || die "gcloud not found."
 command -v python3 > /dev/null || die "python3 not found."
 
@@ -411,6 +419,10 @@ EIGEN_SOURCE=$(jget ".get('eigen_source') or ''")   # plan key eigen_source (clo
 PIN_UV=$(jget ".get('python_install', {}).get('uv', '')")
 PIN_PYTHON=$(jget ".get('python_install', {}).get('python', '')")
 PIN_EXCLUDE_NEWER=$(jget ".get('python_install', {}).get('exclude_newer', '')")
+# plan key cache_share (follow-up 31, cloud/vm_af3_job.sh); empty: unchanged
+CACHE_SHARE_MODE=$(jget ".get('cache_share', {}).get('mode', '')")
+CACHE_SHARE_URI=$(jget ".get('cache_share', {}).get('uri', '')")
+CACHE_SHARE_CONFIG=$(jget ".get('cache_share', {}).get('config') or ''")
 [ -z "$STACK_SPEC" ] || [ -z "$PLAN_LIBTPU" ] || die "The plan has both a stack and a libtpu list; a stack plan pins its own libtpu."
 case "$PLATFORM" in
   v5e | v6e)
@@ -574,6 +586,10 @@ if [ "$EIGEN_SOURCE" = "archive" ]; then
   ( source cloud/eigen_pin.sh; echo "   Eigen (libcifpp build): the plan's archive $EIGEN_ARCHIVE_URI, sha256 $(echo "$EIGEN_ARCHIVE_SHA256" | cut -c1-12)..., commit $(echo "$EIGEN_COMMIT" | cut -c1-12) (tag $EIGEN_TAG), not gitlab.com" )
 fi
 [ -z "$PIN_UV" ] || echo "   Python: uv $PIN_UV, CPython $PIN_PYTHON, AlphaFold3's build requirements uploaded before $PIN_EXCLUDE_NEWER (the plan's python_install)"
+case "$CACHE_SHARE_MODE" in
+  write) echo "   shared cache: data/jax_cache/ uploaded to $CACHE_SHARE_URI after the plan (the plan's cache_share)" ;;
+  read) echo "   shared cache: the one cache folder of $CACHE_SHARE_URI downloaded into data/jax_cache/${SESSION}_$CACHE_SHARE_CONFIG before the plan (the plan's cache_share)" ;;
+esac
 [ -z "$PLAN_LAUNCH_BY$PLAN_FINISH_BY" ] || echo "   dates: launch by ${PLAN_LAUNCH_BY:-any date}; a part not finished by ${PLAN_FINISH_BY:-any date} is reported as incomplete"
 if [ -n "$LIBTPU_VERSION" ]; then
   STACK_NOTE=""
@@ -820,6 +836,7 @@ record MAX_RUN_DURATION "$MAX_RUN_DURATION"; record COMMIT "$BENCH_COMMIT"; reco
 [ -z "$STACK_SPEC" ] || record STACK "$STACK_SPEC"
 [ -z "$EIGEN_SOURCE" ] || record EIGEN_SOURCE "$EIGEN_SOURCE"
 [ -z "$PIN_UV" ] || record PYTHON_INSTALL "uv==$PIN_UV,python==$PIN_PYTHON,exclude_newer==$PIN_EXCLUDE_NEWER"
+[ -z "$CACHE_SHARE_MODE" ] || record CACHE_SHARE "$CACHE_SHARE_MODE,$CACHE_SHARE_URI,$CACHE_SHARE_CONFIG"
 record LAUNCHED_UTC "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 detached_event "launch: session $SESSION, VM $VM_NAME ($MACHINE_TYPE, $PROVISIONING), plan $PLAN, commit $BENCH_COMMIT, $BENCH_DIRTY uncommitted file(s) under af3_tpu harness targets inputs cloud"
 
@@ -931,7 +948,7 @@ DETACHED_SCRIPT=cloud/vm_af3_job.sh
 DETACHED_LOG=job.log
 STARTED=1
 detached_start "$OUT_REL" \
-  "PLATFORM=$PLATFORM PLAN=$PLAN WEIGHTS=$WEIGHTS TARGETS=$TARGETS SESSION=$SESSION RESULTS_URI=$RESULTS_SESSION_URI LIBTPU_VERSION=$LIBTPU_VERSION${PLAN_CCD:+ CCD_SHA256=$PLAN_CCD}${STACK_SPEC:+ STACK=$STACK_SPEC}${EIGEN_SOURCE:+ EIGEN_SOURCE=$EIGEN_SOURCE}${PIN_UV:+ PIN_UV=$PIN_UV PIN_PYTHON=$PIN_PYTHON PIN_EXCLUDE_NEWER=$PIN_EXCLUDE_NEWER}" \
+  "PLATFORM=$PLATFORM PLAN=$PLAN WEIGHTS=$WEIGHTS TARGETS=$TARGETS SESSION=$SESSION RESULTS_URI=$RESULTS_SESSION_URI LIBTPU_VERSION=$LIBTPU_VERSION${PLAN_CCD:+ CCD_SHA256=$PLAN_CCD}${STACK_SPEC:+ STACK=$STACK_SPEC}${EIGEN_SOURCE:+ EIGEN_SOURCE=$EIGEN_SOURCE}${PIN_UV:+ PIN_UV=$PIN_UV PIN_PYTHON=$PIN_PYTHON PIN_EXCLUDE_NEWER=$PIN_EXCLUDE_NEWER}${CACHE_SHARE_MODE:+ CACHE_SHARE_MODE=$CACHE_SHARE_MODE CACHE_SHARE_URI=$CACHE_SHARE_URI CACHE_SHARE_CONFIG=$CACHE_SHARE_CONFIG}" \
   || die "Could not start the job on the VM."
 record STARTED_UTC "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 detached_event "job: started on the VM"

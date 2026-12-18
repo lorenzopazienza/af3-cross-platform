@@ -1,4 +1,4 @@
-"""Follow-ups 29, 30, 32 and 33 (labels pyh, rcd, f32c, mlf): the plans written by
+"""Follow-ups 29 to 33 (labels pyh, rcd, cch, f32c, mlf): the plans written by
 harness/plans/make_fu29_33_plans.py and harness/plans/memlimit_f32/make_memlimit_f32_plans.py are up to date, are the
 parts of the arms they repeat, and are read by harness/run_plan.py; the new configuration cpu_xla_f32 is cpu_xla with
 the float32 trunk; the smoke plans are engineering checks of label smoke. No cloud."""
@@ -32,7 +32,7 @@ def describe(path, platform):
   return run_plan.expand(path, platform, REPO / 'inputs' / 'manifest.csv')
 
 
-@pytest.mark.parametrize('label', ['pyh', 'rcd', 'f32c'])
+@pytest.mark.parametrize('label', ['pyh', 'rcd', 'cch', 'f32c'])
 def test_generated_files_are_up_to_date(label):
   r = subprocess.run([sys.executable, str(GEN), '--label', label, '--check'], capture_output=True, text=True, cwd=REPO)
   assert r.returncode == 0, r.stdout + r.stderr
@@ -113,7 +113,7 @@ def test_mlf_plans_are_one_size_per_vm_up_to_the_bfloat16_limit():
 
 def test_every_part_can_finish_before_the_deadline_of_the_rows():
   """Every part's worst case fits in a working day: the rows require every run finished by 2026-12-19 18:00 Rome."""
-  for label in ('pyh', 'rcd', 'f32c', 'mlf'):
+  for label in ('pyh', 'rcd', 'cch', 'f32c', 'mlf'):
     for p in parts(label):
       assert float(p['worst_vm_h']) <= 11.0, (label, p['part'], p['worst_vm_h'])
 
@@ -125,3 +125,39 @@ def test_smoke_plans_are_engineering_checks():
     assert d['label'] == 'smoke' and d['targets'] == ['7U3J'] and d['seeds'] == [1]
     assert d['configs'] == [config] and d['fresh_reps'] == 1
   assert describe(PLANS / 'pyh_smoke' / 'pyh_smoke_adp.yaml', 'a100')['python_install'] == PIN['pyh']
+
+
+def test_cch_is_the_design_of_its_row():
+  """Follow-up 31: parts A and B as item b of the row, on demand, FETCH=full, sized as item g (G medians, Gd x 1.12,
+  warm = fresh - 65 s, 0.25 h per part, worst x 1.25), and the two smoke parts on 2PV7."""
+  ps = {p['part']: p for p in parts('cch')}
+  assert sorted(ps) == ['cch_ga_01', 'cch_gb1_01', 'cch_gb2_01', 'cch_gda_01', 'cch_gdb1_01', 'cch_gdb2_01',
+                        'cch_gs1_01', 'cch_gs2_01']
+  assert all(p['provisioning'] == 'standard' and p['fetch'] == 'full' and p['platform'] == 'l4' for p in ps.values())
+  ab = [p for p in ps.values() if p['row_part'] != 'smoke']
+  assert sum(int(p['processes']) for p in ab) == 100
+  assert {p['arm']: int(p['processes']) for p in ab} == {'Ga': 20, 'Gda': 20, 'Gb1': 20, 'Gdb1': 20, 'Gb2': 10,
+                                                         'Gdb2': 10}
+  # Item g: Ga 1.98 VM h and Gda 2.21, as the row; Gb1 + Gb2 3.00 as the row; Gdb1 + Gdb2 3.35 (the row's 3.23 took
+  # Gb2's 1.02 for Gdb2, corrected in the implementation row): 9.44 USD expected and 11.81 worst for A and B.
+  vm = {p['arm']: float(p['expected_vm_h']) for p in ab}
+  assert (vm['Ga'], vm['Gda'], round(vm['Gb1'] + vm['Gb2'], 2), round(vm['Gdb1'] + vm['Gdb2'], 2)) == \
+      (1.98, 2.21, 3.0, 3.35)
+  assert round(sum(float(p['expected_usd_planned']) for p in ab), 2) == 9.44
+  assert round(sum(float(p['worst_usd_planned']) for p in ab), 2) == 11.81
+  steps = {}
+  for p in ps.values():
+    steps.setdefault(p['step'], set()).add(p['arm'])
+  assert steps == {'smoke_w': {'Gs1'}, 'smoke_r': {'Gs2'}, 'a': {'Ga', 'Gda'}, 'b1': {'Gb1', 'Gdb1'},
+                   'b2': {'Gb2', 'Gdb2'}}
+  # Each reading part reads the prefix its writing part writes, and no two writing parts share one.
+  share = {p['arm']: p['cache_share'] for p in ps.values() if p['cache_share']}
+  for w, r in (('Gb1', 'Gb2'), ('Gdb1', 'Gdb2'), ('Gs1', 'Gs2')):
+    assert share[w].startswith('write ') and share[r] == 'read ' + share[w].split(' ', 1)[1]
+  assert len({share[w] for w in ('Gb1', 'Gdb1', 'Gs1')}) == 3
+  assert {p['arm'] for p in ps.values() if p['cache_env']} == {'Ga', 'Gda'}
+  for name, p in ps.items():
+    d = describe(PLANS / 'cch' / f'{name}.yaml', 'l4')
+    assert d['label'] == 'cch' and d['eigen_source'] == 'archive' and d['launch_by'] == d['finish_by'] == '2026-12-19'
+    assert d['configs'] == [p['config']] and d['seeds'] == [1] and d['processes'] == int(p['processes'])
+    assert d['deadline_min'] == int(p['deadline_min']) and d['num_recycles'] is None

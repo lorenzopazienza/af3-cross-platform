@@ -85,6 +85,22 @@ which uv.lock does not pin, were uploaded (UV_EXCLUDE_NEWER of uv sync). cloud/a
 (cloud/vm_af3_setup.sh), which checks the installed uv and Python and records them in python_install.json, and refuses
 it given any other way; not for featurise-only plans. Without the key nothing changes.
 
+cache_env, cache_share and warm_from_cache (optional; follow-up 31, label cch, notes/analysis_plan.md section 10, its
+specification row; without them nothing changes):
+  cache_env: default. Every harness run passes --cache_env default (harness/run_af3.py), so its processes keep the
+    persistent cache without JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none (AlphaFold3's option alone).
+  cache_share: a mapping with exactly mode (write or read) and uri (a gs:// prefix). cloud/af3_run.sh passes it to
+    the VM, where cloud/vm_af3_job.sh uploads data/jax_cache/ to the prefix after the plan (write) or downloads the
+    one cache folder under the prefix into this session's warm cache folder data/jax_cache/<session>_<config>/
+    before the plan (read), both with gcloud storage rsync; this script only describes it. write needs
+    warm_rerun_seed (the saved cache is the r1 run's), read needs warm_from_cache.
+  warm_from_cache: true. The plan holds warm runs only: one harness run <config>_seed<S>_warm of every target with
+    --compile_cache warm:<session>_<config>, the folder cache_share read filled, and no fresh source run; S is
+    warm_rerun_seed and must be the plan's only seed. It needs cache_share read.
+  A plan with any of the three keys has one configuration, fresh_reps 1 and rep_start 1, and none of buckets,
+  libtpu, stop_rule or warm_reruns above 1; cache_env and cache_share are not combined (part B of follow-up 31 keeps
+  the environment variable as the study sets it); featurise_only plans take none of them.
+
 rep_start (optional, default 1; follow-up 6, notes/analysis_plan.md section 10, row of 2026-10-19): the first
 fresh repetition, so a plan with rep_start: 2 and fresh_reps: 1 runs r2 only (rep2 in the run names), for an arm
 whose r2 is launched apart from its r1 (follow-up 6 launches Go r2 last). The warm rerun's source is always rep 1, so
@@ -215,8 +231,13 @@ def expand(plan_path, platform, manifest_path):
   if len(set(libtpu)) != len(libtpu):
     raise SystemExit(f'plan: libtpu versions repeat: {libtpu}')
 
+  cache = check_cache_keys(plan, platform, configs, seeds, reps, rep_start, warm_seed, warm_reps, buckets, libtpu,
+                           stop_rule)
   runs = []
-  for version in libtpu or [None]:
+  if cache.get('warm_from_cache'):
+    runs = [{'run': f'{c}_seed{warm_seed}_warm', 'config': c, 'rep': None, 'seed': warm_seed, 'cache': 'warm',
+             'save_cache': False, 'libtpu': None, 'source_run': None, 'cache_from': 'cache_share'} for c in configs]
+  for version in (libtpu or [None]) if not cache.get('warm_from_cache') else ():
     tag = f'_libtpu-{version}' if version else ''
     for config in configs:
       name = f'{config}{tag}'
@@ -264,6 +285,7 @@ def expand(plan_path, platform, manifest_path):
     extra['python_install'] = check_python_install(plan['python_install'])
   if rep_start != 1:
     extra['rep_start'] = rep_start
+  extra.update(cache)
   for key in ('launch_by', 'finish_by'):
     if key in plan:
       if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(plan[key])):
@@ -282,6 +304,63 @@ def expand(plan_path, platform, manifest_path):
       'libtpu': libtpu, 'compare_reference': None if reference == 'none' else reference,
       'runs': runs, 'processes': len(runs) * len(targets), **extra,
   }
+
+
+CACHE_KEYS = ('cache_env', 'cache_share', 'warm_from_cache')
+GS_PREFIX = re.compile(r'gs://[a-z0-9][a-z0-9._-]*[a-z0-9](/[A-Za-z0-9._-]+)+')
+
+
+def check_cache_keys(plan, platform, configs, seeds, reps, rep_start, warm_seed, warm_reps, buckets, libtpu,
+                     stop_rule):
+  """Follow-up 31: the plan keys cache_env, cache_share and warm_from_cache, checked; {} without them."""
+  given = [k for k in CACHE_KEYS if k in plan]
+  if not given:
+    return {}
+  out = {}
+  if 'cache_env' in plan:
+    env = str(per_platform(plan['cache_env'], platform))
+    if env != 'default':
+      raise SystemExit(f'plan: cache_env takes the value default (or is left out), not {env!r}')
+    out['cache_env'] = 'default'
+  share = plan.get('cache_share')   # one mapping for the plan (not per platform), as python_install
+  if share is not None:
+    if not isinstance(share, dict) or sorted(share) != ['mode', 'uri']:
+      raise SystemExit(f'plan: cache_share is a mapping with exactly mode and uri, not {share!r}')
+    mode, uri = str(share['mode']), str(share['uri']).rstrip('/')
+    if mode not in ('write', 'read'):
+      raise SystemExit(f'plan: cache_share mode must be write or read, not {mode!r}')
+    if not GS_PREFIX.fullmatch(uri):
+      raise SystemExit(f'plan: cache_share uri must be gs://BUCKET/PREFIX (letters, digits, . _ - /), not {uri!r}')
+    out['cache_share'] = {'mode': mode, 'uri': uri, 'config': configs[0] if len(configs) == 1 else None}
+  wfc = str(per_platform(plan.get('warm_from_cache', 'false'), platform)).lower()
+  if wfc not in ('true', 'false'):
+    raise SystemExit(f'plan: warm_from_cache must be true or false, not {wfc!r}')
+  if wfc == 'true':
+    out['warm_from_cache'] = True
+  bad = []
+  if len(configs) != 1:
+    bad.append(f'{len(configs)} configurations (one required)')
+  if reps != 1 or rep_start != 1:
+    bad.append(f'fresh_reps {reps} and rep_start {rep_start} (1 and 1 required)')
+  if buckets or libtpu or stop_rule != 'none':
+    bad.append('buckets, libtpu or stop_rule given')
+  if warm_reps != 1:
+    bad.append(f'warm_reruns {warm_reps} (1 required)')
+  if 'cache_env' in out and share is not None:
+    bad.append('cache_env and cache_share together (part B keeps the environment variable)')
+  mode = out.get('cache_share', {}).get('mode')
+  if mode == 'write' and warm_seed is None:
+    bad.append('cache_share write without warm_rerun_seed (the saved cache is the r1 run\'s)')
+  if mode == 'read' and not out.get('warm_from_cache'):
+    bad.append('cache_share read without warm_from_cache')
+  if out.get('warm_from_cache'):
+    if mode != 'read':
+      bad.append('warm_from_cache without cache_share read')
+    if warm_seed is None or seeds != [warm_seed]:
+      bad.append(f'warm_from_cache needs warm_rerun_seed as the only seed (seeds {seeds}, warm_rerun_seed {warm_seed})')
+  if bad:
+    raise SystemExit('plan: the keys ' + ', '.join(given) + ' do not allow ' + '; '.join(bad))
+  return out
 
 
 def check_python_install(pi):
@@ -325,6 +404,8 @@ def expand_featurise(plan, plan_path, platform, manifest, plan_manifest):
     raise SystemExit('plan: a featurise_only plan takes weights: none (featurisation never loads them)')
   if 'python_install' in plan:
     raise SystemExit('plan: python_install (follow-up 28) is not for featurise_only plans')
+  if any(k in plan for k in CACHE_KEYS):
+    raise SystemExit('plan: cache_env, cache_share and warm_from_cache (follow-up 31) are not for featurise_only plans')
   spec = as_list(per_platform(plan['targets'], platform))
   targets = sorted(manifest) if spec == ['all'] else spec
   missing = [t for t in targets if t not in manifest]
@@ -508,6 +589,8 @@ def main():
       cmd += ['--save_embeddings']
     if desc.get('seeds_beyond_input'):
       cmd += ['--seeds_beyond_input']
+    if desc.get('cache_env'):
+      cmd += ['--cache_env', desc['cache_env']]
     if args.upload_uri:
       cmd += ['--upload_uri', f'{args.upload_uri.rstrip("/")}/{run["run"]}']
     print(f'>> [{i}/{len(desc["runs"])}] {run["run"]}: {len(desc["targets"])} targets', flush=True)
