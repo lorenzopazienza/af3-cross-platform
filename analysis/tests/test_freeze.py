@@ -928,3 +928,58 @@ def test_the_reproduce_script_of_the_2933_freeze_names_the_flag_and_refuses_to_o
   assert 'a freeze is never overwritten' in s
   assert 'freeze_index.py' in s
   assert '253f4c40' in s                                      # the freeze it extends
+
+
+# Follow-up 31 (--followups31, the row that specifies its freeze, 2026-12-18): label cch, 6 sessions, after follow-ups
+# 29, 30, 32 and 33.
+LABELS_31 = {'cch': 6}
+HAVE_31_LIST = ((mf.ANALYSIS_RUNS / 'cch' / 'sessions.txt').is_file() and bool(mf.session_list('cch'))
+                and HAVE_2933_LISTS)
+
+
+def test_the_31_tables_name_label_cch_and_its_two_smoke_sessions():
+  assert mf.FOLLOWUP31 == LABELS_31
+  assert mf.NAME_TAG_31 == {'cch': 'cch'}
+  assert 'cch' in mf.LISTED_LABELS and 'cch' in mf.PREFIX_CHECKED
+  assert sorted(mf.NOT_FROZEN_31) == ['20261218T005631Z_l4_cch_gs1_01', '20261218T070823Z_l4_cch_gs2_01']
+  assert all('smoke test' in why and 'row of 2026-12-18' in why for why in mf.NOT_FROZEN_31.values())
+  assert mf.PREVIOUS_31 == mf.FREEZE_DIR / 'followups2933_20261218' / 'manifest_sha256.tsv'
+
+
+def test_label_of_31_reads_cch_only():
+  assert mf.label_of_31('20261218T074336Z_l4_cch_ga_01') == 'cch'
+  assert mf.label_of_31('20261218T005631Z_l4_cch_gs1_01') == 'cch'
+  assert mf.label_of_31('20261217T235826Z_h100_rcd_hfd_r2_01') is None
+  assert mf.label_of_2933('20261218T074336Z_l4_cch_ga_01') is None
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_31_LIST, reason='the follow-up 31 list is absent or empty')
+def test_new_flag_31_adds_exactly_the_cch_list_after_the_2933_list():
+  old, new = mf.sessions(followups2933=True), mf.sessions(followups31=True)
+  assert new[:len(old)] == old                                # implies --followups2933, in the same order
+  added = new[len(old):]
+  listed = mf.session_list('cch')
+  assert [s for s, _ in added] == listed and len(listed) == 6
+  assert all(k == 'cch' and mf.label_of_31(s) == 'cch' for s, k in added)
+  names = [s for s, _ in new]
+  assert len(set(names)) == len(names)
+  assert not any('_smoke' in s for s, _ in added)
+  assert mf.check_local_folders(new) is None
+
+
+@needs_records
+@pytest.mark.skipif(not HAVE_31_LIST, reason='the follow-up 31 list is absent or empty')
+def test_every_unlisted_local_cch_folder_is_explained():
+  sel = mf.sessions(followups31=True)
+  skipped = mf.not_frozen_31(sel)                             # stops if a folder is neither listed nor explained
+  assert {s for s, _, _ in skipped} == {s for s in mf.NOT_FROZEN_31 if (mf.AF3 / s).is_dir()}
+  assert mf.not_frozen_2933(sel) == mf.not_frozen_2933(mf.sessions(followups2933=True))
+
+
+def test_the_reproduce_script_of_the_31_freeze_names_the_flag_and_refuses_to_overwrite():
+  s = (REPO / 'scripts' / 'freeze' / 'reproduce_followups31.sh').read_text()
+  assert '--followups31' in s and 'followups31_${DATE' in s
+  assert 'a freeze is never overwritten' in s
+  assert 'freeze_index.py' in s
+  assert '01fd4719' in s                                      # the freeze it extends

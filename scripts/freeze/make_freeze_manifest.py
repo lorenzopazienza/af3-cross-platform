@@ -3,9 +3,9 @@ results bucket.
 
     analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --bucket gs://BUCKET [--out results/freeze]
         [--followups34] [--feat] [--followups612] [--followups1316] [--followups1721] [--followups2228]
-        [--followups2933]
+        [--followups2933] [--followups31]
     analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --local_only --out FOLDER [--followups612]
-        [--followups1316] [--followups1721] [--followups2228]
+        [--followups1316] [--followups1721] [--followups2228] [--followups2933] [--followups31]
 
 Sessions: the 13 pilot2 sessions of results/analysis/pilot2_20261012/sessions_pilot2.txt, the pilot2 sessions
 excluded there, the 53 main sessions of results/analysis/main_20261014/sessions_main.txt, and the 4 memory-limit
@@ -60,6 +60,15 @@ named like a session of those labels that no list holds must be in NOT_FROZEN_29
 explains it, and is listed in summary.md. summary.md lists the files of the sessions of the freeze that
 --followups2933 extends (PREVIOUS_2933) added, changed or removed locally since it was made, as above. Follow-up 31
 (cch) is not in this flag: its row fetches its outputs in full and its freeze is specified with its own row.
+With --followups31 (added 2026-12-18 by the row that specifies the freeze of follow-up 31; implies --followups2933, so
+the freeze stays cumulative and one identifier covers everything) the 6 sessions of follow-up 31 are added, from
+scripts/analysis_runs/cch/sessions.txt (FOLLOWUP31), after those of follow-ups 29, 30, 32 and 33. Their session folder
+names carry the label itself (NAME_TAG_31). Follow-up 31 fetched every output file (FETCH=full), so the files that
+FETCH=light leaves in the bucket are local in its sessions, and the comparison with the bucket is the same as for every
+other label. Its two smoke sessions are in no list and are in NOT_FROZEN_31 with their row. summary.md lists the files
+of the sessions of the freeze that --followups31 extends (PREVIOUS_31) added, changed or removed locally since it was
+made, as above. The shared compilation caches of follow-up 31 (gs://.../jax_cache_share/) are not session folders and
+are not frozen; the files and bytes each session moved are recorded in its cache_share.json, which is frozen.
 
 With --followups2228 (added 2026-12-06, implies --followups1721, so the freeze stays cumulative and one identifier covers
 everything; section 10, the launch, completion and analysis rows of follow-ups 22 to 28, 2026-12-03 to the end of part B
@@ -269,9 +278,26 @@ NOT_FROZEN_2933 = {
 }
 # The freeze that --followups2933 extends: its files are compared with the local ones of the same sessions (summary.md).
 PREVIOUS_2933 = FREEZE_DIR / 'followups2228_20261217' / 'manifest_sha256.tsv'
+# Follow-up 31 (--followups31): the 6 sessions of scripts/analysis_runs/cch/sessions.txt (parts A and B, one complete
+# session per part, the smoke parts never listed). The session folder names carry the label itself.
+FOLLOWUP31 = {'cch': 6}
+NAME_TAG_31 = {k: k for k in FOLLOWUP31}
+# Local session folders of label cch that no list holds, each with the section 10 row that explains it; not frozen. The
+# launches that created no VM, and the third launch of Gdb1, whose VM was deleted by hand before its job started, have
+# no local session folder (results/af3/.launcher/ only).
+NOT_FROZEN_31 = {
+    '20261218T005631Z_l4_cch_gs1_01': ('cch smoke test Gs1 (2PV7, writes the shared cache cch_smoke), passed, not a '
+                                       'part and never analysed; row of 2026-12-18 (follow-up 31, smoke test and '
+                                       'launch)'),
+    '20261218T070823Z_l4_cch_gs2_01': ('cch smoke test Gs2 (2PV7, reads the shared cache cch_smoke on a new VM), '
+                                       'passed (SMOKE OK), not a part and never analysed; row of 2026-12-18 '
+                                       '(follow-up 31, smoke test and launch)'),
+}
+# The freeze that --followups31 extends: its files are compared with the local ones of the same sessions (summary.md).
+PREVIOUS_31 = FREEZE_DIR / 'followups2933_20261218' / 'manifest_sha256.tsv'
 PREFIX_CHECKED = (('cpu60', 'a100', 'feat') + tuple(FOLLOWUP612) + tuple(FOLLOWUP1316)
                   + tuple(FOLLOWUP1721) + tuple(FOLLOWUP2228)
-                  + tuple(FOLLOWUP2933))   # appended logs: prefix check
+                  + tuple(FOLLOWUP2933) + tuple(FOLLOWUP31))   # appended logs: prefix check
 # Follow-up 6 data-pipeline deliveries: not in the bucket; their own freezes (scripts/nas/ingest_official.py).
 NAS_FREEZES = {'msa_naspaz8-af3_run1': '3c21b4afbdfbcf310e7e289ea7ff326c2e1579ed18cea425a1616dd8f1c7b9da',
                'msa_naspaz6-af3_run1': '781f4ee3221df5f2e8f09b9dec91ad919a87c80480eba838eedb946cf0c131b2',
@@ -288,7 +314,7 @@ class _Listed:
   use, so that a test that replaces one of the tables sees the change."""
   def __contains__(self, kind):
     return (kind in FOLLOWUP612 or kind in FOLLOWUP1316 or kind in FOLLOWUP1721 or kind in FOLLOWUP2228
-            or kind in FOLLOWUP2933)
+            or kind in FOLLOWUP2933 or kind in FOLLOWUP31)
 
 
 LISTED_LABELS = _Listed()
@@ -318,7 +344,8 @@ def add_lists(out, labels):
 
 
 def sessions(followups34=False, feat=False, followups612=False, followups1316=False, followups1721=False,
-             followups2228=False, followups2933=False):
+             followups2228=False, followups2933=False, followups31=False):
+  followups2933 = followups2933 or followups31
   followups2228 = followups2228 or followups2933
   followups1721 = followups1721 or followups2228
   followups1316 = followups1316 or followups1721
@@ -347,6 +374,8 @@ def sessions(followups34=False, feat=False, followups612=False, followups1316=Fa
     add_lists(out, FOLLOWUP2228)
   if followups2933:
     add_lists(out, FOLLOWUP2933)
+  if followups31:
+    add_lists(out, FOLLOWUP31)
   return out
 
 
@@ -390,6 +419,11 @@ def label_of_2933(name):
   return label_of(name, NAME_TAG_2933)
 
 
+def label_of_31(name):
+  """The --followups31 label whose word the session folder name carries, or None."""
+  return label_of(name, NAME_TAG_31)
+
+
 def not_frozen(selection, tags, explained, span, table):
   """[(session, label, reason)] of the local folders of the labels in tags that no list holds, each explained by
   explained. Stops, before anything is hashed, on a folder that no list holds and no row explains, or on an explained
@@ -431,6 +465,11 @@ def not_frozen_2228(selection):
 def not_frozen_2933(selection):
   """not_frozen for the --followups2933 labels (NAME_TAG_2933, NOT_FROZEN_2933)."""
   return not_frozen(selection, NAME_TAG_2933, NOT_FROZEN_2933, '29 to 33', 'NOT_FROZEN_2933')
+
+
+def not_frozen_31(selection):
+  """not_frozen for the --followups31 label (NAME_TAG_31, NOT_FROZEN_31)."""
+  return not_frozen(selection, NAME_TAG_31, NOT_FROZEN_31, '31', 'NOT_FROZEN_31')
 
 
 def hlo_dumps(selection):
@@ -598,34 +637,38 @@ def main():
                   help='also freeze the follow-up 22 to 28 sessions (implies --followups1721)')
   ap.add_argument('--followups2933', action='store_true',
                   help='also freeze the follow-up 29 to 33 sessions (implies --followups2228)')
+  ap.add_argument('--followups31', action='store_true',
+                  help='also freeze the follow-up 31 sessions (implies --followups2933)')
   ap.add_argument('--local_only', action='store_true', help='dry run: no bucket and no gcloud; not a freeze')
   args = ap.parse_args()
   if bool(args.bucket) == args.local_only:
     ap.error('give --bucket, or --local_only without it')
+  args.followups2933 = args.followups2933 or args.followups31
   args.followups2228 = args.followups2228 or args.followups2933
   args.followups1721 = args.followups1721 or args.followups2228
   args.followups1316 = args.followups1316 or args.followups1721
   args.followups612 = args.followups612 or args.followups1316
   args.feat = args.feat or args.followups612
   selection = sessions(args.followups34, args.feat, args.followups612, args.followups1316, args.followups1721,
-                       args.followups2228, args.followups2933)
+                       args.followups2228, args.followups2933, args.followups31)
   check_local_folders(selection)
   skipped = not_frozen_1316(selection) if args.followups1316 else []
   skipped1721 = not_frozen_1721(selection) if args.followups1721 else []
   skipped2228 = not_frozen_2228(selection) if args.followups2228 else []
   skipped2933 = not_frozen_2933(selection) if args.followups2933 else []
+  skipped31 = not_frozen_31(selection) if args.followups31 else []
   dumps = hlo_dumps(selection) if args.followups1316 else []
   nas = nas_freezes() if args.followups612 else []
-  flag = ('--followups2933' if args.followups2933 else '--followups2228' if args.followups2228 else
+  flag = ('--followups31' if args.followups31 else '--followups2933' if args.followups2933 else '--followups2228' if args.followups2228 else
           '--followups1721' if args.followups1721 else '--followups1316' if args.followups1316 else '--followups612')
-  previous = (PREVIOUS_2933 if args.followups2933 else PREVIOUS_2228 if args.followups2228 else
+  previous = (PREVIOUS_31 if args.followups31 else PREVIOUS_2933 if args.followups2933 else PREVIOUS_2228 if args.followups2228 else
               PREVIOUS_1721 if args.followups1721 else None)
   out = pathlib.Path(args.out)
   if args.local_only:
     if out.resolve().is_relative_to(FREEZE_DIR.resolve()):
       raise SystemExit('--local_only does not write under results/freeze: its output is not a freeze')
     return local_only(selection, nas, out, skipped, dumps, flag, skipped1721, previous, skipped2228,
-                      skipped2933)
+                      skipped2933, skipped31)
   out.mkdir(parents=True, exist_ok=True)
   started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
   rows_s, rows_m, rows_b, rows_c = [], [], [], []
@@ -686,6 +729,8 @@ def main():
   tsv('comparison.tsv', ['session', 'path', 'status', 'note'], rows_c)
   ours = {s for s, _, *_ in rows_s}
   named = (r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
+           r'|_(dtp|tri|rcf|aut|xvm)_|_(tdt|feh|trf|rch|rcc|rco|pyv)_|_(pyh|rcd|f32c|mlf)_|_cch_' if args.followups31 else
+           r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
            r'|_(dtp|tri|rcf|aut|xvm)_|_(tdt|feh|trf|rch|rcc|rco|pyv)_|_(pyh|rcd|f32c|mlf)_' if args.followups2933 else
            r'_(pilot|main|memlimit|embed|ppi|cpu60|a100|feat|msa|sw|seeds|h100|repl|prec5|large|why|f32|rcx|hlo|warm_th)_?'
            r'|_(dtp|tri|rcf|aut|xvm)_|_(tdt|feh|trf|rch|rcc|rco|pyv)_' if args.followups2228 else
@@ -707,7 +752,7 @@ def main():
       ('cpu60', 'a100') if args.followups34 or args.feat else ()) + (('feat',) if args.feat else ()) + (
       tuple(FOLLOWUP612) if args.followups612 else ()) + (tuple(FOLLOWUP1316) if args.followups1316 else ()) + (
       tuple(FOLLOWUP1721) if args.followups1721 else ()) + (tuple(FOLLOWUP2228) if args.followups2228 else ()) + (
-      tuple(FOLLOWUP2933) if args.followups2933 else ()):
+      tuple(FOLLOWUP2933) if args.followups2933 else ()) + (tuple(FOLLOWUP31) if args.followups31 else ()):
     sel = [r for r in rows_s if (r[1].startswith('pilot2, excluded') if kind == 'pilot2, excluded' else r[1] == kind)]
     lines.append(f'| {kind}: {len(sel)} | {sum(r[3] for r in sel)} | {sum(r[4] for r in sel):,} | '
                  f'{sum(r[5] for r in sel)} | {sum(r[6] for r in sel):,} |')
@@ -732,6 +777,7 @@ def main():
   lines += report_1721(skipped1721) if args.followups1721 else []
   lines += report_2228(skipped2228) if args.followups2228 else []
   lines += report_2933(skipped2933) if args.followups2933 else []
+  lines += report_31(skipped31) if args.followups31 else []
   if args.followups1316:
     lines += since_previous(rows_m, previous)
   if nas:
@@ -806,8 +852,13 @@ def report_2933(skipped):
   return report_1721(skipped, '29 to 33')
 
 
+def report_31(skipped):
+  """summary.md lines of --followups31: the local folders of label cch not frozen, with their rows."""
+  return report_1721(skipped, '31')
+
+
 def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612', skipped1721=(), previous=None,
-               skipped2228=(), skipped2933=()):
+               skipped2228=(), skipped2933=(), skipped31=()):
   """The dry run: local files only, no gcloud, no CRC32C, no comparison. Not a freeze."""
   out.mkdir(parents=True, exist_ok=True)
   started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -856,8 +907,11 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
   new = [r for r in rows_s if r[1] in FOLLOWUP2933]
   if new:
     lines.append(f'| follow-ups 29 to 33 | {len(new)} | {sum(r[3] for r in new)} | {sum(r[4] for r in new):,} |')
+  new = [r for r in rows_s if r[1] in FOLLOWUP31]
+  if new:
+    lines.append(f'| follow-up 31 | {len(new)} | {sum(r[3] for r in new)} | {sum(r[4] for r in new):,} |')
   lines.append(f'| all | {len(rows_s)} | {sum(r[3] for r in rows_s)} | {sum(r[4] for r in rows_s):,} |')
-  last = {'--followups2933': 33, '--followups2228': 28, '--followups1721': 21, '--followups1316': 16}.get(flag, 12)
+  last = {'--followups31': 33, '--followups2933': 33, '--followups2228': 28, '--followups1721': 21, '--followups1316': 16}.get(flag, 12)
   lines += ['', f'## Follow-ups 6 to {last}: what looks incomplete next to the session '
             f'records: {len(rows_p)} (session_check.tsv)', '']
   for session in dict.fromkeys(r[0] for r in rows_p):
@@ -865,7 +919,8 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
     lines.append(f'- {session}: {len(sel)}: ' + '; '.join(sel[:3]) + (' ...' if len(sel) > 3 else ''))
   lines += ['', f'## Follow-ups 6 to {last}: top-level files not in every session of the label', '']
   for kind in (tuple(FOLLOWUP612) + (tuple(FOLLOWUP1316) if last >= 16 else ()) + (tuple(FOLLOWUP1721) if last >= 21 else ())
-               + (tuple(FOLLOWUP2228) if last >= 28 else ()) + (tuple(FOLLOWUP2933) if last >= 33 else ())):
+               + (tuple(FOLLOWUP2228) if last >= 28 else ()) + (tuple(FOLLOWUP2933) if last >= 33 else ())
+               + (tuple(FOLLOWUP31) if flag == '--followups31' else ())):
     n = sum(1 for r in rows_s if r[1] == kind)
     odd = {f: v for f, v in names.get(kind, {}).items() if len(v) != n}
     if odd:
@@ -877,6 +932,7 @@ def local_only(selection, nas, out, skipped=(), dumps=(), flag='--followups612',
   lines += report_1721(skipped1721) if last >= 21 else []
   lines += report_2228(skipped2228) if last >= 28 else []
   lines += report_2933(skipped2933) if last >= 33 else []
+  lines += report_31(skipped31) if flag == '--followups31' else []
   if last >= 16:
     lines += since_previous(rows_m, previous)
   (out / 'summary.md').write_text('\n'.join(lines) + '\n')
