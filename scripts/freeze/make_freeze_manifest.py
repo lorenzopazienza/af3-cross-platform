@@ -248,8 +248,25 @@ NAME_TAG_2933 = {k: k for k in FOLLOWUP2933}
 # tests of follow-ups 29 and 32 run plans named pyh_smoke_adp and f32c_smoke_cf, so their session folders carry the
 # label word and must be entered here with their launch rows once they have run, as the smoke sessions of follow-ups
 # 22, 24 and 28 are in NOT_FROZEN_2228. The launch attempts that created no VM have no session folder
-# (results/af3/.launcher/ only). The table is empty until the first session exists.
-NOT_FROZEN_2933 = {}
+# (results/af3/.launcher/ only).
+NOT_FROZEN_2933 = {
+    '20261217T235146Z_cpu_f32c_smoke_cf': ('f32c smoke test (Cf, Xeon, cpu_xla_f32), passed with a peak RSS of 9.19 GiB, '
+                                           'not a part; row of 2026-12-18 (follow-ups 29, 30, 32 and 33, balance and '
+                                           'launch)'),
+    '20261218T072055Z_a100_pyh_smoke_adp': ('pyh smoke test (Adp, A100, the python_install path), passed in '
+                                            'europe-west4-a, not a part; rows of 2026-12-18 (A100 region, and '
+                                            'follow-ups 29, 30, 32 and 33, balance and launch)'),
+    '20261217T235830Z_h100_rcd_hfd_r2_02': ('rcd_hfd_r2_02, first launch, lost its Spot VM during the run, no '
+                                            'final_status.json, relaunched on Spot; rows of 2026-12-18 (balance and '
+                                            'launch, and follow-up 30 complete)'),
+    '20261217T235904Z_l4_mlf_gtf_1536': ('mlf_gtf_1536, first launch, setup failed before any AlphaFold 3 run (CCD '
+                                         'download), relaunched unchanged; rows of 2026-12-18 (balance and launch, and '
+                                         'follow-up 33 complete)'),
+    '20261218T002724Z_cpu_f32c_cf_007': ('f32c_cf_007, first launch, lost its Spot VM during the run, relaunched on '
+                                         'Spot; rows of 2026-12-18 (balance and launch, and follow-up 32 complete)'),
+    '20261218T002734Z_cpu_f32c_cf_009': ('f32c_cf_009, first launch, lost its Spot VM during the run, relaunched on '
+                                         'Spot; rows of 2026-12-18 (balance and launch, and follow-up 32 complete)'),
+}
 # The freeze that --followups2933 extends: its files are compared with the local ones of the same sessions (summary.md).
 PREVIOUS_2933 = FREEZE_DIR / 'followups2228_20261217' / 'manifest_sha256.tsv'
 PREFIX_CHECKED = (('cpu60', 'a100', 'feat') + tuple(FOLLOWUP612) + tuple(FOLLOWUP1316)
