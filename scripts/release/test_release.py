@@ -973,7 +973,8 @@ def _record_texts_before_the_doi_of_r3(monkeypatch):
 
 
 PAPER_POINTER = f'Paper: {ARXIV} (https://arxiv.org/abs/2611.34462).'
-SUPPLEMENT_SENTENCE = f"The paper's supplementary material is appended to the paper on arXiv ({ARXIV})."
+SUPPLEMENT_SENTENCE = ("The paper's supplementary material is an ancillary file of the paper on arXiv "
+                       '(https://arxiv.org/src/2611.34462v3/anc).')
 # The relations of Zenodo's deposit metadata reference (developers.zenodo.org, read on 2026-11-08); isRelatedTo is not one.
 ZENODO_RELATIONS = {'isCitedBy', 'cites', 'isSupplementTo', 'isSupplementedBy', 'isContinuedBy', 'continues', 'isDescribedBy',
                     'describes', 'hasMetadata', 'isMetadataFor', 'isNewVersionOf', 'isPreviousVersionOf', 'isPartOf', 'hasPart',

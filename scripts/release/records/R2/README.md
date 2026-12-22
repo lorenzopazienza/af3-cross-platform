@@ -2,7 +2,7 @@
 
 Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@gmail.com.
 Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 3 of this record, which goes with version 3 of
-the preprint (arXiv:2611.34462v3). The paper's supplementary material is appended to the paper on arXiv (arXiv:2611.34462).
+the preprint (arXiv:2611.34462v3). The paper's supplementary material is an ancillary file of the paper on arXiv (https://arxiv.org/src/2611.34462v3/anc).
 Two companion records go with it. Record R1, 10.5281/zenodo.24057469 (all versions), holds the inputs with ColabFold MSAs,
 the targets, the manifests, the data freeze and the run records. Record R3, 10.5281/zenodo.R3_ZENODO_ID (version 1), holds
 the layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not here, under the same terms. This record is 10.5281/zenodo.24057543 (all versions). Versions 1 and 2 of

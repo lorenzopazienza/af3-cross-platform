@@ -52,7 +52,7 @@ sums: copies scripts/release/records/<record>/README.md and records/LICENCES.md 
 the inventory, the layout, the exclusion lists, SUPERSEDED_SESSIONS.csv and OUTSIDE_SESSIONS.csv, as release_<name>, since
 a Zenodo record has no folders) into each record folder and writes its SHA256SUMS; it stops if a record is over Zenodo's
 limits. Run it after archives built elsewhere are copied in. A file of DROPPED_FILES (the paper's supplement, in R2 of
-version 1 only) stops it: the supplement is appended to the paper on arXiv, and a later version deletes it from R2.
+version 1 only) stops it: the supplement is on arXiv with the paper, and a later version deletes it from R2.
 archives: prints the comma-separated names of the archives built on the laptop or on the VM (BUILT_ON); with --batch,
 only those of that batch (BATCH_OF), the archives an incremental version builds on the VM. The archives of record R3 are
 the batch R3_BATCH.
@@ -1764,7 +1764,7 @@ KEPT_PLAIN = ('release_inputs_check.csv', 'release_inputs_check.json') + tuple(
     f'release_inputs_check_{b}.{ext}' for b in BATCHES for ext in ('csv', 'json'))
 KEPT_PLAIN_FILES = {'R1': KEPT_PLAIN}
 # Files of an earlier version that a later one deletes and must not carry again: the paper's supplement, a plain file of
-# R2 in version 1 (decision of 2026-11-21), is appended to the paper on arXiv from version 2 of the records (decision of
+# R2 in version 1 (decision of 2026-11-21), is on arXiv with the paper from version 2 of the records (decision of
 # 2026-11-27). keepable() refuses it, so zenodo_changes_R2.csv marks it delete; finish_records() stops if it is back.
 DROPPED_FILES = {'R2': ('Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf',)}
 
