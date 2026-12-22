@@ -14,6 +14,16 @@ MIN_PT = 8.0             # smallest printed text
 MARKERS = ['o', 's', '^', 'D', 'v', 'P', '<', '>', 'p', 'h']
 DASHES = ['-', (0, (5, 2)), (0, (1, 1.5)), (0, (6, 1.5, 1, 1.5)), (0, (10, 2)), (0, (3, 1.5, 1, 1.5, 1, 1.5))]
 HATCHES = ['', '///', '...', 'xxx']
+HATCH_LW = 0.6           # line width (pt) of every hatch, bars and legend keys alike
+HATCH_COLOR = 'black'
+# ISC round 6 of 2026-12-09 (Figs. S9 to S11 read with difficulty in grayscale): kind 'marker_dash' gives each series a
+# marker and a dash pattern, in order of first appearance of its label. The patterns leave out the plain dotted line,
+# which F8 uses for the step to a failed size, and the markers grow to MARKER_DASH_MS (pt) where smaller, so that their
+# shapes read in print
+LINE_DASHES = ['-', (0, (5, 2)), (0, (6, 1.5, 1, 1.5)), (0, (2.5, 1.5)), (0, (10, 2)), (0, (6, 1.5, 1, 1.5, 1, 1.5)),
+               (0, (10, 2, 2, 2)), (0, (2.5, 1.5, 2.5, 4))]
+MARKER_DASH_MS = 4.0
+MARKER_DASH_HANDLE = 3.5   # legend key length (in font sizes) of those figures, so that a key shows its dash pattern
 LEGEND_KEYS = ('loc', 'ncols', 'ncol', 'frameon', 'bbox_to_anchor', 'handlelength', 'columnspacing', 'handletextpad',
                'borderaxespad', 'title', 'labelspacing')
 
@@ -118,27 +128,81 @@ def series(fig, kind):
 
 
 def gray(fig, kind, log, name):
-  """One marker, dash or hatch per series label, in order of first appearance, the same in every panel."""
+  """One marker, dash or hatch per series label (kind 'marker_dash': a marker and a dash), in order of first
+  appearance, the same in every panel."""
   order = {}
   for label, a in series(fig, kind):
     i = order.setdefault(label, len(order))
+    if i >= {'marker': len(MARKERS), 'dash': len(DASHES), 'hatch': len(HATCHES),
+             'marker_dash': min(len(MARKERS), len(LINE_DASHES))}[kind]:
+      raise SystemExit(f'{name}: more series than {kind} styles')
     if kind == 'marker':
       a.set_marker(MARKERS[i])
+    elif kind == 'marker_dash':
+      a.set_marker(MARKERS[i])
+      a.set_linestyle(LINE_DASHES[i])
+      a.set_markersize(max(a.get_markersize(), MARKER_DASH_MS))
     elif kind == 'dash':
       a.set_linestyle(DASHES[i])
     else:
       for p in a.patches:
         p.set_hatch(HATCHES[i])
-        p.set_hatchcolor('black')
-        p.set_hatch_linewidth(0.6)
-  if len(order) > {'marker': len(MARKERS), 'dash': len(DASHES), 'hatch': len(HATCHES)}[kind]:
-    raise SystemExit(f'{name}: more series than {kind} styles')
+        p.set_hatchcolor(HATCH_COLOR)
+        p.set_hatch_linewidth(HATCH_LW)
   log.append((f'series of {name}', f'one {kind} each ({len(order)} labels)'))
 
 
-def redraw_legends(fig, size, below, log, name):
+def subpaths(path):
+  """The separate lines and closed shapes of a hatch path, each as a path of its own."""
+  from matplotlib.path import Path
+  start = [i for i, c in enumerate(path.codes) if c == Path.MOVETO] + [len(path.codes)]
+  return [Path(path.vertices[i:j], path.codes[i:j]) for i, j in zip(start, start[1:])]
+
+
+def vector_hatches(fig, log, name, edge=False):
+  """ISC round 6 of 2026-12-09 (Fig. S12, two bars printed with a heavier hatch): every hatch, on the bars and on the
+  legend keys, is drawn as paths of HATCH_LW clipped to its patch, instead of a PDF tiling pattern. Two causes, both of
+  the patterns: matplotlib draws a legend key with the default hatch width (1 pt), not the width of its bars (0.6 pt);
+  and poppler draws a bar that crosses a vertical edge of the 72 pt pattern tile from a raster of the tile, with heavier
+  lines and seams at the tile's horizontal edges (the two bars of F9 that cross x = 144 and 360 pt), while cairo leaves
+  out the lines of '///'. The paths are those of the pattern (matplotlib's Path.hatch on a 1 in tile, anchored at the
+  top left of the figure, as the PDF backend anchors it), in the hatch colour, filled and stroked as the backend does.
+  Run after the layout is final; changes no drawn value (the bars, the legend and their colours stay). edge: each
+  hatch in the edge colour of its patch instead of HATCH_COLOR (F8, ISC round 31 of 2026-12-22)."""
+  from matplotlib.patches import PathPatch
+  from matplotlib.path import Path
+  from matplotlib.transforms import Affine2D
+  fig.canvas.draw()
+  r = fig.canvas.get_renderer()
+  legs = list(fig.legends) + [ax.get_legend() for ax in fig.axes if ax.get_legend() is not None]
+  todo = [(p, 1.0) for ax in fig.axes for p in ax.patches if p.get_hatch()]
+  todo += [(p, g.get_zorder() + 0.1) for g in legs for p in g.get_patches() if p.get_hatch()]
+  if not todo:
+    raise SystemExit(f'{name}: no hatch to draw as paths')
+  inv = fig.dpi_scale_trans.inverted()
+  H = fig.get_size_inches()[1]
+  for p, z in todo:
+    bb = p.get_window_extent(r).transformed(inv)
+    unit = Path.hatch(p.get_hatch())
+    tiles = [unit.transformed(Affine2D().translate(i, H + j))
+             for i in range(math.floor(bb.x0), math.ceil(bb.x1))
+             for j in range(math.floor(bb.y0 - H), math.ceil(bb.y1 - H))]
+    color = p.get_edgecolor() if edge else HATCH_COLOR
+    if edge:   # only the lines and dots that meet the patch: the dots of whole tiles would make a PDF of 1 MB
+      box = bb.padded(HATCH_LW / 72)
+      tiles = [q for t in tiles for q in subpaths(t) if q.get_extents().overlaps(box)]
+    art = PathPatch(Path.make_compound_path(*tiles), transform=fig.dpi_scale_trans, facecolor=color,
+                    edgecolor=color, linewidth=HATCH_LW, zorder=z)
+    art.set_clip_path(p)
+    p.set_hatch(None)
+    fig.add_artist(art)
+  log.append((f'hatches of {name}', f'drawn as paths of {HATCH_LW} pt clipped to {len(todo)} bars and legend keys'))
+
+
+def redraw_legends(fig, size, below, log, name, handlelength=None):
   """Draw every legend again, with the current styles of its handles and text of at least `size`. below maps the
-  index of an axes to the number of columns of its legend drawn under the axes, as a figure legend."""
+  index of an axes to the number of columns of its legend drawn under the axes, as a figure legend. handlelength: the
+  shortest key length, in font sizes (ISC round 6: the keys of 'marker_dash' figures)."""
   legs = [(g, None) for g in list(fig.legends)] + [(ax.get_legend(), ax) for ax in fig.axes
                                                     if ax.get_legend() is not None]
   for leg, ax in legs:
@@ -151,6 +215,8 @@ def redraw_legends(fig, size, below, log, name):
     k['fontsize'] = max(fs, size)
     if leg.get_title().get_text().strip():
       k['title_fontsize'] = max(leg.get_title().get_fontsize(), size)
+    if handlelength:
+      k['handlelength'] = max(k.get('handlelength') or 0, handlelength)
     leg.remove()
     if below and ax is not None and fig.axes.index(ax) in below:
       # the axes legend becomes a figure legend under the axes; the figure grows by its height, so the axes keep
@@ -267,7 +333,7 @@ def readable(fig, name, conf, kind, below, log, height=None, freeze=False):
     gray(fig, kind, log, name)
     changed = True
   if kind or leg_size or below:
-    redraw_legends(fig, leg_size, below, log, name)
+    redraw_legends(fig, leg_size, below, log, name, MARKER_DASH_HANDLE if kind == 'marker_dash' else None)
     changed = True
   if changed:
     relayout(fig)

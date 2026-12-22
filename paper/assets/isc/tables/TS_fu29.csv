@@ -1,0 +1,3 @@
+Arm,Reference recompiled (rule 0),Identical to the reference,Top-1 flip,Targets with a change,Reading
+H100 deterministic,50 of 50,50 of 50,0 of 50 (bound 25.9%),0 of 10 (bound 25.9%),the Python patch release did not change the output on the H100
+A100 deterministic,50 of 50,50 of 50,0 of 50 (bound 25.9%),0 of 10 (bound 25.9%),the Python patch release did not change the output on the A100 with xla attention

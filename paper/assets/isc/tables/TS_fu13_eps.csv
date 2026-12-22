@@ -1,4 +1,4 @@
-Pair,Statistic,Seeds,Rate,Size reaching it (u),Replicates at a bound
+Pair,Statistic,Platform seeds,Rate,Size reaching it (u),Replicates at a bound
 v5e vs v6e,Top-1 flip,1 and 2,17.5,"2.0 [0.016, 4.1]",264 of 10000
 v6e vs L4,Top-1 flip,1 and 2,16.7,"1.9 [0.016, 4.1]",521 of 10000
 v5e vs v6e,Top-1 flip,1 to 5,18.0,"2.1 [1.1, 4.1]",103 of 10000

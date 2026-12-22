@@ -1,4 +1,4 @@
-Recycle,"v5e vs v6e, single","v6e vs L4, single","v5e vs L4, single","Recompile, L4, single","v5e vs v6e, pair","v6e vs L4, pair","v5e vs L4, pair","Recompile, L4, pair"
+Pass,"v5e vs v6e, single","v6e vs L4, single","v5e vs L4, single","Recompile, L4, single","v5e vs v6e, pair","v6e vs L4, pair","v5e vs L4, pair","Recompile, L4, pair"
 0,0.672,0.879,0.894,0,2.74,5.83,5.82,0
 1,0.779,0.917,0.916,0,2.95,6.03,6.00,0
 2,0.803,0.924,0.927,0,3.27,6.02,6.16,0

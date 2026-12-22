@@ -2,20 +2,27 @@
 the supplement prints below 8 pt). Used by relabel_tables.py and center_guides.py; analysis/paper_assets_isc.py has
 the same rules for its supplement tables.
 
-    layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, name='') -> text
+    layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, name='', keep=0,
+           gap=None) -> text
 
 - wrap: header cells longer than `wrap` printed characters are set on several lines, broken at spaces (inside a long
   identifier, after an underscore), in a nested tabular aligned like the column.
 - spec: a new column specification with the same number of columns; P{w} is a ragged-right paragraph column of
   width w.
-- stack: {column index: 'bracket' | 'semicolon'}: a body cell "estimate [low, high]" (or "estimate (x)") prints the
-  bracket on a second line; with 'semicolon', each item of a list "a; b" goes on its own line.
+- stack: {column index: 'bracket' | 'semicolon' | 'bar'}: a body cell "estimate [low, high]" (or "estimate (x)") prints the
+  bracket on a second line; with 'semicolon', each item of a list "a; b" goes on its own line; with 'bar',
+  each item of "a | b" goes on its own line and the bar is not printed.
 - group: (label, sub, join) for a header that repeats a qualifier across columns: label(cell) is the group of a
   header cell (None: no group), sub(cell) the text left in the column, and join(label, sub) must give the cell back.
   Consecutive columns of one group get one spanning header line above them, with a \\cmidrule under it.
 - longtable: the table becomes a longtable that breaks across pages, with the header repeated on every page. Its
   first row is \\tablecaptionrow (empty by default; the supplement defines it as the table's \\caption and \\label),
   and the repeated header is preceded by \\tablecontinued.
+- keep: in a longtable, the last row stays on the page of the `keep` rows before it.
+- gap: in a longtable, extra space below every body row (a LaTeX length), for rows of several lines.
+- note: in a longtable, the closing rule of the last page is \\tablenoterow (\\bottomrule by default), and the foot of
+  the last page is empty; the supplement defines \\tablenoterow as the rule and the table's note in one last row, so
+  that the note stays on the page of the last rows (ISC round 20 of 2026-12-20).
 
 Every change is checked: the cells read back from the new text (nested tabulars removed, their lines joined with a
 space, or with nothing after a broken identifier) must equal the old cells one by one, or the script stops.
@@ -111,10 +118,13 @@ def stack_cell(cell, how, align):
   if how == 'semicolon':
     items = cell.split('; ')
     return nest([(i + ';', False) for i in items[:-1]] + [(items[-1], False)], align, 't')
+  if how == 'bar':
+    return nest([(i, False) for i in cell.split(' | ')], align, 't')
   raise ValueError(how)
 
 
-def layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, name=''):
+def layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, name='', keep=0,
+           gap=None, note=False):
   lines = text.split('\n')
   i0 = next(i for i, l in enumerate(lines) if l.startswith('\\begin{tabular}{'))
   old_spec = re.fullmatch(r'\\begin\{tabular\}\{(.*)\}', lines[i0]).group(1)
@@ -166,6 +176,10 @@ def layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, 
   if back != head:
     raise SystemExit(f'{name}: header cells changed by the layout:\n  {head}\n  {back}')
   new_body = [split_row(l) for l in lines[im + 1:]]
+  for j in [j for j, how in (stack or {}).items() if how == 'bar']:
+    for row in old_body:
+      if row is not None:
+        row[j] = row[j].replace(' | ', ' ')
   if [r and [read_back(c) for c in r] for r in new_body] != old_body:
     raise SystemExit(f'{name}: body cells changed by the layout')
   if longtable:
@@ -178,9 +192,21 @@ def layout(text, wrap=None, spec=None, stack=None, group=None, longtable=False, 
     for i in range(im + 1, ib):
       if lines[i].startswith('\\multicolumn') and lines[i].endswith(' \\\\'):
         lines[i] += '*'
+    for i in range(ib - 1 - keep, ib - 1):      # \\* keeps the last row with the rows above it
+      if not lines[i].endswith(' \\\\'):
+        raise SystemExit(f'{name}: keep = {keep}: not a table row: {lines[i][:60]!r}')
+      lines[i] += '*'
+    if gap:
+      for i in range(im + 1, ib - 1):
+        if lines[i].endswith(' \\\\'):
+          lines[i] += f'[{gap}]'
+    provide = '\\providecommand{\\tablecaptionrow}{}\\providecommand{\\tablecontinued}{(continued)}'
+    foot, last = ['\\endhead', '\\bottomrule', '\\endfoot'], ['\\end{longtable}']
+    if note:
+      provide += '\\providecommand{\\tablenoterow}{\\bottomrule}'
+      foot, last = foot + ['\\endlastfoot'], ['\\tablenoterow'] + last
     lines = (lines[:i0] +
-             ['\\providecommand{\\tablecaptionrow}{}\\providecommand{\\tablecontinued}{(continued)}%',
-              '\\begin{longtable}{' + new_spec + '}', '\\tablecaptionrow'] + head_block + ['\\endfirsthead',
-              f'\\multicolumn{{{n}}}{{{edge}l}}{{\\tablecontinued}} \\\\'] + head_block +
-             ['\\endhead', '\\bottomrule', '\\endfoot'] + lines[im + 1:ib] + ['\\end{longtable}'] + lines[ie + 1:])
+             [provide + '%', '\\begin{longtable}{' + new_spec + '}', '\\tablecaptionrow'] + head_block +
+             ['\\endfirsthead', f'\\multicolumn{{{n}}}{{{edge}l}}{{\\tablecontinued}} \\\\'] + head_block +
+             foot + lines[im + 1:ib] + last + lines[ie + 1:])
   return '\n'.join(lines)

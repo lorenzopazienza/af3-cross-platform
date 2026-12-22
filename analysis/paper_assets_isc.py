@@ -152,7 +152,8 @@ def usd3(x):
   return sig3(x)
 
 
-TEX_CHARS = {'Å': '\\AA{}', '±': '$\\pm$', '→': '$\\rightarrow$', '†': '\\textsuperscript{\\dag}', '≥': '$\\geq$', '×': '$\\times$',
+TEX_CHARS = {'Å': '\\AA{}', '±': '$\\pm$', '→': '$\\rightarrow$', '†': '\\textsuperscript{\\dag}',
+             '‡': '\\textsuperscript{\\ddag}', '≥': '$\\geq$', '×': '$\\times$', '§': '\\S{}',
              '≤': '$\\leq$', 'D\\_F': '$D_F$', 'D\\_T': '$D_T$'}
 
 
@@ -288,13 +289,14 @@ def glyph_ratio(t):
 
 
 def ylabel_top(fig, ax, label, grow=True, align=None):
-  """A general rule of the figures: no rotated axis label, so that every label reads without turning the page. The y
+  """A general rule of the figures: no rotated axis label, so that every label reads without turning the page, except the
+  y label of Fig. 3(a) (fig_fu13), which runs along its axis since ISC round 24 (ROTATED_YLABEL_OK). The y
   label is written horizontally above its axis, left-aligned with the left edge of the y tick labels, at the top of the
-  panel (above the panel title where there is one); Fig. 2 (fig_fu13) already writes its y label horizontally. With
+  panel (above the panel title where there is one). With
   grow, the figure grows at the top by the room the label needs, so every axes keeps its size and place in inches;
   without it, the caller has made the room. With align (a list of axes), the label starts at the leftmost tick-label
   edge of those axes, so stacked panels have their labels in one column. Call it last, when the layout is final; save()
-  stops if the label meets another text, a legend or an axes, or if any axis label is rotated."""
+  stops if the label meets another text, a legend or an axes, or if an axis label outside ROTATED_YLABEL_OK is rotated."""
   fs = ax.yaxis.label.get_fontsize()
   ax.set_ylabel('')
 
@@ -335,6 +337,23 @@ def ylabel_top(fig, ax, label, grow=True, align=None):
   return t
 
 
+FIG_EDGE_PT = 2.0      # ISC round 24 of 2026-12-21: the same white margin at the left and right edges of Figs. 1 to 4
+
+
+def edge_axes(fig, ax, center=False):
+  """ISC round 24 of 2026-12-21: sets the left and right sides of ax so that its y tick labels start FIG_EDGE_PT from the
+  left edge of the figure and its right side (with the x tick labels) ends FIG_EDGE_PT from the right edge. With center,
+  the room at the right equals the room at the left, so the axes stand in the middle of the figure. The size of the
+  figure, the size of the text, and the vertical position of the axes do not change."""
+  fig.canvas.draw()
+  r = fig.canvas.get_renderer()
+  W, m = fig.bbox.width, FIG_EDGE_PT * fig.dpi / 72
+  left = m + ax.bbox.x0 - min(t.get_window_extent(r).x0 for t in ax.get_yticklabels())     # without the y label
+  right = left if center else m + max(0.0, max(t.get_window_extent(r).x1 for t in ax.get_xticklabels()) - ax.bbox.x1)
+  q = ax.get_position()
+  ax.set_position([left / W, q.y0, 1 - (left + right) / W, q.height])
+
+
 def figure_saver(out):
   plt = style()
   d = out / 'figures'
@@ -352,10 +371,11 @@ def figure_saver(out):
     for t, _ in texts:
       no_em_dash(t, name)
     FIG_TEXTS[name] = texts
-    # No rotated axis label (ylabel_top writes y labels above the axis)
+    # No rotated axis label outside ROTATED_YLABEL_OK (ylabel_top writes y labels above the axis)
     for ax in fig.axes:
       for lab in (ax.xaxis.label, ax.yaxis.label):
-        if lab.get_visible() and lab.get_text().strip() and round(lab.get_rotation()) % 360:
+        if (lab.get_visible() and lab.get_text().strip() and round(lab.get_rotation()) % 360
+                and not (name in ROTATED_YLABEL_OK and lab is ax.yaxis.label)):
           raise SystemExit(f'{name}: rotated axis label {lab.get_text()!r}; use ylabel_top')
     # text cut at the figure's edges (reading note R89, 2026-11-12): every drawn text must lie inside the page
     fig.canvas.draw()
@@ -448,13 +468,42 @@ NOTE_REFS = {FIG_PERT: 'Fig.~\\ref{fig:s-perturbation}', 'SECREFQTWO': 'Suppleme
              'SECREFFUFOURTEEN': 'Section~\\ref{sec:s-fu14}', 'SECREFFUTABLE': '\\ref{S-tab:followups-isc}', 'SECREFFUTHIRTEEN': 'Section~\\ref{sec:s-fu13}',
              'FIGREFFUTHIRTEENB': 'Fig.~\\ref{fig:fu13}(b)', 'SECREFWINNERS': 'Table~\\ref{tab:s-winners}',
              'TABREFQTWO': 'Table~\\ref{tab:q2}', 'SECREFCONTRASTS': 'Section~\\ref{sec:contrasts}',
-             'SUPPTABQTWO': 'Supplementary Table~\\ref{S-tab:q2}', 'TABREFPROV': 'Table~\\ref{tab:s-provisioning}', 'SUPPTABFUSIXTEEN': 'Supplementary Table~\\ref{S-tab:s-fu16}'}
+             'SUPPTABQTWO': 'Supplementary Table~\\ref{S-tab:q2}', 'TABREFPROV': 'Table~\\ref{tab:s-provisioning}', 'SUPPTABFUSIXTEEN': 'Supplementary Table~\\ref{S-tab:s-fu16}',
+             'SUPPTABFUFOURTEENCOST': 'Supplementary Table~\\ref{S-tab:s-fu14-cost}',
+             'TABREFFUTHREEQTHREEDIFF': 'Table~\\ref{tab:s-fu03-q3diff}',
+             '<results of part B>': '\\placeholder{results of part B}'}     # ISC version of 2026-12-08, second round: filled in after part B
 
 
 def note_refs(t):
   for k, v in NOTE_REFS.items():
     t = t.replace(k, v)
   return t
+
+
+# ISC round 13 of 2026-12-19 (notes 1, 9, 10, and 15 of Lorenzo): one sign for each meaning of a cell without a number,
+# in every LaTeX table of the paper and the supplement. The switch EMPTY_CELL gives the sign of a cell where the measure
+# does not apply or there is nothing to measure: '' (the default) prints an empty cell, 'n/a' prints n/a; the notes of
+# the tables that hold such cells follow the switch (empty_note). An arm or a seed that did not run prints NOT_RUN. "none"
+# keeps its own meaning (no returned ligand changed, Tables II and VI of the paper). The CSV twins keep their cells.
+EMPTY_CELL = ''
+NOT_RUN = 'not run'
+NA_SIGNS = ('n/a', '--')
+
+
+def empty_cells(df):
+  """The LaTeX twin of a table: every cell that prints n/a or -- (the measure does not apply, or there is nothing to
+  measure) prints EMPTY_CELL."""
+  return df.map(lambda v: EMPTY_CELL if isinstance(v, str) and v.strip() in NA_SIGNS else v)
+
+
+# the note sentence of the tables whose cells that do not apply were already empty before round 13; the switch covers
+# the five tables of note 1 (Tables II, IV, and VI of the paper, TS_returned, and TS_winners_ext)
+EMPTY_NOTE = 'Empty cells do not apply.'
+
+
+def empty_note(empty='Empty cells do not apply.', na='n/a means not applicable.'):
+  """The sentence of a table note that explains the cells of EMPTY_CELL, in the words of the switch."""
+  return empty if EMPTY_CELL == '' else na
 
 
 def write_note(out, name, notes, role, what):
@@ -466,61 +515,69 @@ def write_note(out, name, notes, role, what):
   (out / 'tables' / f'{name}_note.tex').write_text(nb)
   ASSETS[f'tables/{name}_note.tex'] = (role, what)
 SHORT_CAPTIONS = {
-    'TS_pert_five': ('Exploratory (c) at five seeds', 'The table gives the perturbation size against the margin and the '
-                     'two-sample model for the precision contrasts of Follow-up 12, seeds 1 to 5, as '
-                     f'{FIG_PERT} draws the contrasts.'),
-    'TIV_followups': ('Follow-ups 1 to 21', 'The follow-ups are outside the pre-registered study, and we specified them '
-                      'after the main results were read. FU10, FU11, and FU13 to FU21 have OSF addenda registered before '
-                      'their runs. The '
-                      'table gives what changed, the targets and seeds, the headline with its 95% interval, and the '
-                      'reading in the record\'s words, with the paper\'s names for platforms and contrasts. Follow-ups 1, '
-                      # v2c of 2026-11-26 (A6): follow-up 3's row (r.232 on main) fixed a section 11 reading of its
-                      # highest-precision contrasts; v2i of 2026-11-26: that reading computed on 2026-11-26 after every
-                      # result had been read (section 10 row of 2026-11-26, label fu03_a6; table_fu03_s11 below)
-                      '2, and 9 have no reading rule, and the row of Follow-up 4 writes no reading of its own. The row of Follow-up 9 reads '
-                      'the headline by the plan\'s definition of beyond recompilation. The rule of the plan\'s section 11 '
-                      'applies to the highest-precision contrasts of Follow-ups 3 and 4. For Follow-up 3, the row fixed '
-                      'this rule, and we computed the reading after every result had been read. For the other contrasts '
-                      'of Follow-ups 1 to 4, the reading is our description.'),
+    'TS_pert_five': ('Exploratory (c) at five seeds', 'Columns give the ranking-score difference over the margin, the flip '
+                     'rate of the simple model, and the observed flip rate, in %, with 95% intervals, for '
+                     'Follow-up 12\'s pairs at seeds 1 to 5.'),
+    'TIV_followups': ('Follow-ups 1 to 33', 'Follow-ups lie outside the pre-registered study, and FU10, FU11, and '
+                      'FU13 to FU33 have OSF addenda. Rates are in %, and differences are in points. "Minus '
+                      'recompile X" subtracts the recompilation rate on X.'),
                       # v2k of 2026-11-27 (meta M-07, M-66): Follow-up 9 named; section 11 applies to FU4's HWh(G,C)
-    'TS_fu03_s11': ('Follow-up 3: the section 11 reading and related comparisons', 'The table gives the '
-                    'highest-precision contrasts of Follow-up 3 minus recompilation of their first platform at the '
-                    'default precision, with the reading by the rule of the plan\'s section 11, and six post hoc '
-                    'comparisons.'),
-    'TS_fu03_q3': ('Follow-up 3, Q3: success rate over the first n seeds', 'The table gives the success rate of the overall '
-                   'top-ranked sample over the first n seeds, in %, per condition, with the A100 and the A100 Triton arm '
-                   'added, and the spread between conditions.'),
-    'TS_fu03_q3diff': ('Follow-up 3, Q3: differences in success rate', 'The table gives the differences in the success '
-                       'rate of the overall top-ranked sample for every pair that includes the A100, in '
-                       'percentage points, with 95% intervals.'),
-    'TS_fu03_memory': ('Follow-up 3, M7: device memory of the A100 arms', 'The table gives the device memory of the A100, '
-                       'A100 Triton, and A100 highest arms per token bucket against the device limit.'),
-    'T_rules': ('Reporting rules', 'The table gives how often the reported prediction differs between two platforms, by '
-                'rule and by number of seeds. The table is a follow-up analysis of the frozen outputs and is descriptive.'),
-    'TS_rules_seeds': ('Ranking rules: seed consensus', 'The table gives the top-1 flip of the top-ranked sample across n '
-                       'consecutive seeds, in disjoint blocks of seeds 1 to 20, and the cost per reported prediction. '
-                       'Recompilation on the L4 uses seeds 1 to 5.'),
-    'TS_rules_ties': ('Ranking rules: tie tolerance', 'The table gives the top-1 flip of the reported prediction, in %, '
-                      'when a tie is declared within t.'),
-    'TS_rules_tieshare': ('Ranking rules: share of ties and conflicts', 'Each cell gives the % of units with a tie '
-                          'declared on either side, then the % of units whose reported sets are disjoint (conflict).'),
-    'TS_rules_rounded': ('Ranking rules: full-precision against rounded score', 'The table gives the top-1 flip, in %, '
-                         'when ranking by the full-precision score and by the two-decimal score. Ties go to the lowest '
-                         'seed and sample.'),
-    'TS_rules_model': ('Exploratory: observed flip rate against two models', 'The table gives the observed top-1 flip '
-                       'rate, in %, against the resampling model and the two-sample model of '
+                      # ISC round 9 of 2026-12-19: follow-ups 29 to 33 (one OSF addendum, row of 2026-12-18)
+    'TS_fu03_s11': ('Follow-up 3: the section 11 reading and related comparisons', 'Differences are in points, with '
+                    '95% intervals. Contrasts use seeds 1 and 2, and recompilation uses seeds 1 to 5 unless the row '
+                    'says otherwise. Platform and precision are readings of the section 11 rule.'),
+    # ISC version of 2026-12-08 (reading of 2026-12-06, items S60 and R13-19): italic n (small capitals printed N)
+    'TS_fu03_q3': ('Follow-up 3, Q3: success rate over the first $n$ seeds', 'Cells give the success rate of the '
+                   'main output over the first $n$ seeds on 60 targets, in %. Spread is the largest '
+                   'minus the smallest rate. The Xeon did not run seeds 3 to 5.'),   # ISC round 13 (note 15): not run
+    # ISC round 11 of 2026-12-19 (H22b-C51): the symbols n, t, and s in italics in these notes and in the headers of
+    # their tables (italic_symbols), as in the text
+    'TS_fu03_q3diff': ('Follow-up 3, Q3: differences in success rate', 'Cells give differences in success rate for '
+                       'every pair that includes the A100, in points, with 95% intervals. Q3 asks for the smallest '
+                       '$n$ at which every interval lies within ±2 points. The Xeon did not run seeds 3 to '
+                       '5.'),   # ISC round 13 of 2026-12-19 (note 15 of Lorenzo): the cells of n = 3 to 5 say not run
+    # ISC round 10 of 2026-12-19: the note says why the arguments count twice (the note of Table S7 does not)
+    # ISC round 19 of 2026-12-20: the values are the largest over the processes of each bucket (analysis/cost.py,
+    # memory_table: max per bucket), not medians
+    'TS_fu03_memory': ('Follow-up 3, M7: device memory of the A100 arms', 'Memory values are the largest over the '
+                       'processes of each token bucket. Process counts include the 10 warm reruns of the A100 arm. '
+                       # ISC round 21 of 2026-12-21: analysis/cost.py (memory_table) counts every process of a bucket,
+                       # warm reruns included (a100_20261018/memory.csv: 610 A100 processes, 600 with a fresh cache)
+                       'On GPUs, the compiled peak already includes the '
+                       'arguments, so peak plus arguments counts them twice.'),
+    'T_rules': ('Reporting rules', 'This post hoc analysis is descriptive. Cells give top-1 flip rates, in %, per '
+                'prediction at one seed and per target at five seeds. Tie gives the share of units tied on either '
+                'side. ' + EMPTY_NOTE),   # ISC round 13 of 2026-12-19 (note 15 of Lorenzo)
+    # ISC version of 2026-12-08 (items SG8 and R14-27): "Reporting rules", the name of Section X and of Table S4
+    'TS_rules_seeds': ('Reporting rules: AlphaFold~3\'s own rule', 'Flips are in %, and Minus $n = 1$ is in points. '
+                       # ISC round 21 of 2026-12-21: recompilation on the L4 has seeds 1 to 5 (analysis/ranking_rules.py)
+                       'Consecutive $n$-seed blocks are disjoint within seeds 1 to 20 (1 to 5 for recompilation).'),
+    'TS_rules_ties': ('Reporting rules: tie rule', 'Cells give top-1 flips, in %, when ties within $t$ are declared.'),
+    'TS_rules_tieshare': ('Reporting rules: share of ties and disjoint sets', 'Each cell gives the % of units with a tie '
+                          'declared on either side, then the % of units whose reported sets are disjoint.'),
+    'TS_rules_rounded': ('Reporting rules: full-precision against two-decimal score', 'The table gives the top-1 flip and the success flip, in %, '
+                         'when ranking by the full-precision score and by the two-decimal score. Differences are the '
+                         'two-decimal minus the full-precision top-1 flip, in points. Ties go to the lowest seed and '
+                         'sample.'),   # ISC round 20 of 2026-12-20: the sign of Difference (b.difference of the
+                         # two-decimal row, against ranking_score); ISC round 21 of 2026-12-21: the unit
+                         # covers the success flips as well; 42 words
+    'TS_rules_model': ('Exploratory: observed top-1 flip rate against two models', 'The table gives the observed top-1 flip '
+                       'rate, in %, against the resampling model and the simple model of '
                        f'{FIG_PERT}. '
-                       'The resampling model adds the five score shifts of another target\'s seed together.'),
-    'TS_campaign_changed': ('Campaign simulation: reported samples that change', 'The table gives the reported samples '
-                            'that change, in % of jobs, when a share s of jobs runs on the other device.'),
-    'TS_campaign_points': ('Campaign simulation: success-rate difference', 'The table gives the success rate of the mixed '
-                           'campaign minus the success rate of the campaign on the home device, in percentage points, when a share s '
-                           'of jobs runs on the other device.'),
-    'TS_campaign': ('The campaign by label and by device', 'The table gives sessions, processes, samples, exit codes, and '
-                    'process and VM hours, and the cost at list prices. The cost has recorded items with the dates of '
-                    'their plan rows, estimated items, and the total.'),
-    'TS_provisioning': ('Provisioning by arm and follow-up', 'The table gives the sessions, processes, machine type, zones '
-                        'or regions, and provisioning model of each arm.'),
+                       'The resampling model adds the score shifts of another target to the scores sample by sample '
+                       'and averages over the other targets.'),   # ISC round 20 of 2026-12-20: the shift vector is
+                       # added whole (ranking_rules.flip_matrix), not summed; 42 words
+    'TS_campaign_changed': ('Campaign simulation: reported samples that change', 'Cells give the % of jobs whose '
+                            'reported sample changes when a share $s$ of jobs leaves the home device.'),
+    'TS_campaign_points': ('Campaign simulation: success-rate difference', 'Cells give the success-rate change, in points, '
+                           'when a share $s$ of jobs leaves the home device.'),
+    # ISC round 10 of 2026-12-19: the caption says that the campaign table stops at Follow-up 12, as its rows do
+    # ISC round 13 of 2026-12-19: "final-freeze sessions", so that the note keeps 43 words with its empty-cell sentence
+    'TS_campaign': ('The campaign through Follow-up 12 by label and by device', 'Label rows count final-freeze sessions '
+                    'through Follow-up 12.'),
+    'TS_provisioning': ('Provisioning by arm and follow-up', 'Columns give each arm\'s sessions, processes, machine '
+                        'type, zones or regions, and provisioning model. Multi-region arms add the zone count, and '
+                        'arms with several models give sessions per model in launch order. ' + EMPTY_NOTE),   # round 13
 }
 
 
@@ -531,15 +588,41 @@ SHORT_CAPTIONS = {
 # never laid out here.
 SUPP_LAYOUT = {
     'TS_provisioning': dict(spec='@{}lrrP{3.0cm}P{5.5cm}P{3.2cm}@{}', longtable=True),
+    # ISC round 21 of 2026-12-21: "[95% interval]" is wider than "[95% CI]", so TS_winners wraps its header too
+    'TS_winners': dict(wrap=10),
     'TS_winners_ext': dict(wrap=10),
+    # ISC round 21 of 2026-12-21: the seed rows (heading and four rows) stay on one page, with the note below them
+    'TS_pilot_decision': dict(longtable=True, keep=3, note=True),
     'TS_fu03_memory': dict(wrap=10),
     'TS_fu13_checks': dict(spec='@{}P{150pt}P{280pt}l@{}'),
-    'TS_fu13_l': dict(wrap=10),
-    'TS_fu15_rc': dict(wrap=10),
+    # ISC version of 2026-12-08 (reading of 2026-12-06, items S81 and R14-34): one spanning header per representation,
+    # and the pair's name alone in each column
+    'TS_fu13_l': dict(wrap=10, group=(
+        lambda c: {'single': 'Single representation', 'pair': 'Pair representation'}.get(c.rsplit(', ', 1)[-1]),
+        lambda c: c.rsplit(', ', 1)[0],
+        lambda g, c: f'{c}, {g.split(" ")[0].lower()}')),
+    'TS_fu15_rc': dict(wrap=14),     # ISC round 21 of 2026-12-21: the heading of the last column on three lines
+    'TS_fu19_rc': dict(wrap=24),     # ISC round 20 of 2026-12-20: the heading of the last column on two lines
+    # ISC version of 2026-12-08: the arms column holds the arms' full names, set as a paragraph column
+    # ISC round 31 of 2026-12-22 (reading notes, Table S113): the follow-up numbers right-aligned with their heading
+    'TS_fu23': dict(spec='@{}P{2.4cm}P{6.0cm}lrlr@{}'),
     'TS_rules_seeds': dict(wrap=10),
     'TS_campaign_changed': dict(stack={7: 'semicolon'}),
     'TS_campaign_points': dict(stack={7: 'semicolon'}),
-    'TS_campaign': dict(wrap=8, longtable=True),
+    # ISC round 8 of 2026-12-17: the total stays on the page of the two rows before it
+    'TS_campaign': dict(wrap=8, longtable=True, keep=2),
+    # median above 90th percentile in every cell; 5 pt between columns, so the table fits the rotated page unscaled
+    # (8 pt until ISC round 21 of 2026-12-21, when the values got their trailing zeros back)
+    'TS_m4_m5': dict(wrap=16, gap='2pt', spec='@{}' + '@{\\hspace{5pt}}'.join(['P{58pt}', 'P{58pt}', 'r'] + ['l'] * 6) + '@{}',
+                     stack={j: 'bar' for j in range(3, 9)}, longtable=True),
+    'TS_fu28': dict(wrap=13, spec='@{}P{2.3cm}llllP{4.6cm}@{}'),
+    # ISC round 9 of 2026-12-19: follow-ups 29 to 33. TS_fu29 as TS_fu28; TS_fu31 with the arm and the reading as
+    # ragged-right paragraph columns; TS_fu32 with the contrast as a paragraph; TS_fu33 with the arm and the error as
+    # paragraphs. TS_fu30 keeps its plain columns.
+    'TS_fu29': dict(wrap=13, spec='@{}P{2.3cm}llllP{4.6cm}@{}'),
+    'TS_fu31': dict(wrap=12, spec='@{}P{2.6cm}lllllP{3.4cm}@{}'),
+    'TS_fu32': dict(wrap=10, spec='@{}P{4.1cm}llll@{}'),
+    'TS_fu33': dict(wrap=11, spec='@{}P{2.2cm}rrP{2.0cm}rrrrrr@{}'),     # ISC round 10 of 2026-12-19: two bfloat16 columns
 }
 
 
@@ -553,10 +636,79 @@ def table_layout():
   return mod
 
 
-def write_table(out, name, df, caption, role, notes=(), colspec=None, tex_df=None, head=None):
+def italic_symbols(df):
+  """ISC round 11 of 2026-12-19 (H22b-C51): the LaTeX twin of a table whose headers name the symbols n (seeds), t (tie
+  tolerance), or s (share of jobs moved): each symbol, and each "symbol = value", in math italics, as in the text. Only
+  a header that is the symbol alone or a "symbol = value" pair changes, so words keep their roman letters. The CSV
+  twins keep the plain headers."""
+  def head(c):
+    c = str(c)
+    if c in ('n', 't', 's'):
+      return f'${c}$'
+    return re.sub(r'(?<![\w$])([nts]) = ([0-9.]+)(?![\w$])', r'$\1 = \2$', c)
+  return df.rename(columns=head)
+
+
+def italic_symbol_cells(df):
+  """ISC round 12 of 2026-12-19 (decision 3): the LaTeX twin of a table whose cells hold a "symbol = value" pair of the
+  symbols of italic_symbols (as "success at n = 2"): each pair in math italics, by the same rule as the headers. The
+  CSV twin keeps the plain cells."""
+  def cell(v):
+    if not isinstance(v, str):
+      return v
+    return re.sub(r'(?<![\w$])([nts]) = ([0-9.]+)(?![\w$])', r'$\1 = \2$', v)
+  return df.map(cell)
+
+
+XLA_ATTENTION = re.compile(r'\bxla(?= attention)')
+
+
+def code_names(s):
+  # ISC round 21 of 2026-12-21: AlphaFold 3's option value xla in typewriter type before "attention", as in the text; the
+  # comment lines and the CSV twins keep the plain word
+  return '\n'.join(x if x.startswith('%') else XLA_ATTENTION.sub(r'\\texttt{xla}', x) for x in s.split('\n'))
+
+
+# ISC round 31 of 2026-12-22 (reading notes, Tables IV, V, S7, and S93): the numbers of a column stand digit under
+# digit. Each function below takes the LaTeX cells of one column and returns them with invisible digits, or with marks
+# outside the width of the cell. The printed digits and signs do not change. write_table applies these functions to the
+# LaTeX twin only (keyword align).
+def phantom_digits(k):
+  return f"\\phantom{{{'0' * k}}}" if k else ''
+
+
+def pad_decimals(cells):
+  """Pads the plain decimal numbers of a column on the right to the most decimals among them, so that the decimal points
+  of a right-aligned column stand in line. Every other cell, an integer included, stays as it is."""
+  found = [re.fullmatch(r'\d+\.(\d+)', c) for c in cells]
+  most = max((len(m.group(1)) for m in found if m), default=0)
+  return [c + phantom_digits(most - len(m.group(1))) if m else c for c, m in zip(cells, found)]
+
+
+def pad_integers(cells):
+  """Pads the cells of a column that start with a number, or with a number in parentheses, on the left to the most
+  digits before the decimal point, so that the decimal points of a centered or left-aligned column stand in line."""
+  found = [re.match(r'\(?(\d+)', c) for c in cells]
+  most = max((len(m.group(1)) for m in found if m), default=0)
+  return [phantom_digits(most - len(m.group(1))) + c if m else c for c, m in zip(cells, found)]
+
+
+def hang_marks(cells):
+  """Puts an asterisk or a double dagger at the end of a cell outside the width of the cell."""
+  return [re.sub(r'(\*|\\textsuperscript\{\\ddag\})$', lambda m: f'\\rlap{{{m.group(1)}}}', c) for c in cells]
+
+
+def hang_ranges(cells):
+  """Puts the dash and the second number of a range outside the width of the cell, so that the first number stands in
+  line with the single numbers of the column. The column to the right must be empty in that row."""
+  return [re.sub(r'^([\d.]+)(--[\d.]+)$', r'\1\\rlap{\2}', c) for c in cells]
+
+
+def write_table(out, name, df, caption, role, notes=(), colspec=None, tex_df=None, head=None, align=None):
   """tables/<name>.csv (plain cells), tables/<name>.tex (the tabular with booktabs only, so a box around it has the
   tabular's natural width) and, with notes, tables/<name>_note.tex (the note text only; the paper inputs it below the
-  table with \\isctablenote). head: LaTeX header lines in place of the one header row of column names."""
+  table with \\isctablenote). head: LaTeX header lines in place of the one header row of column names. align: column
+  name -> functions such as pad_decimals, applied in order to the LaTeX cells of that column (group rows excluded)."""
   write_csv(out, name, df, role, caption)
   if name in SHORT_CAPTIONS:
     caption, moved = SHORT_CAPTIONS[name]
@@ -575,13 +727,29 @@ def write_table(out, name, df, caption, role, notes=(), colspec=None, tex_df=Non
       continue
     if cells[0].startswith('\\INDENT '):     # a row that qualifies the row above it, indented by a quad
       cells[0] = '\\quad ' + tex(reader_label(cells[0][8:]))
-      lines.append(' & '.join([cells[0]] + [tex(reader_label(c)) for c in cells[1:]]) + ' \\\\')
+      lines.append([cells[0]] + [tex(reader_label(c)) for c in cells[1:]])
       continue
-    lines.append(' & '.join(tex(reader_label(c)) for c in cells) + ' \\\\')
+    if any(c.startswith('\\INDENT ') for c in cells[1:]):   # ISC round 4 of 2026-12-09: an indented cell in another column
+      lines.append([('\\quad ' + tex(reader_label(c[8:]))) if c.startswith('\\INDENT ') else tex(reader_label(c))
+                    for c in cells])
+      continue
+    lines.append([tex(reader_label(c)) for c in cells])
+  rows = [x for x in lines if isinstance(x, list)]
+  for c, functions in (align or {}).items():
+    for f in functions:
+      for x, v in zip(rows, f([x[cols.index(c)] for x in rows]), strict=True):
+        x[cols.index(c)] = v
+  lines = [' & '.join(x) + ' \\\\' if isinstance(x, list) else x for x in lines]
   lines += ['\\bottomrule', '\\end{tabular}']
   body = '\n'.join(lines) + '\n'
   if name in SUPP_LAYOUT:
     body = table_layout().layout(body, name=name, **SUPP_LAYOUT[name])
+  body = body.replace('<results of part B>', NOTE_REFS['<results of part B>'])     # ISC 2026-12-08: part B, to be filled in
+  if name in SUPP_ONLY_POINTERS:
+    body = SUPP_POINTER_RE.sub(lambda m: '\\supponly{' + m.group(0) + '}', body)
+  if '<results of' in body:
+    raise SystemExit(f'{name}: the placeholder of part B was not replaced')
+  body = code_names(body)
   no_em_dash(body, name)
   (out / 'tables' / f'{name}.tex').write_text(body)
   ASSETS[f'tables/{name}.tex'] = (role, caption)
@@ -589,12 +757,20 @@ def write_table(out, name, df, caption, role, notes=(), colspec=None, tex_df=Non
   if notes:
     nb = f'% {name}, note below the table. Generated by analysis/paper_assets_isc.py; do not edit.\n' + \
         note_refs(tie_pairs(' '.join(tex(n) for n in notes))) + '\n'
+    nb = code_names(nb)
     no_em_dash(nb, f'{name}_note')
     note.write_text(nb)
     ASSETS[f'tables/{name}_note.tex'] = (role, f'note below {name}')
   elif note.exists():
     note.unlink()
-  CAPTIONS[TABLE_MACROS[name]] = tex(caption)
+  CAPTIONS[TABLE_MACROS[name]] = code_names(tex(caption))
+
+
+# ISC round 13 of 2026-12-19 (note 18 of Lorenzo): the appendix of the paper prints the follow-up table that the
+# supplement prints, without the pointers into the supplement (as "(Fig. S3)" in row 8). The LaTeX twin wraps each such
+# pointer in \supponly{...}: supplement.tex prints its argument, main.tex drops it. The CSV twin keeps the plain cells.
+SUPP_ONLY_POINTERS = {'TIV_followups'}
+SUPP_POINTER_RE = re.compile(r' \((?:Fig|Table|Section)s?\.~?\s?S\d+\)')
 
 
 CAPTIONS = collections.OrderedDict()     # LaTeX macro name (without backslash) -> caption text (LaTeX)
@@ -604,7 +780,7 @@ TABLE_MACROS = {'TS_fu03_q3': 'capTabSFuThreeQThree', 'TS_fu03_q3diff': 'capTabS
                 'TS_rules_ties': 'capTabSRulesTies', 'TS_rules_tieshare': 'capTabSRulesTieShare',
                 'TS_rules_rounded': 'capTabSRulesRounded', 'TS_rules_model': 'capTabSRulesModel',
                 'TS_campaign_changed': 'capTabSCampChanged', 'TS_campaign_points': 'capTabSCampPoints',
-                'TI_arms': 'capTabArms', 'TII_headline': 'capTabHeadline', 'TIII_q2': 'capTabQtwo',
+                'TI_arms': 'capTabArms', 'TII_headline': 'capTabHeadline', 'TIII_q2': 'capTabQtwo', 'TIII_q2_body': 'capTabQtwoBody',
                 'TIV_followups': 'capTabFollowups', 'TS_campaign': 'capTabCampaign',
                 'TS_provisioning': 'capTabProvisioning', 'TS_fu13_checks': 'capTabSFuThirteenChecks',
                 'TS_fu13_p': 'capTabSFuThirteenP', 'TS_fu13_eps': 'capTabSFuThirteenEps', 'TS_fu13_l': 'capTabSFuThirteenL',
@@ -613,13 +789,23 @@ TABLE_MACROS = {'TS_fu03_q3': 'capTabSFuThreeQThree', 'TS_fu03_q3diff': 'capTabS
                 'TS_fu14_df': 'capTabSFuFourteenDF', 'TS_fu14_sec': 'capTabSFuFourteenSec', 'TS_fu14_f': 'capTabSFuFourteenF',
                 'TS_fu14_success': 'capTabSFuFourteenSuccess', 'TS_fu14_cost': 'capTabSFuFourteenCost',
                 'TS_fu14_memory': 'capTabSFuFourteenMemory', 'TIII_repro': 'capTabRepro', 'TS_e_summary': 'capTabSESummary',
-                'TS_returned': 'capTabSReturned', 'TS_rare': 'capTabSRare', 'TS_winners': 'capTabSWinners',
-                'TS_winners_ext': 'capTabSWinnersExt', 'TS_pb_flips': 'capTabSPbFlips', 'TS_best25': 'capTabSBestTwentyFive', 'TS_gtat': 'capTabSGtat',
+                'TS_returned': 'capTabSReturned', 'TS_m4_m5': 'capTabSStructure', 'TS_rare': 'capTabSRare', 'TS_winners': 'capTabSWinners',
+                'TS_winners_ext': 'capTabSWinnersExt', 'TS_pb_flips': 'capTabSPbFlips', 'TS_best25': 'capTabSBestTwentyFive', 'TS_gtat': 'capTabSGtat', 'TS_detpairs': 'capTabSDetpairs',
                 'TS_fu15_rc': 'capTabSFuFifteenRC', 'TS_fu15_df': 'capTabSFuFifteenDF', 'T_beyond': 'capTabBeyond',
                 'TS_fu16': 'capTabSFuSixteen', 'TS_fu17_cells': 'capTabSFuSeventeenCells',
                 'TS_fu17_pairs': 'capTabSFuSeventeenPairs', 'TS_fu18': 'capTabSFuEighteen',
                 'TS_fu19_rc': 'capTabSFuNineteenRC', 'TS_fu19_df': 'capTabSFuNineteenDF', 'TS_fu20': 'capTabSFuTwenty',
-                'TS_fu21': 'capTabSFuTwentyOne'}
+                'TS_fu21': 'capTabSFuTwentyOne', 'TS_fu22': 'capTabSFuTwentyTwo', 'TS_fu23': 'capTabSFuTwentyThree',
+                'TS_fu24': 'capTabSFuTwentyFour', 'TS_fu25': 'capTabSFuTwentyFive', 'TS_fu26': 'capTabSFuTwentySix',
+                'TS_fu27': 'capTabSFuTwentySeven', 'TS_fu22_27_runs': 'capTabSFuTwentyTwoRuns',
+                'TS_fu28': 'capTabSFuTwentyEight',
+                # ISC round 9 of 2026-12-19: follow-ups 29 to 33
+                'TS_fu29': 'capTabSFuTwentyNine', 'TS_fu30': 'capTabSFuThirty', 'TS_fu31': 'capTabSFuThirtyOne',
+                'TS_fu32': 'capTabSFuThirtyTwo', 'TS_fu33': 'capTabSFuThirtyThree',
+                # ISC round 20 of 2026-12-20: the inputs of the pilot decision
+                'TS_pilot_decision': 'capTabSPilotDecision', 'TS_pilot_margins': 'capTabSPilotMargins',
+                # ISC round 21 of 2026-12-21: the margins of the pilot comparisons with and without a top-1 flip
+                'TS_pilot_flip_margins': 'capTabSPilotFlipMargins'}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -630,13 +816,14 @@ COLMAP = {'V5': 'V5', 'V6': 'V6', 'V6h': 'V6', 'G': 'G', 'GT': 'G', 'Gd': 'G', '
 FIG1_COLS = ['V5', 'V6', 'G', 'A', 'H', 'C']
 # (key, row label, source, runs per column (2: r1 and r2, 1: one run), targets, seeds shown). Checked against the
 # source in fig1_runs(); FU8's seeds 6 to 20 and FU12's seeds 3 to 5 extend the main study's seeds 1 to 5 and 1 to 2.
+# FU8 prints as two rows there (ISC round 21 of 2026-12-21), because its arms ran twice on seeds 1 to 5 and once on 6 to 20.
 STUDIES = [
     ('main', 'Main study', MAINV2, {'V5': 2, 'V6': 2, 'G': 2, 'C': 1}, 60, 5),
     ('memlimit', 'Memory limit', f'{AN}/memlimit_20261014', {'V5': 1, 'V6': 1, 'G': 1}, 1, 1),
     ('ppi', 'FU1 protein-protein', f'{AN}/ppi_20261015', {'V5': 1, 'V6': 2, 'G': 2}, 30, 5),
     ('embed', 'FU2 trunk outputs', f'{AN}/embed_20261015', {'V5': 1, 'V6': 1, 'G': 2}, 10, 1),
     ('a100', 'FU3 A100', f'{AN}/a100_20261018', {'A': 2}, 60, 5),
-    ('cpu60', 'FU4 CPU', f'{AN}/cpu60_20261018', {'C': 1}, 60, 2),
+    ('cpu60', 'FU4 Xeon', f'{AN}/cpu60_20261018', {'C': 1}, 60, 2),
     ('feat', 'FU5 hosts, inputs only', f'{AN}/feat_20261018', {}, 90, 5),
     ('msa', 'FU6 official inputs', f'{AN}/msa_20261102', {'V5': 1, 'V6': 1, 'G': 2}, 60, 5),
     ('sw', 'FU7 older stack', f'{AN}/sw_20261102', {'V6': 1, 'G': 1}, 60, 5),
@@ -646,22 +833,29 @@ STUDIES = [
     ('repl', 'FU11 new targets (OSF)', f'{AN}/repl_20261106', {'V5': 2, 'V6': 2, 'G': 2}, 72, 5),
     ('prec5', 'FU12 highest precision', f'{AN}/prec5_20261107', {'V6': 1, 'G': 1}, 60, 5),
 ]
+# ISC round 8 of 2026-12-17: the platform reads "Xeon" in every table, figure, and note; "CPU" stays for the general term
+# (host CPU families, a CPU-only machine)
 DEVICE_LABEL = {'TPU v5 lite': 'TPU v5e', 'TPU v6 lite': 'TPU v6e', 'NVIDIA L4': 'NVIDIA L4',
-                'NVIDIA A100-SXM4-80GB': 'A100 80 GB', 'NVIDIA H100 80GB HBM3': 'H100 80 GB', 'cpu': 'CPU'}
+                'NVIDIA A100-SXM4-80GB': 'A100 80 GB', 'NVIDIA H100 80GB HBM3': 'H100 80 GB', 'cpu': 'Xeon'}
 
 # Reader-facing names (decision of 2026-11-11, so that a reader needs no key for the codes): the arm codes (V5, G, ...)
 # and the contrast notations (HW(V6,G), RC(G), ...) stay the keys of every CSV and lookup; the LaTeX tables, captions,
 # notes and figures print these names instead.
-ARM_NAME = {'V5': 'v5e', 'V6': 'v6e', 'G': 'L4', 'C': 'CPU', 'A': 'A100', 'H': 'H100', 'GT': 'L4 Triton',
+ARM_NAME = {'V5': 'v5e', 'V6': 'v6e', 'G': 'L4', 'C': 'Xeon', 'A': 'A100', 'H': 'H100', 'GT': 'L4 Triton',
             'Gd': 'L4 deterministic', 'V6h': 'v6e highest', 'Gh': 'L4 highest', 'Ah': 'A100 highest', 'AT': 'A100 Triton',
             'V6f': 'v6e float32', 'Gf': 'L4 float32', 'V5o': 'v5e official', 'V6o': 'v6e official', 'Go': 'L4 official',
             'V6s': 'v6e older stack', 'Gs': 'L4 older stack', 'V5f': 'v5e float32', 'Af': 'A100 float32',
             'Hf': 'H100 float32', 'Ad': 'A100 deterministic', 'Hd': 'H100 deterministic'}
 CONTRAST_KIND = {'RC': 'Recompile', 'SD': 'Seeds', 'PR': 'Precision', 'W': 'Warm rerun', 'IN': 'Inputs',
                  'SW': 'Software stack'}
-CONTRAST_FIXED = {'DU': 'Default attention, L4', 'DET': 'Determinism flag, L4'}
+# ISC version of 2026-12-08 (reading of 2026-12-06, items I27 and AP9): one name for the flag, "Deterministic flag", as
+# in the text; "Default attention, L4" stays (Triton is AlphaFold 3's default attention; verification of R15-10)
+# ISC round 7 of 2026-12-12: point 3 (DU) has one name everywhere, "L4 Triton vs L4", as the body's Table II and Fig. 2
+# name it (a pair of two arms that Table I defines), in place of "Default attention, L4" in the supplement
+CONTRAST_FIXED = {'DU': 'L4 Triton vs L4', 'DET': 'Deterministic flag, L4'}
 NOTATION = re.compile(r'HWh?\(\w+,\w+\)(?: minus RC\(\w+\))?|\b(?:RC|SD|PR|W|IN|SW)\(\w+\)|\bDU\b|\bDET\b')
-LOWER_START = tuple(CONTRAST_KIND.values()) + tuple(CONTRAST_FIXED.values())
+# a label that opens with an arm name (``L4 Triton vs L4'') keeps its capital inside a cell (ISC round 7 of 2026-12-12)
+LOWER_START = tuple(CONTRAST_KIND.values()) + tuple(v for v in CONTRAST_FIXED.values() if v.split()[0] not in ARM_NAME.values())
 
 
 def clab(c):
@@ -789,6 +983,22 @@ def fig1_runs(samples, other):
       got, t, smax = {}, targets, seeds
     if got != runs or t != targets or smax != seeds:
       raise SystemExit(f'Fig. 1 row {key}: constant {runs, targets, seeds} against source {got, t, smax}')
+    if key in ('cpu60', 'prec5', 'seeds'):
+      # ISC round 21 of 2026-12-21: these rows count earlier runs, so the runs of the same arms in the main study need
+      # the same marks (FU4 and FU12: one run of each arm). FU8's arms ran r1 and r2 on seeds 1 to 5 in the main study
+      # and r1 only on seeds 6 to 20, so FU8 prints one row for each range of seeds.
+      m = samples['main'][samples['main'].platform.isin(samples[key].platform.unique())]
+      early = runs_from_samples(m)
+      if key != 'seeds' and early != runs:
+        raise SystemExit(f'Table of runs, row {key}: main-study runs {early} against {runs}')
+      if key == 'seeds':
+        n1, first = int(m.seed.max()), int(samples[key].seed.min())
+        full = m[m.repetition.isin(['r1', 'r2'])].drop_duplicates(['platform', 'repetition', 'target', 'seed'])
+        assert early == {'V5': 2, 'G': 2} and first == n1 + 1 and len(full) == 2 * 2 * targets * n1, (early, first, n1)
+        rows.append({'study': f'{label} 1 to {n1} (main study)',
+                     **{c: {2: 'r1 and r2', 1: 'one run'}.get(early.get(c, 0), '') for c in FIG1_COLS},
+                     'targets': targets, 'seeds': n1, 'source': MAINV2})
+        label, seeds = f'{label} {first} to {smax}', smax - n1
     rows.append({'study': label, **{c: {2: 'r1 and r2', 1: 'one run'}.get(runs.get(c, 0), '') for c in FIG1_COLS},
                  'targets': targets, 'seeds': seeds, 'source': src})
   return pd.DataFrame(rows)
@@ -812,7 +1022,7 @@ def table_runs(out, runs, main_samples, con, large_samples):
   lines = ['% TI_runs, runs per study (supplement). Generated by analysis/paper_assets_isc.py; do not edit.',
            f'% Role: {ROLE_DESIGN}',
            '\\begin{tabular}{@{}l' + 'c' * len(FIG1_COLS) + '@{}}', '\\toprule',
-           'study (targets $\\times$ seeds) & ' + ' & '.join(ARM_NAME[c] for c in FIG1_COLS) + ' \\\\', '\\midrule']
+           'study (targets $\\times$ seeds, including earlier runs) & ' + ' & '.join(ARM_NAME[c] for c in FIG1_COLS) + ' \\\\', '\\midrule']
   for i, r in enumerate(runs['table'].itertuples()):
     lines.append(f'{tex(r.study)}, {r.targets} $\\times$ {r.seeds} & ' + ' & '.join(mark[getattr(r, c)] for c in FIG1_COLS)
                  + ' \\\\')
@@ -831,17 +1041,20 @@ def table_runs(out, runs, main_samples, con, large_samples):
   r2, nt = ls[(ls.platform == 'V5') & (ls.repetition == 'r2')].target.nunique(), ls.target.nunique()
   assert r2 == ls[(ls.platform == 'V6') & (ls.repetition == 'r2')].target.nunique()
   CAPTIONS['capTabRuns'] = 'Runs per study through Follow-up 12'   # v2c of 2026-11-26 (B16): the table ends at FU12
-  runs_note = ('A filled marker ($\\bullet$) means two separately compiled runs, which measure recompilation, and an '
-               'open marker ($\\circ$) a single run. In the main study, the CPU ran '
-               f'{mc.target.nunique()} targets with {mc.seed.nunique()} seeds. In FU10, the second runs of the v5e and of the '
-               f'v6e cover {r2} of the {nt} targets. Follow-ups (FU) lie outside the pre-registered study, and we specified '
-               'them after we had read the main results. FU10 and FU11 have OSF addenda registered before their runs.')
+  # ISC round 14 of 2026-12-20 (note 14 of Lorenzo, item 9): the note says what an empty cell means (no run of the
+  # study on that device); "the TPUs" are the v5e and v6e columns, whose r2 counts are equal (asserted above); 41 words
+    # ISC round 20 of 2026-12-20: a cell holds every arm of the study on that device, so a filled marker means that
+  # one of these arms ran r1 and r2 (main study: L4 Triton, L4 highest, and v6e highest ran once); 42 words
+  runs_note = ('Follow-ups (FU) lie outside the pre-registered study. Filled markers mean that an arm ran twice, '
+               'open markers mean one run, and empty cells mean no run. The main-study Xeon ran '
+               f'{mc.target.nunique()} targets with {mc.seed.nunique()} seeds. In FU10, the TPUs reran {r2} '
+               'targets.')
   # Options round of 2026-11-19 (OPZIONI_DIDASCALIE.md, Table I B): the main paper's note in three sentences; the
   # supplement's TI_arms keeps the full note. An arm with two prices (0.85/0.90, 5.03/5.54) ran at two regional list
   # prices; table_arms() stops if no arm has two prices any more
-  main_note = ('Each variant arm differs from its device\'s base arm in one setting. USD/h is the on-demand list price, '
-               'and two prices mean regions with different prices. Regions without a price read use the europe-west4 price '
-               '(Supplementary Section~\\ref{S-sec:s-main-q2}). '
+  main_note = ('Each variant arm differs from its device\'s base arm in one setting. USD/h is the on-demand list price '
+               # ISC round 8 of 2026-12-17: the price of each run's region, and the price used where none was recorded
+               'in each run\'s region. For regions without a recorded price, USD/h is the europe-west4 price. '   # until round 7: ISC round 4 of 2026-12-09: the europe-west4 sentence is in Supplementary Section IV-E (S-sec:s-main-q2) and in TI_arms
                + MEMORY_NOTE)   # v2c of 2026-11-26 (C12): five regions use the price of europe-west4 (IV-E)
   for name, body_, what in (('TI_runs', runs_note, 'note below the supplementary table of runs per study'),
                             ('TI_main', main_note, 'note below Table I of the main text (arms)')):
@@ -862,7 +1075,7 @@ FOLDERS = {'main': f'{MAINV2}/contrasts', 'repl': f'{AN}/repl_20261106', 'msa': 
            'prec': f'{AN}/prec5_20261107', 'large': f'{AN}/large_20261108', 'ppi': f'{AN}/ppi_20261015'}
 FILTERS = {'main': {}, 'repl': {'targets': 'all 72'}, 'msa': {'targets': 'all 60'}, 'a100': {}, 'h100': {'targets': 'all 60'},
            'cpu': {}, 'prec': {'targets': 'all 60', 'seeds': '1 to 5'}, 'large': {'targets': 'all'}, 'ppi': {}}
-# (group name, source, pair, extra filter, arms as (samples folder, platform) for the dagger: one arm has a single run)
+# (group name, source, pair, extra filter, arms as (samples folder, platform) for the dagger: an arm without a full r2)
 # Order: the main study first, then the follow-ups in numerical order
 FOREST = [
     ('Main', 'main', 'HW(V5,V6)', {}, [('main', 'V5'), ('main', 'V6')]),
@@ -905,7 +1118,9 @@ def rc_row(con, src, rc, stat, extra):
 
 def forest_rows(con, hwrc, has_r2):
   """Long table of every value drawn in Fig. 2 (fractions, as in the sources), with the display rule: per row and per
-  statistic, the listed RC with the larger estimate; no RC drawn if that RC is 0.0 [0.0, 0.0]."""
+  statistic, the listed RC with the larger estimate; no RC drawn if that RC is 0.0 [0.0, 0.0]. The dagger marks a pair
+  with an arm that ran once on at least one target of the study (has_r2: r2 on every target; since 2026-12-21, so that
+  the FU10 rows, where each TPU ran r2 on 20 of 68 targets, carry it too)."""
   rows = []
   for group, src, pair, extra, arms in FOREST:
     dag = '†' if any(not has_r2.get(a, False) for a in arms) else ''
@@ -942,7 +1157,7 @@ def forest_rows(con, hwrc, has_r2):
 
 # group names as drawn (the CSV twin keeps the key), the same study names as Table I(b)
 FOREST_GROUP_SHOWN = {'Main': 'Main study', 'Replication': 'FU11 new targets', 'Official inputs': 'FU6 official inputs',
-                      'A100': 'FU3 A100', 'H100': 'FU9 H100', 'CPU': 'FU4 CPU', 'Precision': 'FU12 highest precision',
+                      'A100': 'FU3 A100', 'H100': 'FU9 H100', 'CPU': 'FU4 Xeon', 'Precision': 'FU12 highest precision',
                       'Large': 'FU10 large inputs', 'Size control': 'FU10 size control',
                       'Protein-protein': 'FU1 protein-protein'}
 
@@ -953,6 +1168,7 @@ def forest_label(pair):
   return clab(re.sub(r'\b(V5|V6|G)o\b', r'\1', pair).replace('HWh(', 'HW('))
 
 
+FOREST_LEFT = 0.332       # ISC round 24 of 2026-12-21: left side of Fig. 1's first panel, as a fraction of the width
 LEGEND_GAP_PT = 8.0      # Fig. 1 legend: the same gap between its three entries (R95); 14 until note 14 of 2026-11-17
 
 
@@ -1029,11 +1245,14 @@ def fig_forest(out, save, plt, fr):
         y += 1
     gspan[g] = (s, y - 1)
     y += gap
-  rowh = 0.13     # 9.4 pt per row for 8 pt row labels (2026-11-12: 0.14 made the named version overflow)
-  top_in, bot_in = 0.62, 0.42     # R89: room between the legend and the panel titles; x labels not cut
+  rowh = 0.11     # 7.9 pt per row for 8 pt row labels (ISC version of 2026-12-08: 0.13, 9.4 pt, made the body too long)
+  top_in, bot_in = 0.55, 0.40     # R89: room between the legend and the panel titles; x labels not cut (ISC 2026-12-08: 0.62, 0.42)
   H = rowh * (y - gap) + top_in + bot_in
   fig, axes = plt.subplots(1, 2, figsize=(7.16, H), sharey=True)
-  fig.subplots_adjust(left=0.375, right=0.985, top=1 - top_in / H, bottom=bot_in / H, wspace=0.10)
+  # ISC round 24 of 2026-12-21: the panels start farther left (0.375 before), since the label area had room between its two
+  # columns, and they, the rules, and the labels end FIG_EDGE_PT from both edges (0.985 at the right before)
+  edge = FIG_EDGE_PT / 72 / 7.16
+  fig.subplots_adjust(left=FOREST_LEFT, right=1 - edge, top=1 - top_in / H, bottom=bot_in / H, wspace=0.10)
   for ax, (stat, title, xl) in zip(axes, STATS):
     f = fr[fr.statistic == stat]
     for k, yy in ys.items():
@@ -1061,10 +1280,10 @@ def fig_forest(out, save, plt, fr):
   for g, (a, b) in gspan.items():
     r = fr[fr.group == g].iloc[0]
     study_labels[g] = axes[0].annotate(f'{FOREST_GROUP_SHOWN[g]}, {r.targets} × {r.seeds}', xy=(0, (a + b) / 2),
-                                       xycoords=('figure fraction', 'data'), xytext=(2, 0), textcoords='offset points',
+                                       xycoords=('figure fraction', 'data'), xytext=(FIG_EDGE_PT, 0), textcoords='offset points',
                                        ha='left', va='center_baseline', fontsize=8)
   # column heads of the label area, level with the panel titles
-  axes[0].annotate('Study (targets × seeds)', xy=(0, 1), xycoords=('figure fraction', 'axes fraction'), xytext=(2, 2),
+  axes[0].annotate('Study (targets × seeds)', xy=(0, 1), xycoords=('figure fraction', 'axes fraction'), xytext=(FIG_EDGE_PT, 2),
                    textcoords='offset points', ha='left', va='bottom', fontsize=8, fontstyle='italic')     # R94
   axes[0].annotate('Pair', xy=(0, 1), xycoords='axes fraction', xytext=(-4, 2), textcoords='offset points', ha='right',
                    va='bottom', fontsize=8, fontstyle='italic')
@@ -1077,9 +1296,9 @@ def fig_forest(out, save, plt, fr):
     if g == 'Main':     # this rule crosses the panels, so it must clear the bands on both sides
       if ysep - gspan[g][1] - 0.42 <= 0 or gspan[groups[1]][0] - 0.42 - ysep <= 0:
         raise SystemExit('Fig. 1: the main-study rule touches a band; widen the gap')
-      fig.add_artist(Line2D([0.0, 0.985], [yf, yf], transform=fig.transFigure, color=RULE_MAIN, lw=0.5))
+      fig.add_artist(Line2D([edge, 1 - edge], [yf, yf], transform=fig.transFigure, color=RULE_MAIN, lw=0.5))
     else:
-      fig.add_artist(Line2D([0.0, fig.subplotpars.left - 0.012], [yf, yf], transform=fig.transFigure, color=RULE_LIGHT,
+      fig.add_artist(Line2D([edge, fig.subplotpars.left - 0.012], [yf, yf], transform=fig.transFigure, color=RULE_LIGHT,
                             lw=0.4))
   forest_check_alignment(fig, axes[0], study_labels, gspan, ys, keys)
   # Legend (R95, 2026-11-12): three entries at equal gaps, centred on the figure. The dagger entry has no handle (an
@@ -1097,9 +1316,13 @@ def fig_forest(out, save, plt, fr):
   k_rc = key([Rectangle((0, 0), hw_, hh_, fc=BAND, ec='none'), Line2D([hw_ / 2] * 2, [0, hh_], color=INK, lw=0.8)])
   txt = lambda t: TextArea(t, textprops=dict(fontsize=8))  # noqa: E731
   entries = [HPacker(children=[k_pair, txt('Platform pair (95% interval)')], sep=3.2, align='center'),
-             HPacker(children=[k_rc, txt('Recompilation alone on the same platform (line: rate; band: 95% interval)')],
+             # ISC round 4 of 2026-12-09 (layout E, after layout B): the band entry names the reference of the figure
+             # (the larger recompilation rate of the pair, as in Methods III-C), without a colon or a semicolon
+             # ISC round 25 of 2026-12-21: without "alone", because the repetitions of L4 official (Follow-up 6) also
+             # differ in the VM and in the Python patch release
+             HPacker(children=[k_rc, txt('Recompilation, larger rate of the pair (rate and 95% interval)')],
                      sep=3.2, align='center'),
-             txt('† At least one arm ran once')]
+             txt('† An arm did not rerun every target')]
   legend = AnchoredOffsetbox(loc='upper center', child=HPacker(children=entries, sep=LEGEND_GAP_PT, align='center'),
                              bbox_to_anchor=(0.5, 1.0), bbox_transform=fig.transFigure, frameon=False, pad=0.0,
                              borderpad=0.1)
@@ -1120,6 +1343,8 @@ def fig_forest(out, save, plt, fr):
 ECDF_SERIES = [('RC(G)', INK, ':'), ('HW(V5,V6)', NAVY, '-'), ('HW(V6,G)', ROSE, '--'),
                ('SD(V6)', INK, (0, (6, 1.5, 1, 1.5)))]
 ZERO_AT = 1e-4
+ECDF_XLABEL = 'Ligand RMSD between paired samples (Å)'
+ECDF_ZERO_NOTE = f', 0 drawn at {ZERO_AT:.4f}'   # ISC round 6 of 2026-12-09: the wide version's x label (Fig. S1)
 
 
 def ecdf_quantiles(pairs):
@@ -1141,9 +1366,13 @@ def fig_rmsd_ecdf(out, save, plt, pairs, wide=False):
     ax.step(x, np.arange(1, len(x) + 1) / len(x), color=col, ls=ls, lw=1.1, where='post', label=clab(c))
   ax.set_xscale('log')
   plain_log_ticks(ax.xaxis)
-  ax.set_xlim(ZERO_AT, 12)
+  ax.set_xlim(ZERO_AT, 20)     # ISC round 10 of 2026-12-19: up to 20 Å, so the 8 seed pairs above 12 Å show (largest 15.3 Å)
   ax.set_ylim(0, 1.0)
-  ax.set_xlabel('Ligand RMSD between paired samples (Å)')
+  # ISC round 6 of 2026-12-09 (Fig. S1): a log axis cannot show 0, so the x label of the supplement's wide version says
+  # where the zeros of recompilation on the L4 are drawn (35 of 1425 sample pairs; the smallest other value is 0.0006 Å),
+  # in the words of Fig. S8's axis (relabel_figures.FIG_SUBS). The column version, printed nowhere, keeps its label: at
+  # 3.5 in the longer one would leave the figure
+  ax.set_xlabel(ECDF_XLABEL + (ECDF_ZERO_NOTE if wide else ''))
   ax.set_ylabel('Fraction of sample pairs')
   fig.legend(loc='upper center', ncol=2, handlelength=2.4, columnspacing=1.0, handletextpad=0.4, borderaxespad=0.1)
   ylabel_top(fig, ax, 'Fraction of sample pairs')
@@ -1182,7 +1411,7 @@ def fig_margin(out, save, plt, quint, wide=False):
   plain_log_ticks(ax.xaxis)
   ax.set_xlim(1e-4, 1.5e-2)
   ax.set_ylim(0, 50)
-  ax.set_xlabel('Top-1 minus top-2 ranking score (quintile median)')
+  ax.set_xlabel('Ranking margin (quintile median)')
   ax.set_ylabel('Top-1 flip rate (%)')
   h, lab = ax.get_legend_handles_labels()
   order = [lab.index(clab(c)) for c in ('HW(V5,V6)', 'HW(V6,G)', 'RC(G)')]
@@ -1211,18 +1440,35 @@ PERT_ONE = ['RC(G)', 'DET', 'DU', 'PR(V6)', 'PR(G)']              # arithmetic c
 # where a neighbouring interval leaves no room above.
 PERT_NUM_POS = {'RC(G)': 'above', 'DET': 'above', 'DU': 'above', 'PR(G)': 'below', 'HW(V5,V6)': 'above',
                 'PR(V6)': 'above', 'HWh(V6,G)': 'above', 'HW(V6,G)': 'below', 'HW(V6,GT)': 'above'}
-PERT_WORDS = {'RC(G)': 'recompilation on the L4', 'DET': 'the determinism flag on the L4',
-              'DU': 'default attention on the L4', 'PR(G)': 'the precision setting on the L4', 'HW(V5,V6)': 'v5e vs v6e',
-              'PR(V6)': 'the precision setting on the v6e', 'HWh(V6,G)': 'v6e highest vs L4 highest',
+PERT_WORDS = {'RC(G)': 'recompilation on the L4', 'DET': 'the deterministic flag on the L4',
+              'DU': 'default attention on the L4', 'PR(G)': 'the precision on the L4', 'HW(V5,V6)': 'v5e vs v6e',
+              'PR(V6)': 'the precision on the v6e', 'HWh(V6,G)': 'v6e highest vs L4 highest',
               'HW(V6,G)': 'v6e vs L4', 'HW(V6,GT)': 'v6e vs L4 Triton'}
-PERT_KEY = {'RC(G)': 'Recompile, L4', 'DET': 'Determinism flag, L4', 'DU': 'Default attention, L4',
-            'PR(G)': 'Precision setting, L4', 'HW(V5,V6)': 'v5e vs v6e', 'PR(V6)': 'Precision setting, v6e',
-            'HWh(V6,G)': 'v6e vs L4, both highest', 'HW(V6,G)': 'v6e vs L4', 'HW(V6,GT)': 'v6e vs L4 Triton'}
+# ISC version of 2026-12-08 (items I27 and AP9; R16-04): the key uses the tables' names of the contrasts (clab)
+PERT_KEY = {'RC(G)': 'Recompile, L4', 'DET': 'Deterministic flag, L4', 'DU': 'L4 Triton vs L4',   # ISC round 7
+            'PR(G)': 'Precision, L4', 'HW(V5,V6)': 'v5e vs v6e', 'PR(V6)': 'Precision, v6e',
+            'HWh(V6,G)': 'v6e highest vs L4 highest', 'HW(V6,G)': 'v6e vs L4', 'HW(V6,GT)': 'v6e vs L4 Triton'}
 PERT_KEY_ROW_PT = 10.5    # 8 pt text
-PERT_KEY_COL_IN = (0.05, 1.80)     # left edges of the key's two columns (the figure is 3.5 in wide)
-PERT_YMAX = 49     # the data end below 30 (numbers included); the legend fills 33 to 49 (R90)
+# ISC round 4 of 2026-12-09 (P1, findings HPC E14 and STY S6 on layout E): in the body's column version, the numbers of points 4 and 8
+# stand beside their points (point 4 to the right, clear of point 3 above it; point 8 to the left, clear of point 9)
+PERT_NUM_POS_COL = {**PERT_NUM_POS, 'PR(G)': 'right', 'HW(V6,G)': 'left'}
+# the key of the column version names point 3 as the body's Table II names the row (``L4 Triton vs L4'', finding STY S8)
+PERT_KEY_COL = {**PERT_KEY, 'DU': 'L4 Triton vs L4'}
+# second reading of round 4 (STY-03): no figure writes its y label along the axis; ISC round 24 of 2026-12-21: except Fig. 3,
+# whose panel (a) gains the width that the horizontal label took
+ROTATED_YLABEL_OK = {'fig_fu13'}
+PERT_KEY_COL_IN = (0.05, 1.80)     # left edges of the key's two columns, before the key is centered (ISC round 24)
+# ISC round 6 of 2026-12-09: the supplement's wide version (Fig. S4) follows the column version: its legend stands above
+# the axes, and its y axis ends at 35 too (49 until round 5, when the legend filled 33 to 49 inside the axes, R90)
+PERT_H_COL = 2.0    # ISC round 4 of 2026-12-09 (layout E, from layout B): height in inches of the column version (2.45 before)
+PERT_YMAX_COL = 35  # ISC round 5 of 2026-12-09 (C1-10): the legend of the column version stands above the axes, so the
+                    # y axis ends at its last tick (54 in round 4, when the legend filled 35 to 54 and covered points 6, 7, and 9)
+PERT_XMAX = 0.6     # ISC round 30 of 2026-12-22: the x axis and the model line end at 0.6 (0.8 before; the rightmost point is at 0.55),
+                    # with a number every 0.1 and a minor tick every 0.05
+PERT_LEG_GAP_PT = 2.0   # ISC round 5: gap between the legend above the axes and the top of the axes
+# ISC version of 2026-12-08 (item AP10; verification of R15-11): the main text calls the model "a simple model"
 PERT_LEGEND = ['Pair of platforms', 'Pair of platforms at highest precision', 'Change of arithmetic on one platform',
-               'Two-sample model']
+               'Simple model']
 
 
 PREC5_EXPL = f'{AN}/prec5_exploratory_20261110'
@@ -1255,15 +1501,15 @@ def table_pert_five(out, five):
   rows = []
   for c in PERT_FIVE:
     r = five.set_index('contrast').loc[c]
-    rows.append({'Contrast': c, 'Seed pairs': int(r.n_seed_pairs),
-                 'Shift / margin': f'{r.delta_over_mu:.2f} [{r.ratio_ci_low:.2f}, {r.ratio_ci_high:.2f}]',
+        # ISC round 20 of 2026-12-20: 300 = 60 targets x 5 seeds, each matched across the two conditions, not two seeds
+    # of one target as in the seed yardstick
+    rows.append({'Contrast': c, 'Target-seed pairs': int(r.n_seed_pairs),
+                 'Ranking-score difference / margin': f'{r.delta_over_mu:.2f} [{r.ratio_ci_low:.2f}, {r.ratio_ci_high:.2f}]',
                  'Predicted': f'{pc(r.predicted_flip_rate)} [{pc(r.predicted_ci_low)}, {pc(r.predicted_ci_high)}]',
                  'Observed': f'{pc(r.observed_flip_rate)} [{pc(r.observed_ci_low)}, {pc(r.observed_ci_high)}]'})
   write_table(out, 'TS_pert_five', pd.DataFrame(rows),
               'Exploratory (c) at five seeds: perturbation size against margin and the two-sample model for the '
               'precision contrasts of Follow-up 12, seeds 1 to 5 (as the supplement\'s perturbation figure draws them)', ROLE_EXPL,
-              notes=['Analysis (c) as specified on 14 October 2026, applied to Follow-up 12\'s pairs (row of 10 November 2026). '
-                     'Flip rates in %, with 95% intervals over targets (10000 replicates, random-number seed 2026).'],
               colspec='lrlll')
 
 def pert_curve(xmax):
@@ -1278,7 +1524,7 @@ def fig_perturbation(out, save, plt, pert, wide=False):
   missing = [c for c in PERT_HW + PERT_ONE if c not in p.index]
   if missing or len(p) != len(PERT_HW + PERT_ONE):
     raise SystemExit(f'c_perturbation.csv: contrasts {sorted(p.index)}; expected {PERT_HW + PERT_ONE}')
-  xs, ys = pert_curve(0.8)
+  xs, ys = pert_curve(PERT_XMAX)
   for c in p.index:     # the drawn line and the table's prediction agree at every point
     r = p.loc[c]
     _, y = pert_curve(float(r.delta_over_mu))
@@ -1288,7 +1534,9 @@ def fig_perturbation(out, save, plt, pert, wide=False):
   if set(order) != set(PERT_NUM_POS):
     raise SystemExit(f'Fig. 3: numbered points {sorted(PERT_NUM_POS)} against {order}')
   W = 7.16 if wide else 3.5
-  fig, ax = plt.subplots(figsize=(W, 2.45))
+  # ISC round 4 of 2026-12-09 (layout E, from layout B): the column version is a body figure, so its axes are shorter
+  # (PERT_H_COL); its legend stands above the axes (round 5), and the supplement's wide version keeps its size
+  fig, ax = plt.subplots(figsize=(W, 2.45 if wide else PERT_H_COL))
   fig.subplots_adjust(**col_margins(W, left=0.13, right=0.955, top=0.97, bottom=0.18))
   model_line, = ax.plot(xs, 100 * ys, color=INK, lw=0.9, ls='--', zorder=1)
   rows = []
@@ -1300,7 +1548,12 @@ def fig_perturbation(out, save, plt, pert, wide=False):
                   lw=0, elinewidth=0.7, capsize=0, mfc='white' if c == 'HWh(V6,G)' else col,
                   mec=col if c == 'HWh(V6,G)' else 'white', mew=0.8 if c == 'HWh(V6,G)' else 0.3, zorder=3)
       num = order.index(c) + 1
-      if PERT_NUM_POS[c] == 'above':
+      pos = (PERT_NUM_POS if wide else PERT_NUM_POS_COL)[c]
+      if pos in ('right', 'left'):
+        ax.annotate(str(num), (x, y), xytext=(4 if pos == 'right' else -4, 0), textcoords='offset points',
+                    ha='left' if pos == 'right' else 'right', va='center', fontsize=8, zorder=5,
+                    bbox=dict(boxstyle='square,pad=0.05', fc='white', ec='none'))   # the dashed model line passes behind
+      elif pos == 'above':
         ax.annotate(str(num), (x, 100 * float(r.observed_ci_high)), xytext=(0, 1.5), textcoords='offset points',
                     ha='center', va='bottom', fontsize=8)
       else:
@@ -1315,23 +1568,16 @@ def fig_perturbation(out, save, plt, pert, wide=False):
   hs = [ax.plot([], [], 'o', color=NAVY, ms=3.8, mec='white', mew=0.3)[0],
         ax.plot([], [], 'o', color=NAVY, ms=3.8, mfc='white', mec=NAVY, mew=0.8)[0],
         ax.plot([], [], 'D', color=ROSE, ms=3.8, mec='white', mew=0.3)[0], model_line]
-  ax.set_xlim(0, 0.8)
-  ax.set_ylim(0, PERT_YMAX)
+  ax.set_xlim(0, PERT_XMAX)
+  ax.set_xticks([k / 10 for k in range(7)])
+  ax.set_xticks([k / 20 for k in range(1, 12, 2)], minor=True)
+  ax.set_ylim(0, PERT_YMAX_COL)
   ax.set_yticks(range(0, 36, 5))
-  # note 3 of 18 November 2026: the y label stands above the axis, so the axis line runs to the top (the ticks still
-  # stop at 35, below the legend); it stopped at 35 until then (R90)
-  ax.set_xlabel('Median score shift / median top-two margin')
+  # note 3 of 18 November 2026: the y label stands above the axis (R90); since ISC round 5 (column version) and round 6
+  # (wide version) of 2026-12-09 the axis ends at 35, its last tick, under the legend
+  ax.set_xlabel('Median ranking-score difference / median ranking margin')
   ax.set_ylabel('Top-1 flip rate (%)')
-  # R90 (2026-11-12): the legend sits in the upper left, above every point, number and the model line (the y axis
-  # runs to PERT_YMAX, with ticks to 35 only); the entries use the caption's words
-  leg = ax.legend(hs, PERT_LEGEND, loc='upper left', fontsize=8, handletextpad=0.4, borderaxespad=0.3, frameon=True,
-                  framealpha=1, edgecolor='#BBBBBB', fancybox=False, borderpad=0.4, labelspacing=0.3)
-  leg.get_frame().set_linewidth(0.5)
-  fig.canvas.draw()
-  lb = leg.get_window_extent().transformed(ax.transData.inverted())
-  tops = [100 * float(p.loc[c, 'observed_ci_high']) for c in p.index if float(p.loc[c, 'delta_over_mu']) <= lb.x1]
-  if lb.y0 <= max(tops) + 4 or lb.y0 <= 100 * float(pert_curve(min(lb.x1, 0.8))[1][-1]):
-    raise SystemExit(f'Fig. 2: the legend (from y = {lb.y0:.1f}) meets the points or the model line')
+  leg_kw = dict(fontsize=8, handletextpad=0.4, borderpad=0.4, labelspacing=0.3)
   # Key of the numbered points (options round of 2026-11-19): under the x label, in two columns, numbers in order;
   # the figure grows at the bottom by the key's height, so the axes keep their size and place in inches
   if set(PERT_KEY) != set(order):
@@ -1346,7 +1592,7 @@ def fig_perturbation(out, save, plt, pert, wide=False):
   key_texts = []
   for k, c in enumerate(order):
     col, row = divmod(k, rows_k)
-    key_texts.append(fig.text(PERT_KEY_COL_IN[col], extra - pad_in - (row + 0.5) * row_in, f'{k + 1}  {PERT_KEY[c]}',
+    key_texts.append(fig.text(PERT_KEY_COL_IN[col], extra - pad_in - (row + 0.5) * row_in, f'{k + 1}  {(PERT_KEY if wide else PERT_KEY_COL)[c]}',
                               transform=fig.dpi_scale_trans, ha='left', va='center', fontsize=8))
   fig.canvas.draw()
   rend = fig.canvas.get_renderer()
@@ -1356,7 +1602,59 @@ def fig_perturbation(out, save, plt, pert, wide=False):
     raise SystemExit('Fig. 3: the key meets the x label')
   if max(b.x1 for b in kb[:rows_k]) >= min(b.x0 for b in kb[rows_k:]) - 6:
     raise SystemExit('Fig. 3: the key\'s two columns touch')
-  ylabel_top(fig, ax, 'Top-1 flip rate (%)')
+  # ISC round 4 of 2026-12-09, second reading (STY-03, rule of the first reader: no rotated axis label): the column
+  # version writes its y label horizontally above the axis again; the axes give up the room at the top, so the figure
+  # keeps its height (the float does not grow)
+  room = (YLAB_PAD_PT + 1.3 * ax.yaxis.label.get_fontsize()) / 72
+  if wide:
+    # ISC round 6 of 2026-12-09: the wide version grows at the top by that room, as ylabel_top(grow=True) made it grow
+    # until round 5, so that it keeps its height; its y label and its legend stand in that room, as in the column version
+    W0, H0 = fig.get_size_inches()
+    q = ax.get_position()
+    fig.set_size_inches(W0, H0 + room)
+    ax.set_position([q.x0, q.y0 * H0 / (H0 + room), q.width, q.height * H0 / (H0 + room)])
+  # ISC round 24 of 2026-12-21: the axes stand in the middle of the figure, with the y tick labels at the left margin and
+  # the legend at the right one, and the key of the points is centered under the axes
+  edge_axes(fig, ax, center=True)
+  fig.canvas.draw()
+  kb = [t.get_window_extent(fig.canvas.get_renderer()) for t in key_texts]
+  shift = (fig.bbox.width - min(b.x0 for b in kb) - max(b.x1 for b in kb)) / 2 / fig.dpi
+  for t in key_texts:
+    t.set_x(t.get_position()[0] + shift)
+  W1, H1 = fig.get_size_inches()
+  q = ax.get_position()
+  # ISC round 5 of 2026-12-09 (C1-10 of the second reading of round 4): the legend left the axes, where it covered the
+  # numbers of points 6, 7, and 9 and the tops of some bars. It stands above the axes, at the right margin of the figure
+  # (FIG_EDGE_PT from the edge since ISC round 24) and beside the y label, in its round-4 frame and words; the axes end below it,
+  # and the figure keeps its height. ISC round 6 of 2026-12-09: the wide version (Fig. S4) sets its legend the same way,
+  # in two columns, since it has the width (until round 5 it stood inside the axes, R90)
+  wide_kw = dict(ncols=2, columnspacing=1.2) if wide else {}
+  leg = fig.legend(hs, PERT_LEGEND, loc='upper right', bbox_to_anchor=(1 - FIG_EDGE_PT / 72 / W1, 1 - 0.5 / 72 / H1), borderaxespad=0,
+                   frameon=True, framealpha=1, edgecolor='#BBBBBB', fancybox=False, **wide_kw, **leg_kw)
+  leg.get_frame().set_linewidth(0.5)
+  fig.canvas.draw()
+  lb = leg.get_window_extent().transformed(fig.transFigure.inverted())
+  top = min(q.y1 - (0 if wide else room) / H1, lb.y0 - PERT_LEG_GAP_PT / 72 / H1)
+  ax.set_position([q.x0, q.y0, q.width, top - q.y0])
+  ylabel_top(fig, ax, 'Top-1 flip rate (%)', grow=False)
+  # every number and every bar stays inside the axes, below the legend, and clear of the other numbers
+  fig.canvas.draw()
+  rend = fig.canvas.get_renderer()
+  nums = [t for t in ax.texts if t.get_text().strip().isdigit()]
+  if len(nums) != len(order):
+    raise SystemExit(f'Fig. 2: {len(nums)} numbers drawn for {len(order)} points')
+  lbb, abb = leg.get_window_extent(rend), ax.bbox
+  for t in nums:
+    bb = t.get_window_extent(rend)
+    if bb.overlaps(lbb) or bb.y1 > abb.y1 or bb.y0 < abb.y0 or bb.x1 > abb.x1:
+      raise SystemExit(f'Fig. 2: the number {t.get_text()} meets the legend or leaves the axes')
+    for u in nums:
+      if u is not t and bb.overlaps(u.get_window_extent(rend)):
+        raise SystemExit(f'Fig. 2: the numbers {t.get_text()} and {u.get_text()} meet')
+  if max(float(p.loc[c, 'delta_over_mu']) for c in p.index) > PERT_XMAX:
+    raise SystemExit('Fig. 2: a point lies beyond the x axis')
+  if max(100 * float(p.loc[c, 'observed_ci_high']) for c in p.index) > PERT_YMAX_COL:
+    raise SystemExit('Fig. 2: a bar runs above the y axis')
   save(fig, 'fig4_perturbation' + ('_wide' if wide else ''), ROLE_EXPL, 'Supplementary figure (Fig. 2 of an earlier draft, moved for space): top-1 flip rate against the ratio of the median ranking-score '
        'shift to the median top-two margin, nine contrasts, with the two-sample model' +
        (', 7.16 in wide for the supplement' if wide else ''))
@@ -1391,13 +1689,16 @@ def fig_seeds(out, save, plt, q3, wide=False):
   ax.set_xlim(0.3, 20.7)
   ax.set_yticks(range(-8, 9, 2))
   ax.set_ylim(-9.2, 9.2)
-  ax.set_xlabel('First n seeds')
-  ax.set_ylabel('v5e minus L4 success (points)')
+  # ISC round 12 of 2026-12-19 (decision 3): \mathit, because mathtext.default is 'regular' and $n$ alone prints upright
+  ax.set_xlabel('First $\\mathit{n}$ seeds')     # ISC version of 2026-12-08 (item AP14): italic n, as in the caption
+  ax.set_ylabel('v5e minus L4 success rate (points)')
   ax.text(20.6, 8.6, 'Band: ±2 points', ha='right', va='top')
   r2 = d[two].iloc[0]
   ax.plot([9.0], [-7.6], 'D', ms=4.2, color=ROSE, mec='white', mew=0.3)
-  ax.text(9.6, -7.6, f'n = 2: interval [{pc(r2.ci_low)}, {pc(r2.ci_high)}]', va='center')
-  ylabel_top(fig, ax, 'v5e minus L4 success (points)')
+  # ISC round 12 of 2026-12-19 (decision 3): the symbol n in italics, as in the x label and the caption (\mathit, as above)
+  ax.text(9.6, -7.6, f'$\\mathit{{n}}$ = 2: interval [{pc(r2.ci_low)}, {pc(r2.ci_high)}]', va='center')
+  edge_axes(fig, ax)     # ISC round 24 of 2026-12-21: equal white margins at the left and at the right
+  ylabel_top(fig, ax, 'v5e minus L4 success rate (points)')
   save(fig, 'fig5_seed_curve' + ('_wide' if wide else ''), 'follow-up 8 (outside the pre-registered study)',
        'Fig. 5: v5e minus L4 success of the overall top-1 against the first n seeds, 60 targets' +
        (', 7.16 in wide for the supplement' if wide else ''))
@@ -1467,8 +1768,9 @@ def fig_size(out, save, plt, large_hw, rule):
 # ---------------------------------------------------------------------------------------------------------------------
 # Tables I to IV
 
-ARM_FOLDER = {'V5': 'main', 'V6': 'main', 'G': 'main', 'GT': 'main', 'Gd': 'main', 'V6h': 'main', 'Gh': 'main', 'C': 'main',
-              'A': 'a100', 'AT': 'a100', 'Ah': 'a100', 'H': 'h100'}
+# the rows of Table I follow the devices: v5e, v6e, L4, A100, H100, Xeon, each with its base arm first (2026-12-17)
+ARM_FOLDER = {'V5': 'main', 'V6': 'main', 'V6h': 'main', 'G': 'main', 'GT': 'main', 'Gd': 'main', 'Gh': 'main',
+              'A': 'a100', 'AT': 'a100', 'Ah': 'a100', 'H': 'h100', 'C': 'main'}
 PRICE_KEY = {'TPU v5 lite': ('v5e', 'v5litepod-1'), 'TPU v6 lite': ('v6e', 'ct6e-standard-1t'),
              'NVIDIA L4': ('l4', 'g2-standard-8'), 'cpu': ('cpu', 'n2-highmem-16'),
              'NVIDIA A100-SXM4-80GB': ('a100', 'a2-ultragpu-1g'), 'NVIDIA H100 80GB HBM3': ('h100', 'a3-highgpu-1g')}
@@ -1484,7 +1786,9 @@ def table_arms(out, samples, prices):
     diffs = []
     att, mp, cfg = set(s.attention.dropna()), set(s.matmul_precision.dropna()), set(s.config)
     if att == {'triton'}:
-      diffs.append('Triton attention kernel')     # labels of 2026-11-17, in words
+      # labels of 2026-11-17, in words; ISC round 10 of 2026-12-19: "Triton attention" and "deterministic flag", the
+      # names that the text uses
+      diffs.append('Triton attention')
     elif att != {'xla'}:
       raise SystemExit(f'{arm}: attention {att}')
     if mp == {'highest'}:
@@ -1492,7 +1796,7 @@ def table_arms(out, samples, prices):
     elif mp:
       raise SystemExit(f'{arm}: matmul precision {mp}')
     if any(c.endswith('_det') for c in cfg):
-      diffs.append('deterministic-operations flag')
+      diffs.append('deterministic flag')
     jax = sorted(set(s.jax.astype(str)))
     lt = sorted(set(s.libtpu.dropna().astype(str)))
     pf, mt = PRICE_KEY[dk]
@@ -1524,13 +1828,9 @@ def table_arms(out, samples, prices):
   # every cell stays on one line, so a row reads at a glance; without the device column the table fits the column
   write_table(out, 'TI_arms', df, 'Arms of the Main Study and of Follow-Ups 3 and 9', 'design', colspec='llr',
               tex_df=tdf,
-              notes=[ARMS_NOTE + ' ' + MEMORY_NOTE + ' ' + PRIMARY_NOTE + f' Every arm ran jax {next(iter(jx))}. The TPU arms ({", ".join(ARM_NAME[a] for a in tpu)}) ran libtpu '
-                     f'{next(iter(ltx))}. '
-                     f'Prices are from cloud/prices.csv, read on {", ".join(sorted(set(df["price read on"].str.split(", ").sum()))[:-1])}, and {sorted(set(df["price read on"].str.split(", ").sum()))[-1]}. '
-                     'An arm that ran in regions with different prices has two prices (the price of each process region, '
-                     'or europe-west4 where no row exists). Follow-up 7 used jax ' + ', '.join(sw_v) + ' (libtpu '
-                     + ', '.join(sorted(set(sw.libtpu.dropna().astype(str)))) + ' on the v6e). Provisioning by follow-up is '
-                     'in TABREFPROV. The main study ran on demand.'])
+              notes=[ARMS_NOTE.replace('list price.', 'list price in each run\'s region.') +
+                     ' For regions without a recorded price, USD/h is the europe-west4 price. Arms with two prices ran in '
+                     'regions with different prices.'])
   # Reading notes of 2026-11-20: in the body, Table I fills the column exactly at 9 pt, unscaled: the same rows in a
   # tabular* as wide as the line, with the extra space between the columns (\extracolsep{\fill}), so its rules line up
   # with the text. The one-column supplement keeps TI_arms.tex at its natural width.
@@ -1548,8 +1848,10 @@ def table_arms(out, samples, prices):
 
 
 T2_GROUP = {'recompilation': 'Recompilation alone', 'primary pair': 'Primary pairs',
-            'seed yardstick': 'Change of seed (reference)', 'default use': 'Default GPU attention'}   # R57
-T2_ROWS = [('recompilation', ['RC(V5)', 'RC(V6)', 'RC(G)']), ('primary pair', ['HW(V5,V6)', 'HW(V6,G)', 'HWminus', 'HW(G,C)']),
+            'seed yardstick': 'Change of seed (reference)', 'default use': 'Default Triton attention'}   # R57
+# ISC round 4 of 2026-12-09: a second indented row under L4 vs CPU carries +5.0 [0.0, 15.0], which left the note
+T2_ROWS = [('recompilation', ['RC(V5)', 'RC(V6)', 'RC(G)']), ('primary pair', ['HW(V5,V6)', 'HW(V6,G)', 'HWminus', 'HW(G,C)',
+                                                                             'HWminusC']),
            ('seed yardstick', ['SD(V6)']), ('default use', ['DU'])]
 
 
@@ -1572,10 +1874,11 @@ def table_headline(out, con, hwrc, main_dir=None):
     raise SystemExit(f'Table II: no returned value for {c}, whose top-1 rate is not 0')
   for role, names in T2_ROWS:
     for c in names:
-      if c == 'HWminus':
-        d = {s: pick(hwrc, hardware='HW(V6,G)', recompilation='RC(G)', statistic=s) for s in
+      if c in ('HWminus', 'HWminusC'):
+        hwc = 'HW(V6,G)' if c == 'HWminus' else 'HW(G,C)'
+        d = {s: pick(hwrc, hardware=hwc, recompilation='RC(G)', statistic=s) for s in
              ('flip_top1', 'flip_success', 'flip_matters')}
-        rows.append({'role': role, 'contrast': 'HW(V6,G) minus RC(G) (points)', 'pairs': int(pick(con, contrast='HW(V6,G)',
+        rows.append({'role': role, 'contrast': f'{hwc} minus RC(G) (points)', 'pairs': int(pick(con, contrast=hwc,
                      statistic='flip_top1').n), **{k: diff_ci(d[s]) for k, s in
                      (('top-1 flip (%)', 'flip_top1'), ('success flip (%)', 'flip_success'),
                       ('flips that matter (%)', 'flip_matters'))},
@@ -1587,8 +1890,15 @@ def table_headline(out, con, hwrc, main_dir=None):
                                                           'bit_identical_fraction')}
       assert g['flip_top1'].role == role, (c, g['flip_top1'].role)
       b = g['bit_identical_fraction']
-      rows.append({'role': role, 'contrast': c, 'pairs': int(g['flip_top1'].n), 'top-1 flip (%)': rate_ci(g['flip_top1']),
-                   'success flip (%)': rate_ci(g['flip_success']), 'flips that matter (%)': rate_ci(g['flip_matters']),
+      # ISC round 5 of 2026-12-09 (NU1-03): a flip that matters is a top-1 flip that is also a success flip (Methods
+      # III-C), so for the seed row it rests on the same unrelated sample numbers as the top-1 flip and prints n/a (the
+      # 7.7 [3.8, 12.0] of SD(V6) stays in the main study's contrasts.csv)
+      # ISC round 10 of 2026-12-19: the seed row's top-1 cell prints n/a too, as in the body's TII_headline_col (the
+      # 80.5 [77.5, 83.2] of SD(V6) stays in the main study's contrasts.csv)
+      rows.append({'role': role, 'contrast': c, 'pairs': int(g['flip_top1'].n),
+                   'top-1 flip (%)': NA if c == 'SD(V6)' else rate_ci(g['flip_top1']),
+                   'success flip (%)': rate_ci(g['flip_success']),
+                   'flips that matter (%)': NA if c == 'SD(V6)' else rate_ci(g['flip_matters']),
                    'ligand RMSD, median (Å)': sig3_ci(g['m4_ligand_rmsd_median']),
                    'C-alpha RMSD, median (Å)': sig3_ci(g['m4_ca_rmsd_global_median']),
                    'bit-identical samples': f'{round(float(b.estimate) * int(b.n))} of {int(b.n)}',
@@ -1598,7 +1908,7 @@ def table_headline(out, con, hwrc, main_dir=None):
   if float(gc.ci_low) > 0 or float(gc.estimate) <= 0:
     raise SystemExit('Table II note: HW(G,C) minus RC(G) no longer "exceeds, with an interval that includes 0"')
   if int(wex.loc['HW(G,C)', 'units_with_pose_rmsd']) != 1:
-    raise SystemExit('Table II note: the L4 vs CPU returned value no longer rests on one prediction')
+    raise SystemExit('Table II note: the L4 vs Xeon returned value no longer rests on one prediction')
   ca = pick(con, contrast='HW(V5,V6)', statistic='m4_ca_rmsd_global_median').estimate
   if round(float(ca), 4) != 0.0445:
     raise SystemExit(f'C-alpha median of HW(V5,V6) is {ca}: superseded folder?')
@@ -1606,7 +1916,7 @@ def table_headline(out, con, hwrc, main_dir=None):
   # unscaled (the intervals stay in the CSV twin and the supplement)
   short = {'top-1 flip (%)': 'top-1 (%)', 'success flip (%)': 'success (%)', 'flips that matter (%)': 'matter (%)',
            'ligand RMSD, median (Å)': 'ligand (Å)', 'C-alpha RMSD, median (Å)': 'C-alpha (Å)',
-           'bit-identical samples': 'identical', 'returned, changed (Å)': 'returned'}
+           'bit-identical samples': 'bit-identical', 'returned, changed (Å)': 'top-ranked (Å)'}   # layout E: unit in the head
   gc = pick(hwrc, hardware='HW(G,C)', recompilation='RC(G)', statistic='flip_top1')   # v2c of 2026-11-26 (T9/B2)
   if float(gc.ci_low) > 0:
     raise SystemExit('Table II note: HW(G,C) minus RC(G) no longer has an interval that includes 0')
@@ -1616,7 +1926,8 @@ def table_headline(out, con, hwrc, main_dir=None):
   t = t.rename(columns=short)
   # Style round of 2026-11-19: an indented row under v6e vs L4 ('v6e vs L4 beyond recompilation (points)' on one line
   # from 2026-11-17, 'minus recompile L4 (points)' before), so the table fits the text width at \footnotesize unscaled
-  t['contrast'] = t['contrast'].replace({'HW(V6,G) minus RC(G) (points)': '\\INDENT minus recompile L4 (points)'})
+  t['contrast'] = t['contrast'].replace({'HW(V6,G) minus RC(G) (points)': '\\INDENT minus recompile L4 (points)',
+                                         'HW(G,C) minus RC(G) (points)': '\\INDENT minus recompile L4 (points)'})
   trows = []
   for role, g in t.groupby('role', sort=False):
     trows.append({'contrast': '\\GROUP ' + T2_GROUP[role]})
@@ -1625,10 +1936,13 @@ def table_headline(out, con, hwrc, main_dir=None):
   hw = list(tdf.contrast)
   if hw.index('\\INDENT minus recompile L4 (points)') != hw.index('HW(V6,G)') + 1:
     raise SystemExit('Table II: the beyond-recompilation row no longer follows v6e vs L4')
-  write_table(out, 'TII_headline', df, 'Flips and Structure Differences in the Main Study', ROLE_MAIN,
+  if hw[hw.index('HW(G,C)') + 1] != '\\INDENT minus recompile L4 (points)':
+    raise SystemExit('Table I: the beyond-recompilation row no longer follows L4 vs Xeon')
+  write_table(out, 'TII_headline', df, 'Flips and Structural Differences in the Main Study', ROLE_MAIN,
               # 10.4 pt between columns instead of 12: with the indented row the table is 528 pt wide at the default,
-              # 12 pt over the text width, and 515.5 pt with it (2026-11-19)
-              colspec='@{\\hspace{10.4pt}}'.join('lrlllllll'), tex_df=tdf,
+              # 12 pt over the text width, and 515.5 pt with it (2026-11-19); ISC round 4 of 2026-12-09: 9.1 pt, because the
+              # unit in the head of the last column (``returned (Å)'') made the table 526.1 pt wide at 10.4 pt (515.7 pt at 9.1 pt)
+              colspec='@{\\hspace{8.2pt}}'.join('lrlllllll'), tex_df=empty_cells(tdf),
               # minimal note of 2026-11-19 (captions describe, the text interprets); the seed row keeps one line of
               # legend, and Methods (Contrasts and Statistics) explains it
               # options round of 2026-11-19 (Table II B): what the reader needs to read the columns; the CPU's 6
@@ -1637,19 +1951,88 @@ def table_headline(out, con, hwrc, main_dir=None):
               # (IV-A) and the supplement, why the seed row carries no top-1 information in Methods (III-C); the note
               # now says what none and n/a mean
               # reading notes of 2026-11-23: the n/a part has its own verb
-              notes=['Flips are percentages of predictions, with 95% bootstrap intervals over targets. The indented '
-                     'row subtracts L4 recompilation, the secondary reference. The registered reference is recompilation on the '
-                     'v6e, which had no events, so against it the excess equals the rate. Ligand and C-alpha are median RMSDs of paired samples. Returned '
-                     '(post hoc) is the median ligand RMSD between differing returned samples. The top-1 flip of the '
-                     'seed row carries no information. None means no change, and n/a means not applicable. '
-                     # v2c of 2026-11-26 (T9/B2): the L4 vs CPU sentence of P10 (16 November), dropped with N17 on
-                     # 20 November, back in short form
-                     # v2d space pass of 2026-11-26: the same sentence, shorter
-                     # v2f writing review of 2026-11-26: full sentences again (rules 1 and 4)
-                     f'The L4 vs CPU row covers the {int(gc.n_targets)} targets that the CPU ran, with seeds 1 and 2. On '
-                     f'these targets, the top-1 rate of this row minus L4 recompilation, with seeds 1 to 5, is {diff_ci(gc)} points. '
-                     'Follow-up 4 covers all 60 targets.'])
+              # ISC round 4 of 2026-12-09: a note of four sentences that describe the columns and rows. The +5.0
+              # [0.0, 15.0] of the L4 vs CPU row moved into the second indented row; the registered reference of the
+              # indented row, the 4.9% bound, and the degenerate interval are in Results (IV-A) and Methods (III-C);
+              # Follow-up 4 is in Results (IV-D)
+              # second pass of the same round: two lines at full width; "carries no information" is in Methods
+              # (III-C: only the success flip and the structural shifts of the seed contrast are informative), and
+              # "none" and "n/a" read as words
+              # ISC round 4 of 2026-12-09 (layout E): this full table moved to the appendix; the body prints the
+              # one-column flip table below (TII_headline_col). The note says what the returned column measures
+              # (finding of the style reading of layout A) and keeps the decided seed-row sentence
+              # layout E (same round): 40 words; the units are in the heads, "none" and "n/a" read as words, and the
+              # seed-row sentence is kept in a shorter form
+              # ISC round 5 of 2026-12-09 (NU1-03): the seed row's flips-that-matter cell prints n/a, so the last sentence
+              # covers both cells (Method III-C: of the seed contrast's flips, only the success flip is informative); it names
+              # the flips only, because the structural shifts (the Å columns) are informative; 43 words
+              # ISC round 10 of 2026-12-19: the seed row's top-1 cell prints n/a, and the last sentence says that these
+              # flips do not apply (41 words)
+              # ISC round 13 of 2026-12-19 (notes 1, 9, and 15 of Lorenzo): the cells that do not apply print EMPTY_CELL,
+              # and the note says what "none" and these cells mean; "seeds 1 to 5" as in Table II, so that the note
+              # keeps 43 words
+              # ISC round 14 of 2026-12-20 (note 14 of Lorenzo, item 7): "with seeds 1 to 5" instead of the apposition; the
+              # row label already names the L4 ("minus recompile L4 (points)"), so the note drops it and keeps 43 words
+              notes=['Brackets give 95% intervals over targets. Indented rows subtract recompilation on their targets with seeds 1 to 5. '
+                     'Å columns give median RMSDs of paired samples or differing top-ranked ligands (post '
+                     'hoc). None means no top-ranked ligand changed. ' + empty_note()])
+  table_headline_col(out, df)
   return df
+
+
+def table_headline_col(out, df):
+  """ISC round 4 of 2026-12-09 (layout E, from layout B): the main-study table of the body in one column at 8 pt
+  (\\footnotesize), unscaled. Same flip cells as TII_headline (now in the appendix) with their intervals and the same
+  two indented rows (L4 recompilation subtracted, seeds 1 to 5); the structure columns stay in TII_headline. The italic
+  group labels of TII_headline are kept (decision of the reading notes of 2026-11-17), and the top-1 and flips-that-matter
+  cells of the seed row print n/a, because the sample numbers of different seeds are unrelated (ISC round 5 of
+  2026-12-09, NU1-03: the flips-that-matter cell too; ISC round 10 of 2026-12-19: TII_headline prints n/a in the same
+  cells, and 80.5 [77.5, 83.2] stays in the main study's contrasts.csv)."""
+  rates = [('top-1 flip (%)', 'top-1 (\\%)'), ('success flip (%)', 'success (\\%)'), ('flips that matter (%)', 'matter (\\%)')]
+  lines = ['% TII_headline_col (one-column table of the body, ISC round 4 of 2026-12-09). Generated by '
+           'analysis/paper_assets_isc.py; do not edit.', f'% Role: {ROLE_MAIN}',
+           '\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}llll@{}}', '\\toprule',
+           'contrast & ' + ' & '.join(h for _, h in rates) + ' \\\\', '\\midrule']
+  csv = []
+  for role, g in df.groupby('role', sort=False):
+    lines.append(f'\\multicolumn{{4}}{{@{{}}l}}{{\\emph{{{tex(T2_GROUP[role])}}}}} \\\\')
+    for _, r in g.iterrows():
+      c = r['contrast']
+      # ISC round 4 of 2026-12-09 (P1, finding STY S8 on layout E): shorter labels in the first column; the note names the L4
+      # recompilation of the indented rows, and the default-attention row names its two arms as Method III-C does
+      if c.endswith('minus RC(G) (points)'):
+        label = '\\enspace minus recompile'
+      elif c == 'DU':
+        label = 'L4 Triton vs L4'
+      else:
+        label = tex(reader_label(c))
+      cells = [r[k] for k, _ in rates]
+      if c == 'SD(V6)':
+        cells[0] = cells[2] = 'n/a'
+      # ISC round 13 of 2026-12-19 (notes 1, 9, and 10 of Lorenzo): the LaTeX cells print EMPTY_CELL, the CSV keeps n/a
+      lines.append(' & '.join([label] + [tex(EMPTY_CELL if x == 'n/a' else x) for x in cells]) + ' \\\\')
+      csv.append({'contrast': label.replace('\\enspace ', '  '), **{k: x for (k, _), x in zip(rates, cells)}})
+  lines += ['\\bottomrule', '\\end{tabular*}%']
+  if sum(1 for l in lines if 'minus recompile' in l) != 2:
+    raise SystemExit('TII_headline_col: two indented rows expected (v6e vs L4 and L4 vs Xeon)')
+  body = '\n'.join(lines) + '\n'
+  no_em_dash(body, 'TII_headline_col')
+  (out / 'tables' / 'TII_headline_col.tex').write_text(body)
+  ASSETS['tables/TII_headline_col.tex'] = (ROLE_MAIN, 'one-column main-study table of the body (ISC round 4 of 2026-12-09)')
+  write_csv(out, 'TII_headline_col', pd.DataFrame(csv), ROLE_MAIN, 'CSV twin of the one-column main-study table')
+  write_note(out, 'TII_headline_col',
+             # ISC round 10 of 2026-12-19: the decided text of 40 words; the seed row's n/a cells read as "do not apply"
+             # ISC round 14 of 2026-12-20 (note 14 of Lorenzo, item 7): "with seeds 1 to 5" instead of the apposition, 40
+             # words; the row label "minus recompile" does not name the L4, so the note keeps it. The note stays on three
+             # lines at 8 pt; "with seeds 1 and 2" for the Xeon too would add a fourth line and one line of the body
+             ['Flips are percentages of predictions, with 95% intervals over targets. Indented rows subtract L4 '
+              'recompilation on their targets with seeds 1 to 5, in points. The Xeon ran 6 targets, seeds 1 and 2. Across '
+              # ISC round 13 of 2026-12-19 (note 9 of Lorenzo): the sentence covers both cells of the seed row (Method
+              # III-B: for the seed contrast, only success flips and structural shifts are informative); 39 words,
+              # 43 with the n/a sentence
+              'seeds, only success flips apply.' + ('' if EMPTY_CELL == '' else ' ' + empty_note())],
+             ROLE_MAIN, 'note below the one-column main-study table')
+  CAPTIONS['capTabHeadlineCol'] = 'Flips in the Main Study'
 
 
 def gpu_followup_cost(main_dir, prices_df):
@@ -1690,6 +2073,12 @@ def gpu_followup_cost(main_dir, prices_df):
                'memory_table) on the follow-ups\' samples.csv; A agrees with a100_20261018/cost_both_regions.csv (median '
                'wall, fresh) and memory.csv at every bucket.')
   return s, m
+
+
+def num_word(n):
+  """A count that opens a sentence, in words (ISC version of 2026-12-08)."""
+  return {1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine',
+          10: 'Ten'}[n]
 
 
 def gib_range(v):
@@ -1757,37 +2146,70 @@ def table_q2(out, cost, mem, memlimit, gpu_cost=None, gpu_mem=None, price_dates=
   gib = gib_range(args_gpu)
   if ' to ' in gib:
     raise SystemExit(f'Table III note: arguments on the GPUs are {gib} GiB, not one value')
+  # ISC round 10 of 2026-12-19: the A100 and H100 rows name their follow-ups in the LaTeX tables (Q2 is pre-registered
+  # for the v5e, v6e, L4, and L4 Triton); the CSV twins keep the arm codes
+  fu_arm = {'A': 'A100 (FU3)', 'H': 'H100 (FU9)'}
   write_table(out, 'TIII_q2', df, 'Time, Cost, and Memory per Structure (Q2)', 'pre-specified (Q2: M6 and M7) for the '
               'v5e, v6e, L4 and L4 Triton; follow-ups 3 and 9 for the A100 and H100; memory limit descriptive'
               + ('; warm cost of the L4 Triton and H100 descriptive, measured later' if warm_th is not None else ''),
-              colspec='lrrrrrrrrrrl',
+              # ISC round 10 of 2026-12-19: 11.5 pt between columns instead of 12, because the labels A100 (FU3) and
+              # H100 (FU9) made the table 526 pt wide, over the 516 pt text width (about 513 pt with them at 11.5 pt)
+              colspec='@{\\hspace{11.5pt}}'.join('lrrrrrrrrrrl'),
+              # ISC round 13 of 2026-12-19 (note 16 of Lorenzo): "$\\geq$5120" as in Table V of the body; the CSV twin keeps
+              # "at least 5120"
+              # ISC round 31 of 2026-12-22 (reading notes, Table S7): the decimal points of the four USD columns in line
+              align={c: [pad_decimals] for c in ('USD fresh', 'USD amortized', 'USD amortized Spot', 'USD warm')},
+              tex_df=df.assign(arm=df.arm.replace(fu_arm), **{'largest completed; first failed (tokens)': df[
+                  'largest completed; first failed (tokens)'].map(lambda v: ('≥' + str(v).split(' ')[-1])
+                                                                  if str(v).startswith('at least') else v)}),
               head=[' & \\multicolumn{2}{c}{256 tokens (s)} & \\multicolumn{2}{c}{1024 tokens (s)} & '
-                    '\\multicolumn{4}{c}{USD per structure at 1024} & \\multicolumn{2}{c}{GiB at 1024} & '
+                    # ISC version of 2026-12-08 (items AP12, R16-15 and R15-13): the unit after 1024, and "device" for
+                    # the device's memory, so that "limit" means only the memory limit in tokens
+                    # ISC round 10 of 2026-12-19: GiB over both memory columns, and "at 1024 tokens" only over the
+                    # memory of the structure, because the device limit does not depend on the input size; the two
+                    # memory heads take two lines, so the table keeps its width
+                    '\\multicolumn{4}{c}{USD per structure at 1024 tokens} & \\multicolumn{2}{c}{GiB} & '
                     'memory limit (tokens) \\\\',
                     '\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-11}\\cmidrule(l){12-12}',
                     'arm & compile & inference & compile & inference & fresh & amortized & amort.\\ Spot & warm & '
-                    'memory & limit & largest; first failed \\\\'],
+                    # ISC round 13 of 2026-12-19 (note 16 of Lorenzo): "largest completed", the word of Table V, over two
+                    # lines so that the table keeps its width
+                    'at 1024 & device & largest completed; \\\\',
+                    ' & & & & & & & & & tokens & limit & first failed \\\\'],
               # the note's wording is fixed; the values are computed here
-              notes=['A structure is one target with one seed and five samples. Each time is the median over the runs '
-                     'that compiled the model from scratch, for inputs padded to 256 tokens or 1024 tokens. A process also loads '
-                     'the model and writes its outputs, and the inference time of the process already includes the compilation. '
-                     'Cost is the process wall time per structure times the on-demand list price, unless marked Spot. '
-                     f'The amortized cost spreads one compilation over the {batch1024} targets of bucket 1024, as the plan '
-                     'defines the amortized cost. The warm cost comes from a new process that loads the model compiled by the first run '
-                     'from a saved cache, measured on seed~1 of the 10 pilot targets '
-                     f'({int(nwarm.min())} of these targets at 1024).' + warm_later,
-                     f'We read list prices on {main_read} ({fu_read}). The costs exclude VM setup, idle time, and boot disk. '
-                     'Every main-study run was on demand. Memory is the compiled peak plus the arguments on the device, '
-                     'as the plan defines the memory metric (M7). On GPUs, XLA\'s compiled peak already includes the arguments, so this '
-                     'metric counts the arguments twice there. We found the memory limit by padding the input '
-                     '7D5C to ever larger buckets. The column gives the largest bucket that ran and the first that failed.'
-                     + (' The A100 and H100 limits come from a separate measurement.' if memlimit_ah is not None else '')
-                     + ' The A100 and H100 rows are follow-ups, specified after the main results were read. The CPU ran '
-                     f'{int(ct[ct.bucket == 256].targets.iloc[0])} target at 256 tokens and {int(c512.targets)} targets at 512 tokens, '
-                     'with seeds 1 and 2. The inference time of a fresh process includes the compilation. The amortized '
-                     'cost removes 7/8 of each process\'s compile time from the wall time of the process before the median is taken, so '
-                     'the amortized cost can fall below the cost of the median inference time.'])
-  # Style round of 2026-11-21 (decisions on the doubts): the size of the double count on GPUs and the CPU's time and
+              notes=['A structure is one target with one seed and five samples. Times are medians over fresh processes, '
+                     'and costs are on demand unless marked Spot. The A100 and H100 rows come from follow-ups.'])
+  # ISC round 4 of 2026-12-09: a compact copy for the body (Table III), one column at 8 pt: the inference time at 1024
+  # tokens (compilation included), the amortized on-demand cost, the memory metric M7, and the largest input that ran.
+  # The same cells as TIII_q2; the appendix and the supplement keep the full table with its notes
+  def largest(v):
+    v = str(v)
+    return ('≥' + v.split(' ')[-1]) if v.startswith('at least') else v.split(';')[0]
+  # ISC round 10 of 2026-12-19: the last column is the largest completed input, as its cells (before the semicolon)
+  qb = pd.DataFrame({'arm': df['arm'], 'time (s)': df['inference 1024 (s)'], 'cost (USD)': df['USD amortized'],
+                     'memory (GiB)': df['memory 1024 (GiB)'],
+                     'largest completed (tokens)': df['largest completed; first failed (tokens)'].map(largest)})
+  write_table(out, 'TIII_q2_body', qb, 'Time, Cost, and Memory per Structure at 1024 Tokens (Q2)',
+              'pre-specified (Q2: M6 and M7) for the v5e, v6e, L4 and L4 Triton; follow-ups 3 and 9 for the A100 and '
+              'H100; body copy of TIII_q2', colspec='lrrrr', tex_df=qb.assign(arm=qb.arm.replace(fu_arm)),
+              # ISC round 31 of 2026-12-22 (reading notes, Table V): the decimal points of the costs in line
+              align={'cost (USD)': [pad_decimals]},
+              # two header lines: one line was 7.4 pt wider than the column at \\footnotesize
+              head=['arm & time & cost & memory & largest completed \\\\', ' & (s) & (USD) & (GiB) & (tokens) \\\\'],
+              # ISC round 4 of 2026-12-09, second pass: two lines; the structure, the shared compilation, and the
+              # follow-up rows are in Results (IV-E)
+              # ISC round 4 of 2026-12-09 (layout E): the note says that the time includes one compilation per process
+              # and that the cost spreads one compilation over the 8 targets of the bucket (finding confirmed in the
+              # readings of layouts A and B: the two columns used different bases without saying so)
+              # ISC round 4 of 2026-12-09, second reading (C1-03, C3-02, NU2-2): the note says that the cost uses the
+              # process wall time, and that the compiled peak already includes the arguments on GPUs
+              # ISC round 8 of 2026-12-17: the time is the inference time, and the double count on GPUs is said
+              # ISC round 32 of 2026-12-22: the double count on every arm. On the TPUs it follows from the records: at 256
+              # tokens the code, the outputs, and the temporary buffers take less memory than the compiled peak
+              notes=['Inference times are medians over fresh processes and include one compilation. Costs use the '
+                     f'process wall time at on-demand prices and spread one compilation over {batch1024} targets. Memory '
+                     'adds the arguments to the compiled peak and so counts them twice.'])
+  # Style round of 2026-11-21 (decisions on the doubts): the size of the double count and the CPU's time and
   # cost at 512 moved from the note into the text (Floats Moved From the Main Text); the generator checks the values
   if gib != '1.12' or f'{float(c512.median_wall_s):.0f}' != '3949' or usd3(c512.median_usd_per_structure_standard) != '1.27':
     raise SystemExit(f'TIII_q2: the supplement text prints 1.12 GiB, 3949 s and 1.27 USD; now {gib}, '
@@ -1799,12 +2221,19 @@ def table_q2(out, cost, mem, memlimit, gpu_cost=None, gpu_mem=None, price_dates=
              # options round of 2026-11-19 (Table V B): the warm cost, the memory limit and the follow-up rows are
              # in the supplement's full note and in the headers
              # reading notes of 2026-11-20 (61 words); the supplement keeps the full note
-             ['A structure is one target with one seed and five samples. Times are medians over runs that compiled the '
-              'model from scratch, and inference includes compilation. Cost is on demand unless marked Spot. The '
-              f'amortized cost spreads one compilation over the {batch1024} targets of bucket 1024. Memory is the '
-              # v2c of 2026-11-26 (B24): the double count on GPUs and the warm base, from the full note
-              'compiled peak plus the arguments. This metric counts the arguments twice on GPUs. Warm costs come from reruns '
-              f'on seed~1 of the 10 pilot targets, {int(nwarm.min())} of these targets at 1024. SUPPTABQTWO has the full note.'],
+             # ISC round 4 of 2026-12-09: the short note of the reading of 2026-12-09 (CAPB); warm-cost targets,
+             # the device column, the separate measurement, and the pointer are in the supplement's full note and in
+             # the appendix's paragraph on Q2
+             # layout E (same round): 39 words, a legend only; the definition of a structure is in Results IV-E, and
+             # the supplement's full note keeps it
+             # ISC round 8 of 2026-12-17: the Spot prices are named (41 words)
+             # ISC round 10 of 2026-12-19: the labels of the A100 and H100 rows name their follow-ups (FU3, FU9); the
+             # warm costs at 1024 tokens rest on the 2 pilot targets of that bucket, with seed 1 (cost_summary.csv of
+             # the main study and warm_th_20261111/summary.csv: 2 processes each; a100_20261018: repetition w, 2
+             # targets); 42 words
+             ['Times are medians over fresh runs, and inference includes compilation. Costs are on demand, or at Spot '
+              'prices where marked. Memory adds arguments to the compiled peak, which already includes them. '
+              'Warm costs rest on 2 pilot targets with seed~1.'],
              'pre-specified (Q2: M6 and M7); appendix of the main paper', 'short note below TIII_q2 in the main paper\'s appendix')
   # Without results/analysis/warm_th_<DATE>/ the warm cells of the L4 Triton and the H100 stay empty and the note
   # keeps a TODO line (warm_th_20261111 exists since 2026-11-11, so the cells and the note's sentence are written).
@@ -1838,7 +2267,7 @@ def table_followups(out, d, fu12_targets):
   r = s1['HW(V6,G)']
   add('1', 'protein-protein targets, success at DockQ 0.23', tsx('ppi'),
       f'v6e vs L4 minus recompile L4 (the larger reference) {diff_ci(m)} points; success flip {rate_ci(r)}% (one of {int(r.n)} predictions)',
-      'descriptive; one prediction flipped in each platform pair')
+      'descriptive; success flipped in one prediction in each of the two platform pairs')
   # FU2
   e = d['embed']
   n0 = {}
@@ -1847,7 +2276,7 @@ def table_followups(out, d, fu12_targets):
     n0[p] = (int((x.single_identical & x.pair_identical).sum()), len(x))
   assert len(set(n0.values())) == 1
   k, n = list(n0.values())[0]
-  add('2', 'trunk embeddings saved', tsx('embed'), f'trunk embeddings bit-identical on {k} of {n} targets, v5e vs v6e '
+  add('2', 'trunk outputs saved', tsx('embed'), f'trunk outputs bit-identical on {k} of {n} targets, v5e vs v6e '
       'and v6e vs L4', 'present at the trunk output')
   # FU3
   h = d['a100_hw']
@@ -1856,11 +2285,24 @@ def table_followups(out, d, fu12_targets):
   s11 = {rid: s11[(s11.id == rid) & (s11.statistic == 'flip_top1')].reading.iloc[0] for rid in ('P1', 'P2')}
   if s11 != {'P1': 'attributed to the platform', 'P2': 'attributed to the default matmul precision'}:
     raise SystemExit(f'{FU03_A6}: section 11 top-1 readings changed ({s11}); Table S8 states platform and precision')
-  add('3', 'A100 (base, Triton, and highest precision arms)', tsx('a100'),
+  # ISC round 20 of 2026-12-20: the A100 highest arm ran 60 targets with seeds 1 and 2 (row of 2026-10-16); the L4-A100
+  # interval against both references; the section 11 reading of HWh(A,C) includes 0 (inconclusive), and the post hoc
+  # reading with recompilation on seeds 1 and 2 (Ha2) attributes it to the platform
+  f3 = d['fu03_a6']
+  p2, ha2 = (f3[(f3.id == rid) & (f3.statistic == 'flip_top1')].iloc[0] for rid in ('P2', 'Ha2'))
+  gl = pick(h, hardware='HW(G,A)', recompilation='RC(G)', statistic='flip_top1')
+  if not (float(gl.ci_low) > 0 and float(p2.ci_low) < 0 < float(p2.ci_high) and p2.seeds_x == '1, 2'
+          and int(p2.n_targets) == 60 and ha2.reading == 'attributed to the platform'):
+    raise SystemExit(f'{FU03_A6} or a100 hw_minus_rc.csv changed; Table S8 row 3 states the L4-A100 interval against '
+                     'both references, seeds 1 and 2 of the A100 highest arm, and the inconclusive precision reading')
+  add('3', 'A100 (base, Triton, and highest-precision arms)', f'{tsx("a100")}; {int(p2.n_targets)}, 2',
       f'L4 vs A100 minus recompile A100 (the larger reference) {diff_ci(ga)}; v6e vs A100 minus recompile A100 (the larger '
       f'reference) {diff_ci(va)}',
-      'our description: L4 vs A100 interval contains 0; v6e vs A100 interval above 0. Section 11 rule, computed '
-      'after all results: v6e highest vs A100 highest, platform (top-1); A100 highest vs CPU, precision (top-1)')
+      'our description: L4 vs A100 interval includes 0 against recompilation on the A100 and lies above 0 against '
+      'recompilation on the L4; v6e vs A100 interval above 0. Section 11 rule, computed on 26 November 2026, after the '
+      'results through Follow-up 21 were read: v6e highest vs A100 highest, platform (top-1); A100 highest vs Xeon, '
+      'precision (top-1), inconclusive because the interval includes 0 (a post hoc reading with recompilation on '
+      'seeds 1 and 2 gives platform)')
   assert float(ga.ci_low) < 0 < float(ga.ci_high) and float(va.ci_low) > 0
   # FU4
   c = d['cpu_con']
@@ -1876,9 +2318,9 @@ def table_followups(out, d, fu12_targets):
     raise SystemExit('Table S8 FU4: HWh(G,C) minus RC(G) no longer lies above 0; the row says platform')
   # v2k (meta M-12): the 12 bit-identical CPU predictions come from the repeated pilot and the main study, not from
   # Follow-up 4
-  add('4', 'CPU on all 60 targets', tsx('cpu60'), f'v5e vs CPU {rate_ci(v5c)}%; v6e vs CPU {rate_ci(v6c)}%; recompile '
-      f'v5e and recompile v6e bit-identical, {nb} of {nb} samples; L4 highest vs CPU minus recompile L4 {diff_ci(hgc)}',
-      f'section 11 rule: L4 highest vs CPU, platform (top-1); our description: outside Follow-up 4, the CPU outputs of '
+  add('4', 'Xeon on all 60 targets', tsx('cpu60'), f'v5e vs Xeon {rate_ci(v5c)}%; v6e vs Xeon {rate_ci(v6c)}%; recompile '
+      f'v5e and recompile v6e bit-identical, {nb} of {nb} samples; L4 highest vs Xeon minus recompile L4 {diff_ci(hgc)}',
+      f'section 11 rule: L4 highest vs Xeon, platform (top-1); our description: outside Follow-up 4, the Xeon outputs of '
       f'the repeated pilot and of the main study were bit-identical in {mm.group(1)} of {mm.group(2)} predictions')
   # FU5
   dec = d['feat_decision']
@@ -1886,7 +2328,8 @@ def table_followups(out, d, fu12_targets):
   phrase = 'the host is excluded as a source of the HW differences'
   if phrase not in dec['statement']:
     raise SystemExit('feat decision.json: statement changed')
-  add('5', 'featurization host (four CPU families), model inputs only', tsx('feat'),
+  # ISC round 10 of 2026-12-19: "input preparation", the name that Methods and the Discussion use for featurization
+  add('5', 'host input preparation (four CPU families), model inputs only', tsx('feat'),
       f'{mi["identical"]} of {mi["compared"]} model-input comparisons identical',
       'the host is excluded as a source of the differences between platforms')
   # FU6
@@ -1897,9 +2340,18 @@ def table_followups(out, d, fu12_targets):
       'the main conclusion does not hold with official inputs (an interval not above 0)'
   if [br['flip_top1'], br['flip_success'], br['flip_matters']] != [holds, holds, fails]:
     raise SystemExit(f'msa reading_rule.csv branches changed: {br}')
-  add('6', 'official AlphaFold 3 inputs (MSA, templates)', tsx('msa'),
+  # ISC round 20 of 2026-12-20: the main-study flips that matter against recompilation on the L4 (interval not above 0
+  # either) and the official-minus-ColabFold readings ("similar": the interval contains 0, row of 2026-10-19)
+  mft = pick(d['main_hw'], hardware='HW(V6,G)', recompilation='RC(G)', statistic='flip_matters')
+  sim = rule[[c for c in rule.columns if ' minus HW(' in c]]
+  if not float(mft.ci_low) <= 0 or sim.shape[1] != 3 or set(sim.to_numpy().ravel()) != {'similar'}:
+    raise SystemExit('Table S8 row 6: the main-study flips that matter minus recompile L4 lie above 0, or an '
+                     'official-minus-ColabFold difference is not similar')
+  add('6', 'official AlphaFold 3 inputs (alignments, templates)', tsx('msa'),
       f'v6e official vs L4 official minus recompile L4 official {diff_ci(t1)}; flips that matter {diff_ci(ftm)}',
-      f'top-1 and success: {holds}; flips that matter: {fails}')
+      f'top-1 and success: {holds}; flips that matter: {fails}. Every official minus ColabFold difference is '
+      f'similar (its interval includes 0). Our description: in the main study, v6e vs L4 minus recompile L4 also has '
+      f'an interval not above 0 for flips that matter ({diff_ci(mft)})')
   # FU7
   c, k, rule = d['sw_con'], d['sw_cmp'], d['sw_rule']
   b6 = pick(c, contrast='SW(V6)', statistic='bit_identical_fraction', targets='all 60')
@@ -1911,11 +2363,11 @@ def table_followups(out, d, fu12_targets):
   add('7', 'software stack (jax 0.10.1) on the same devices', tsx('sw'),
       f'software stack on the v6e: {round(float(b6.estimate) * int(b6.n))} of {int(b6.n)} samples bit-identical; '
       f'software stack on the L4 minus recompile L4 {diff_ci(sg)}',
-      'the software stack moves the top-1 less than v6e vs L4, which measures the platform stack')
+      'the software stack moves the top-1 less than v6e vs L4, which measures the whole platform stack')
   # FU8
   ans = d['seeds_answer']['all 60']['answer']
   r2 = seed_curve(d['q3']).set_index('n_seeds').loc[2]
-  add('8', 'seeds 6 to 20 on the v5e and the L4', tsx('seeds'), f'v5e minus L4 success at n = 2: {diff_ci(r2)} (Fig. S3)',
+  add('8', 'seeds 6 to 20 on the v5e and the L4', tsx('seeds'), f'v5e minus L4 success rate at n = 2: {diff_ci(r2)} (Fig. S3)',
       f'Q3 answer {ans}, not stable')
   # FU9
   h = d['h100_hw']
@@ -1942,7 +2394,7 @@ def table_followups(out, d, fu12_targets):
     if r.answer != 'no size difference detected at this sample size':
       raise SystemExit('large reading_rule.csv answer changed')
     hs.append(f'{clab(pair + " minus " + r.reference)} {diff_ci(r)} (width {pc(r.interval_width)})')
-  add('10', 'large targets (1025--1536 tokens) against size controls (at most 1024)', tsx('large'),
+  add('10', 'large targets (1025--1536 tokens) against size controls (at most 1024 tokens)', tsx('large'),
       'large minus control: ' + '; '.join(hs), 'no size difference detected at this sample size')
   # FU11
   rule, h = d['repl_rule'], d['repl_hw']
@@ -1975,22 +2427,28 @@ def table_followups(out, d, fu12_targets):
          for s in ('flip_success', 'flip_matters')]
   if any(float(r.ci_low) != 0.0 for r in h39):
     raise SystemExit('Table IV FU12: a post-cutoff interval no longer starts at 0; the cell says it does')
-  add('12', 'matmul precision highest on the v6e and the L4 (v6e highest, L4 highest), seeds 3 to 5', tsx('prec5'),
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items S22 and R4-14): "matrix-product precision" as in the text,
+  # and the end of the reading cell added after the record's words, which stay (D14)
+  add('12', 'highest matrix-product precision on the v6e and the L4 (v6e highest, L4 highest), seeds 3 to 5', tsx('prec5'),
       f'v6e highest vs L4 highest minus recompile v6e: top-1 {hs[0]}; success {hs[1]}; flips that matter {hs[2]}',
       f'all 60: does not shrink to the recompilation level; 39 post-cutoff targets: success {diff_ci(h39[0])} and flips '
       f'that matter {diff_ci(h39[1])}, intervals start at 0 (events on {nt} targets), so by the rule\'s words the two '
-      f'rates shrink to the recompilation level, but we add no attribution')   # v2k (meta M-64)
-  for row in FU1314_ROWS + FU15_ROW + FU16_ROW + [FU17_21_ROWS[k] for k in sorted(FU17_21_ROWS)]:
+      f'rates shrink to the recompilation level, but we add no attribution, and the intervals that include 0 make this '
+      'reading inconclusive')   # v2k (meta M-64)
+  for row in FU1314_ROWS + FU15_ROW + FU16_ROW + [FU17_21_ROWS[k] for k in sorted(FU17_21_ROWS)] + \
+      [FU22_27_ROWS[k] for k in sorted(FU22_27_ROWS)] + [FU28_ROWS[k] for k in sorted(FU28_ROWS)] + \
+      [FU29_33_ROWS[k] for k in sorted(FU29_33_ROWS)]:   # paper v3; ISC round 9 of 2026-12-19: follow-ups 29 to 33
     add(*row)
   df = pd.DataFrame(rows)
-  write_table(out, 'TIV_followups', df, 'Follow-ups 1 to 21, outside the pre-registered study and specified after the main '
-              'results were read (FU10 and FU11 with OSF addenda registered before their runs): what changed, targets and '
+  write_table(out, 'TIV_followups', df, 'Follow-ups 1 to 33, outside the pre-registered study and specified after the main '
+              'results were read (FU10, FU11, and FU13 to FU33 with OSF addenda registered before their runs): what changed, targets and '
               'seeds, headline with 95% interval, and the reading in the record\'s words (for Follow-ups 1 to 4, which have no '
               'reading rule, our description), with the paper\'s names for '
               'platforms and contrasts', ROLE_FU,
-              colspec='rp{2.6cm}lp{6.2cm}p{5.0cm}',
-              notes=['Rates in %, differences in points. "Minus recompile X" subtracts the recompilation rate on X. '
-                     'Pairs of platforms measure the whole platform stack, not the chip alone.'])
+              # ISC version of 2026-12-08 (item S22): ragged-right paragraph columns; the note's first sentence with a verb
+              colspec='r>{\\raggedright\\arraybackslash}p{2.6cm}l>{\\raggedright\\arraybackslash}p{6.2cm}'
+                      '>{\\raggedright\\arraybackslash}p{5.0cm}',
+              tex_df=italic_symbol_cells(df))     # ISC round 12 of 2026-12-19 (decision 3): row 8, italic n
   return df
 
 
@@ -2081,8 +2539,9 @@ def table_fu03_q3_memory(out, q3, mem):
   write_table(out, 'TS_fu03_q3', pd.DataFrame(rows),
               'Follow-up 3, Q3: success rate of the overall top-ranked sample over the first n seeds, per condition, '
               'with the A100 and the A100 Triton arm added, and the spread between conditions, in %', ROLE_FU3,
-              notes=['The table uses 60 targets. The CPU ran seeds 1 and 2 only, so its column stops at n = 2. Pairwise '
-                     'differences with intervals are in the table of differences in success rate.'], colspec='r' + 'r' * (len(FU3_CONDS) + 1))
+              colspec='r' + 'r' * (len(FU3_CONDS) + 1),
+              # ISC round 13 of 2026-12-19 (note 15 of Lorenzo): an arm that did not run a seed prints NOT_RUN
+              tex_df=pd.DataFrame(rows).map(lambda v: NOT_RUN if v == '' else v))
   pairs = [c for c in q[q.statistic == 'success_difference'].condition.unique() if 'A' in c.split('-')]
   drows = []
   for pr in pairs:
@@ -2095,12 +2554,13 @@ def table_fu03_q3_memory(out, q3, mem):
   write_table(out, 'TS_fu03_q3diff', pd.DataFrame(drows),
               'Follow-up 3, Q3: differences in the success rate of the overall top-ranked sample for every pair with '
               'the A100 or the A100 Triton arm, percentage points, with 95% intervals', ROLE_FU3,
-              notes=['Q3 asks for the smallest n at which every pairwise interval lies within plus or minus 2 points.'],
-              colspec='l' + 'l' * q.n_seeds.nunique())
+              colspec='l' + 'l' * q.n_seeds.nunique(),
+              # ISC round 13 of 2026-12-19 (note 15 of Lorenzo): the Xeon pair at n = 3 to 5 prints NOT_RUN
+              tex_df=italic_symbols(pd.DataFrame(drows)).map(lambda v: NOT_RUN if v == '' else v))
   mrows = []
   for r in mem.itertuples():
     mrows.append({'Arm': r.platform, 'Bucket': int(r.bucket), 'Processes': int(r.processes),
-                  'Peak plus arguments (GiB)': sig3(r.compiled_peak_plus_args_gib),
+                  'Compiled peak + arguments (GiB)': sig3(r.compiled_peak_plus_args_gib),
                   'Compiled peak (GiB)': sig3(r.compiled_peak_gib),
                   'Allocator peak in use (GiB)': sig3(r.alloc_peak_in_use_gib),
                   'Device limit (GiB)': sig3(r.device_limit_gib),
@@ -2108,8 +2568,7 @@ def table_fu03_q3_memory(out, q3, mem):
   write_table(out, 'TS_fu03_memory', pd.DataFrame(mrows),
               'Follow-up 3, M7: device memory of the A100, A100 Triton, and A100 highest arms per token bucket against '
               'the device limit', ROLE_FU3,
-              notes=['Medians per bucket. On GPUs the compiled peak already includes the arguments, so peak plus '
-                     'arguments counts the arguments twice (as TABREFQTWO notes).'], colspec='lrrrrrrr')
+              colspec='lrrrrrrr')
   return len(rows), len(drows), len(mrows)
 
 
@@ -2188,6 +2647,16 @@ def warm_th_summary(main_dir):
   NOTES.append(f'Table III: warm cells of GT and H from {d.name}/summary.csv (analysis/warm_th.py; every check of '
                'checks.csv passed).')
   return w.reset_index(drop=True)
+
+
+def bf16_sizes(ml, code):
+  """The two bfloat16 columns of TS_fu33 (ISC round 10 of 2026-12-19): the largest completed size and the stopping
+  size of the memory-limit analysis, "not reached" when no size failed; the same values as memlimit_cell."""
+  if len(ml) != 1 or pd.isna(ml.iloc[0].largest_completed_size):
+    raise SystemExit(f'TS_fu33: the bfloat16 memory limit of {code} has {len(ml)} rows or no completed size')
+  r = ml.iloc[0]
+  return {'bfloat16 largest completed (tokens)': f'{int(r.largest_completed_size)}',
+          'bfloat16 stopping size (tokens)': 'not reached' if pd.isna(r.stopping_size) else f'{int(r.stopping_size)}'}
 
 
 def memlimit_cell(ml):
@@ -2317,7 +2786,7 @@ def fu14_bar_rows(main_dir, d):
 FU13_CLEAR_PT = 2.0      # Fig. 2 (R120b): clearance between title, legend, axes and the next panel's decorations
 FU13_EDGE_PT = 1.0       # and between the outermost texts and the figure's edges
 FU13_AX_IN = (1.15, 0.75)  # axes heights of panels (a) and (b), in inches (R120b; the R120 preview had 1.276, 0.834)
-FU13_LEFT = 0.27
+FU13_LEFT = (0.10, 0.26)   # ISC round 24 of 2026-12-21: first left sides of panels (a) and (b); the passes below set them
 GREEN = '#228833'   # no longer drawn (2026-11-19): in grayscale it matched ROSE; the pair marks are GOLD squares
 
 
@@ -2352,15 +2821,17 @@ def fu13_prim_seeds12(main_dir, d, main):
   return rows
 
 
+FU13_EPS_TICKS = {2.0 ** -6: '1/64', 2.0 ** -3: '1/8', 1.0: '1', 2.0: '2', 4.0: '4', 8.0: '8'}
+
+
 def fig_fu13(out, save, plt, main_dir, d):
   """The follow-up 13 figure of the main text, one column: (a) the perturbation curve of the top-1 flip rate against
   eps, with the 95% intervals of the two primary pairs' rates (seeds 1 and 2, fu13_prim_seeds12) as a band and the trunk-output
   differences measured by the layer-capture arm as triangles; (b) top-1 flip rates with the bfloat16 and the float32
   trunk.
-  Layout of 2026-11-16: (a) horizontal y label on two lines; the
+  Layout of 2026-11-16, y label of (a) along the axis since ISC round 24 of 2026-12-21; the
   measured trunk-output differences on the x axis, single as ROSE triangles and pair as GOLD squares (2026-11-19); ylim 0 to 50 (axis
-  and ticks 0 to 40); legend above the panel, under its title, in two rows of three columns, at the left edge of the
-  label area. (b) points and 95% intervals as in Fig. 1 (bfloat16 NAVY above, float32 GOLD below) on a square-root x
+  and ticks 0 to 40); legend above the panel, under its title, in two rows of three columns, centered on the figure. (b) points and 95% intervals as in Fig. 1 (bfloat16 NAVY above, float32 GOLD below) on a square-root x
   scale from 0 to 26; rows at 4, 3, 2, 1 and recompilation on the L4 at -0.25, with thin rules in the label area only;
   one-row legend between the title and the panel. The height is the least that keeps FU13_CLEAR_PT between every title,
   legend, axes and the decorations of the panel above (two passes: draw, measure, place); the generator stops if any
@@ -2396,12 +2867,14 @@ def fig_fu13(out, save, plt, main_dir, d):
   PT = 72.0
   h1, h2 = FU13_AX_IN
 
-  def draw(top, gap, bot, pad_a, pad_b):
+  right = 1 - FIG_EDGE_PT / PT / 3.5     # ISC round 24 of 2026-12-21 (0.97 before)
+
+  def draw(top, gap, bot, pad_a, pad_b, left_a, left_b):
     """One drawing with the given margins (points); returns the figure and its measured parts."""
     H = (top + gap + bot) / PT + h1 + h2
     fig = plt.figure(figsize=(3.5, H))
-    a = fig.add_axes([FU13_LEFT, (bot / PT + h2 + gap / PT) / H, 0.97 - FU13_LEFT, h1 / H])
-    b = fig.add_axes([FU13_LEFT, bot / PT / H, 0.97 - FU13_LEFT, h2 / H])
+    a = fig.add_axes([left_a, (bot / PT + h2 + gap / PT) / H, right - left_a, h1 / H])
+    b = fig.add_axes([left_b, bot / PT / H, right - left_b, h2 / H])
     twin = []
     # (a)
     a.axhspan(100 * lo, 100 * hi, color=BAND, lw=0, zorder=0)
@@ -2416,28 +2889,36 @@ def fig_fu13(out, save, plt, main_dir, d):
     twin += [{'panel': 'a', 'series': 'flip_top1', 'x': r.eps_u, 'y': r.estimate, 'y_low': r.ci_low,
               'y_high': r.ci_high} for r in g.itertuples()]
     for (pair, kind), x in marks.items():
+      # ISC version of 2026-12-08 (items I28 and R16-05): a black edge on the GOLD squares (2.1:1 against white)
       a.plot([x], [0], marker='^' if kind == 'single' else 's', ms=5 if kind == 'single' else 4.2,
-             color=ROSE if kind == 'single' else GOLD, mec='none', ls='none',
+             color=ROSE if kind == 'single' else GOLD, mec='none' if kind == 'single' else INK,
+             mew=0 if kind == 'single' else 0.5, ls='none',
              clip_on=False, zorder=5)
       twin.append({'panel': 'a', 'series': f'trunk output {pair} {kind}', 'x': x, 'y': np.nan, 'y_low': np.nan,
                    'y_high': np.nan})
     a.set_xscale('log', base=2)
     a.set_xlim(*xa_lim)
-    a.set_xticks([2.0 ** k for k in range(-6, 4)])
-    a.set_xticklabels(['1/64', '', '1/16', '', '1/4', '', '1', '', '4', ''])
+    # ISC round 30 of 2026-12-22: a tick and a label at every measured size, and at no other place
+    if sorted(float(x) for x in g.eps_u) != sorted(FU13_EPS_TICKS):
+      raise SystemExit(f'Fig. 3(a): measured sizes {sorted(g.eps_u)} against the ticks {sorted(FU13_EPS_TICKS)}')
+    a.set_xticks(list(FU13_EPS_TICKS))
+    a.set_xticklabels(list(FU13_EPS_TICKS.values()))
     a.minorticks_off()
     a.set_ylim(0, A_YMAX)
     a.set_yticks([0, 10, 20, 30, 40])
     a.spines['left'].set_bounds(0, 40)
-    a.set_xlabel('Perturbation size (units of u)')
-    a.set_ylabel('Top-1\nflip (%)', rotation=0, ha='right', va='center', multialignment='center')
+    # ISC version of 2026-12-08: italic u, as in the caption (ISC round 10 of 2026-12-19: \mathit, because
+    # mathtext.default is 'regular' and $u$ alone prints upright)
+    a.set_xlabel('Perturbation size (units of $\\mathit{u}$, log scale)')
+    a.set_ylabel('Top-1 flip (%)', y=0.4)     # ISC round 24 of 2026-12-21: along the axis, centered on its ticks 0 to 40
     ta = a.set_title('(a) Perturbation arm, v6e', loc='left', fontsize=FS, style='italic', pad=pad_a)
-    tri = lambda col, m='^', ms=5: Line2D([], [], marker=m, ms=ms, color=col, mec='none', ls='none')  # noqa: E731
+    tri = lambda col, m='^', ms=5: Line2D([], [], marker=m, ms=ms, color=col, mec=INK if col == GOLD else 'none',  # noqa: E731
+                                          mew=0.5 if col == GOLD else 0, ls='none')
     # two rows of three columns, filled column by column: (Perturbation, Single), (Primary pairs, Pair), (Recompile)
     la = fig.legend([Line2D([], [], color=NAVY, marker='o', ms=3.2, lw=0.9), tri(ROSE), Patch(color=BAND, lw=0),
                      tri(GOLD, 's', 4.2), Line2D([], [], color=INK, lw=0.7, ls=(0, (3, 2)))],
                     ['Perturbation', 'Single, measured', 'Primary pairs', 'Pair, measured', 'Recompile, L4'],
-                    loc='lower left', bbox_to_anchor=(FU13_EDGE_PT / PT / 3.5, a.get_position().y1 + FU13_CLEAR_PT / PT / H),
+                    loc='lower center', bbox_to_anchor=(0.5, a.get_position().y1 + FU13_CLEAR_PT / PT / H),
                     ncol=3, fontsize=8, handletextpad=0.4, borderaxespad=0, borderpad=0, labelspacing=0.25,
                     handlelength=1.4, columnspacing=1.2)
     # (b)
@@ -2448,14 +2929,14 @@ def fig_fu13(out, save, plt, main_dir, d):
         b.plot([100 * float(r['lo']), 100 * float(r['hi'])], [y + dy] * 2, color=col, lw=1.0, solid_capstyle='butt',
                clip_on=False, zorder=3)
         b.plot(100 * float(r['est']), y + dy, marker='o' if col == NAVY else 's', ms=3.8 if col == NAVY else 3.6,
-               color=col, mec='white', mew=0.3, ls='none',
-               clip_on=False, zorder=4)
+               color=col, mec='white' if col == NAVY else INK, mew=0.3 if col == NAVY else 0.5, ls='none',
+               clip_on=False, zorder=4)     # ISC 2026-12-08 (I28): black edge on the GOLD squares
         twin.append({'panel': 'b', 'series': f'{lab} {"bfloat16" if col == NAVY else "float32"}', 'x': y,
                      'y': r['est'], 'y_low': r['lo'], 'y_high': r['hi']})
     b.set_xscale('function', functions=(lambda v: np.sqrt(np.clip(v, 0, None)), np.square))
     b.set_xlim(0, B_XMAX)
-    b.set_xticks([0, 1, 5, 10, 20])
-    b.set_xticklabels(['0', '1', '5', '10', '20'])
+    b.set_xticks([0, 1, 2, 3, 5, 10, 15, 20, 25])     # ISC round 30 of 2026-12-22 (0, 1, 5, 10, 20 before)
+    b.set_xticklabels(['0', '1', '2', '3', '5', '10', '15', '20', '25'])
     b.minorticks_off()
     b.set_ylim(min(ys) - 0.5, max(ys) + 0.5)
     b.set_yticks(ys)
@@ -2464,15 +2945,16 @@ def fig_fu13(out, save, plt, main_dir, d):
     b.spines['left'].set_visible(False)
     b.axvline(0, color=INK, lw=0.6, zorder=1)
     b.set_xlabel('Top-1 flip (%), with 95% interval')
-    tb = b.set_title('(b) Float32 trunk arms', loc='left', fontsize=FS, style='italic', pad=pad_b)
-    dot = lambda col, m='o', ms=3.8: Line2D([], [], color=col, lw=1.0, marker=m, ms=ms, mec='white', mew=0.3)  # noqa: E731
+    tb = b.set_title('(b) Float32-trunk arms', loc='left', fontsize=FS, style='italic', pad=pad_b)
+    dot = lambda col, m='o', ms=3.8: Line2D([], [], color=col, lw=1.0, marker=m, ms=ms,  # noqa: E731
+                                            mec=INK if col == GOLD else 'white', mew=0.5 if col == GOLD else 0.3)
     lb = fig.legend([dot(NAVY), dot(GOLD, 's', 3.6)], ['bfloat16 trunk', 'float32 trunk, highest'], loc='lower left',
-                    bbox_to_anchor=(FU13_LEFT, b.get_position().y1 + FU13_CLEAR_PT / PT / H), ncol=2, fontsize=8,
+                    bbox_to_anchor=(left_b, b.get_position().y1 + FU13_CLEAR_PT / PT / H), ncol=2, fontsize=8,
                     handletextpad=0.4, borderaxespad=0, borderpad=0, handlelength=1.4, columnspacing=1.2)
     # rules between rows, in the label area only
     for y0, y1 in zip(ys[:-1], ys[1:]):
       yf = fig.transFigure.inverted().transform(b.transData.transform((0, (y0 + y1) / 2)))[1]
-      fig.add_artist(Line2D([0.0, FU13_LEFT - 0.012], [yf, yf], transform=fig.transFigure, color=RULE_LIGHT, lw=0.3))
+      fig.add_artist(Line2D([1 - right, left_b - 0.012], [yf, yf], transform=fig.transFigure, color=RULE_LIGHT, lw=0.3))
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     k = PT / fig.dpi
@@ -2496,13 +2978,17 @@ def fig_fu13(out, save, plt, main_dir, d):
     e = {'title a below the top': m['H_pt'] - m['title_a'][3], 'panel b labels above the bottom': m['deco_b'][1]}
     return c, e
   top, gap, bot, pad_a, pad_b = 40.0, 50.0, 30.0, 27.0, 18.0
+  left_a, left_b = FU13_LEFT
   for _ in range(4):
-    fig, twin, m = draw(top, gap, bot, pad_a, pad_b)
+    fig, twin, m = draw(top, gap, bot, pad_a, pad_b, left_a, left_b)
     c, e = gaps(m)
     placed = [v for k_, v in c.items() if not k_.startswith('legend')]   # the legends sit at their anchors
-    if all(abs(v - FU13_CLEAR_PT) < 0.05 for v in placed) and all(abs(v - FU13_EDGE_PT) < 0.05 for v in e.values()):
+    off = [FIG_EDGE_PT - m['deco_a'][0], FIG_EDGE_PT - m['deco_b'][0]]     # the labels at the left margin (ISC round 24)
+    if (all(abs(v - FU13_CLEAR_PT) < 0.05 for v in placed) and all(abs(v - FU13_EDGE_PT) < 0.05 for v in e.values())
+            and all(abs(v) < 0.05 for v in off)):
       break
     plt.close(fig)
+    left_a, left_b = left_a + off[0] / PT / 3.5, left_b + off[1] / PT / 3.5
     pad_a += FU13_CLEAR_PT - c['title a above legend a']
     pad_b += FU13_CLEAR_PT - c['title b above legend b']
     top += (FU13_CLEAR_PT - c['title a above legend a']) + FU13_EDGE_PT - e['title a below the top']
@@ -2512,8 +2998,8 @@ def fig_fu13(out, save, plt, main_dir, d):
     raise SystemExit(f'Fig. 2: the layout did not settle: {c} {e}')
   if any(v < FU13_CLEAR_PT - 0.05 for v in c.values()) or any(v < FU13_EDGE_PT - 0.05 for v in e.values()):
     raise SystemExit(f'Fig. 2: a title, legend or panel touches another: {c} {e}')
-  if m['leg_a'][2] > 3.5 * PT or m['leg_b'][2] > 3.5 * PT:
-    raise SystemExit('Fig. 2: a legend leaves the figure on the right')
+  if m['leg_a'][0] < 0 or m['leg_a'][2] > 3.5 * PT or m['leg_b'][2] > 3.5 * PT:
+    raise SystemExit('Fig. 2: a legend leaves the figure')
   FU13_LAYOUT.clear()
   FU13_LAYOUT.update({'height_in': round(m['H_pt'] / PT, 3), **{k: round(v, 2) for k, v in {**c, **e}.items()}})
   print(f'NOTE Fig. 2 layout: height {m["H_pt"] / PT:.3f} in; clearances (pt): '
@@ -2550,8 +3036,12 @@ def fig_fu13_l(out, save, plt, main_dir, d, variant=False):
       g = ls_[(ls_.pair == pair) & (ls_.kind == kind) & (ls_.recycle == rec)].sort_values('depth')
       g = g[g.median_u > 0]
       col = L_COLORS[pair]
-      ax.fill_between(g.depth, g.min_u.clip(lower=g.median_u.min() / 10), g.max_u, color=col, alpha=0.15, lw=0)
+      lo = g.min_u.clip(lower=g.median_u.min() / 10)
+      ax.fill_between(g.depth, lo, g.max_u, color=col, alpha=0.15, lw=0)
       mk, ln = L_STYLE[pair]     # marker and line differ by pair, so the figure reads in grayscale (2026-11-19)
+      # ISC round 10 of 2026-12-19: thin edges in the pair's line style, so the two bands read apart in grayscale
+      for edge in (lo, g.max_u):
+        ax.plot(g.depth, edge, color=col, lw=0.6, ls=ln, alpha=0.9)
       ax.plot(g.depth, g.median_u, color=col, lw=1.0, ls=ln, marker=mk, ms=2.0, label=pair_name(pair))
       twin += [{'panel': f'{kind} r{rec}', 'series': pair, 'x': r.depth, 'y': r.median_u, 'y_low': r.min_u,
                 'y_high': r.max_u} for r in g.itertuples()]
@@ -2562,20 +3052,26 @@ def fig_fu13_l(out, save, plt, main_dir, d, variant=False):
     ax.autoscale_view()
     lo_, hi_ = ax.get_ylim()
     wide = hi_ / max(lo_, 1e-12) > 30      # over more than about a decade and a half, only the decades are labeled
-    ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _, wide=wide: '' if wide or f'{v:g}'[0] not in '2346' else f'{v:g}'))
+    # ISC version of 2026-12-08 (reading of 2026-12-06, items S81, R13-35 and R16-18): below 1, the minor ticks at 0.2
+    # and 0.5 are labeled too (the single representation of the last recycle had only the labels 1 and 2)
+    ax.yaxis.set_minor_formatter(FuncFormatter(
+        lambda v, _, wide=wide: '' if wide or not (f'{v:g}'[0] in '2346' if v >= 1 else f'{v:g}'.lstrip('0.')[:1] in '25')
+        else f'{v:g}'))
     ax.set_title(f'{"Single" if kind == "single" else "Pair"} representation, '
-                 f'{"first" if rec == 0 else "last"} recycle', fontsize=SUPP_WIDE_FS if variant else FS, style='italic',
+                 f'{"first" if rec == 0 else "last"} pass', fontsize=SUPP_WIDE_FS if variant else FS, style='italic',
                  loc='left', pad=3)
     ax.set_xlim(-1, 49)
     ax.set_xticks([0, 12, 24, 36, 48])
+  # ISC version of 2026-12-08 (items S81 and R14-34): italic u, as in the caption; the depths 0 and 48 in the caption
+  # ISC round 10 of 2026-12-19: \mathit, because mathtext.default is 'regular' and $u$ alone prints upright
   for ax in axes[:, 0]:
-    ax.set_ylabel('Difference (units of u)')
+    ax.set_ylabel('Difference (units of $\\mathit{u}$)')
   for ax in axes[1, :]:
-    ax.set_xlabel('Pairformer depth (0, its input; 48, the trunk output)')
+    ax.set_xlabel('Pairformer depth')     # the caption says what depths 0 and 48 are (the long label was cut)
   h, lab = axes[0, 0].get_legend_handles_labels()
   fig.legend(h, lab, loc='upper center', ncol=2, handlelength=2.0, columnspacing=1.4, borderaxespad=0.2)
   for ax in axes[:, 0]:
-    ylabel_top(fig, ax, 'Difference (units of u)', grow=False, align=list(axes[:, 0]))
+    ylabel_top(fig, ax, 'Difference (units of $\\mathit{u}$)', grow=False, align=list(axes[:, 0]))
   save(fig, 'fig_fu13_l' + ('_wide' if variant else ''), ROLE_FU13, 'Follow-up 13, layer capture: median relative '
        'difference against Pairformer depth' + (', text at 8 pt for the supplement' if variant else ''))
   if variant:     # (not "wide": the function's own wide is the span of a log axis)
@@ -2616,17 +3112,27 @@ def fu13_tables(out, main_dir, d, fig):
     if perts:
       named.append(f'perturbation, {len(perts)} sizes')
     vals = sorted(set(g.value))
-    rows.append({'Check': FU13_CHECK_NAMES.get(num, str(g.check.iloc[0])), 'Conditions': '; '.join(named) if num in '12' else
+    if num == '5':     # ISC round 10 of 2026-12-19: one value per TPU ("V5L r1 against V5 r1"), each named
+      vals = [f'{ARM_NAME[c.split(" against ")[1].split()[0]]} {v}' for c, v in zip(g.condition, g.value)]
+    if num == '6':     # ISC 2026-12-20: the capture files and the token subsets counted apart (checks_detail.csv)
+      det = read(main_dir, rel('checks_detail.csv'), dtype=str)
+      det = det[det.check == '6 capture']
+      files, subsets = det[det.condition != 'all'], det[det.condition == 'all']
+      if f'{len(det)}' != str(g.value.iloc[0]).split('/')[-1].split()[0]:
+        raise SystemExit('follow-up 13: the rows of check 6 in checks_detail.csv do not match checks.csv')
+      vals = [f'{files.detail.str.startswith("pass").sum()}/{len(files)} capture files complete and '
+              f'{subsets.detail.str.startswith("pass").sum()}/{len(subsets)} targets with the same token subset']
+    rows.append({'Check': FU13_CHECK_NAMES.get(num, str(g.check.iloc[0])), 'Conditions or value': '; '.join(named) if num in '12' else
                  '; '.join(vals), 'Result': 'pass' if (g.detail == 'pass').all() else 'FAIL'})
   # Style round of 2026-11-20: the completeness count left the note for the text (Checks and completeness, which
   # cites completeness.csv); the generator still reads it and stops if a planned cell is missing
   done = fu13_completeness(main_dir, d)
-  if not any('perturbation, 7 sizes' in r['Conditions'] for r in rows):
+  if not any('perturbation, 7 sizes' in r['Conditions or value'] for r in rows):
     raise SystemExit('follow-up 13: the checks note names 7 perturbation sizes')
   if done.split(' of ')[0] != done.split(' of ')[1]:
     raise SystemExit(f'follow-up 13: {done} planned cells complete; the text says every planned cell is complete')
   write_table(out, 'TS_fu13_checks', pd.DataFrame(rows), 'Follow-up 13: checks before any result', ROLE_FU13,
-              notes=['Perturbation, 7 sizes: the perturbation arm at each of its seven sizes.'], colspec='lll')
+              notes=['The condition "perturbation, 7 sizes" is the perturbation arm at each of its seven sizes.'], colspec='lll')
   # perturbation curve
   pcv = read(main_dir, rel('p_curve.csv'))
   rows = []
@@ -2634,29 +3140,33 @@ def fu13_tables(out, main_dir, d, fig):
     s = g.set_index('statistic')
     rows.append({'Size (units of u)': u_frac(eps), 'Top-1 flip': rate_ci(s.loc['flip_top1']),
                  'Success flip': rate_ci(s.loc['flip_success']), 'Flips that matter': rate_ci(s.loc['flip_matters'])})
+  # ISC round 10 of 2026-12-19: italic u in the LaTeX headers and notes, as in the text and the captions (the CSV
+  # twins keep the plain u)
+  italic_u = {'Size (units of u)': 'Size (units of $u$)', 'Size reaching it (u)': 'Size reaching it ($u$)'}
   write_table(out, 'TS_fu13_p', pd.DataFrame(rows), 'Follow-up 13, perturbation arm: flip rates against size', ROLE_FU13,
-              notes=['Each row compares the v6e with a perturbation of the given relative size at the trunk output '
-                     'against the same runs without a perturbation, on 60 targets with seeds 1 and 2 (120 predictions). Rates are '
-                     'in %, with 95% intervals over targets. The unit u = 2^-8 is the largest relative rounding error '
-                     'of bfloat16.'.replace('2^-8', '1/256')], colspec='rlll')
+              tex_df=pd.DataFrame(rows).rename(columns=italic_u),
+              notes=['Rows compare the perturbed v6e runs with the unperturbed runs. Rates are in % of 120 '
+                     'predictions (60 targets, seeds 1 and 2), with 95% intervals over targets. The unit $u$ is '
+                     '1/256.'], colspec='rlll')
   # eps*
   es = read(main_dir, rel('p_eps_star.csv'))
   rows = [{'Pair': pair_name(r.pair), 'Statistic': {'flip_top1': 'Top-1 flip', 'flip_success': 'Success flip'}[r.statistic],
-           'Seeds': r.hw_seeds, 'Rate': pc(r.hw_rate), 'Size reaching it (u)': f'{u2(r.eps_star_u)} [{u2(r.ci_low_u)}, '
+           'Platform seeds': r.hw_seeds, 'Rate': pc(r.hw_rate), 'Size reaching it (u)': f'{u2(r.eps_star_u)} [{u2(r.ci_low_u)}, '
            f'{u2(r.ci_high_u)}]', 'Replicates at a bound': f'{int(r.censored_replicates)} of {fint(r.replicates)}'}
           for r in es.itertuples()]
   write_table(out, 'TS_fu13_eps', pd.DataFrame(rows), 'Follow-up 13, perturbation arm: the size that reaches each '
-              'platform rate', ROLE_FU13, notes=[
-                  'The size is interpolated on a log2 scale between the first two sizes whose rates bracket the rate '
-                  'of the pair, with a 95% interval from the same bootstrap replicates. A replicate whose curve does '
-                  'not reach the rate counts at the smallest or largest size. The reading uses seeds 1 and 2, the '
-                  'seeds of the perturbation arm. Seeds 1 to 5 are shown next to the reading. Rates are in %.'],
+              'platform rate', ROLE_FU13, tex_df=pd.DataFrame(rows).rename(columns=italic_u), notes=[
+                  # ISC round 10 of 2026-12-19: a replicate counts at the smallest size when its rate there already
+                  # exceeds the pair's rate (status "below" in analysis/fu13.py, eps_star), and at the largest when no
+                  # size reaches it ("above")
+                  'Rates are in %. Sizes are interpolated in units of $u$, with 95% intervals. Replicates '
+                  'at a bound exceeded the rate already at the smallest size or reached it at no measured size.'],
               colspec='lllrll')
   # layer capture: trunk output after each recycle
   ls_ = read_opt(main_dir, rel('l_summary.csv'))
   rows = []
   for rec in sorted(ls_.recycle.unique()) if len(ls_) else []:
-    row = {'Recycle': int(rec)}
+    row = {'Pass': int(rec)}
     for kind in ('single', 'pair'):
       for pair in ('V5-V6', 'V6-G', 'V5-G', 'G-Gr2'):
         g = ls_[(ls_.pair == pair) & (ls_.kind == kind) & (ls_.recycle == rec)]
@@ -2664,10 +3174,12 @@ def fu13_tables(out, main_dir, d, fig):
     rows.append(row)
   if rows:
     write_table(out, 'TS_fu13_l', pd.DataFrame(rows), 'Follow-up 13, layer capture: difference at the trunk output after '
-                'each recycle', ROLE_FU13, notes=[
-                    'Each cell gives the median over the 10 pilot targets, seed 1, of the relative L2 difference at the '
-                    'trunk output, in units of u. Recompile, L4 compares two separately compiled runs on the L4. v5e '
-                    'vs L4 is a secondary pair.'], colspec='r' * 9)
+                'each pass', ROLE_FU13, notes=[
+                    'Cells give medians over the 10 pilot targets, seed 1, of the relative L2 difference at the '
+                    'trunk output, in units of $u$. Pass 0 is the first. "Recompile, L4" compares two separately compiled runs on the L4. v5e '
+                    'vs L4 is secondary.'], colspec='r' * 9,
+                # ISC round 31 of 2026-12-22 (reading notes, Table S93): the decimal points in line
+                align={'v6e vs L4, single': [pad_decimals], 'v5e vs L4, single': [pad_decimals]})
   # float32 trunk: contrasts
   fc = read(main_dir, rel('f_contrasts.csv'))
   main = read(main_dir, f'{MAINV2}/contrasts/contrasts.csv')
@@ -2676,7 +3188,8 @@ def fu13_tables(out, main_dir, d, fig):
   spec = [('v6e float32 vs L4 float32', fc, 'HW(V6f,Gf)'), ('Recompile, L4 float32', fc, 'RC(Gf)'),
           ('Recompile, v6e float32 (10 targets, seed 1)', fc, 'RC(V6f)'), ('v6e vs v6e float32', fc, 'F(V6)'),
           ('L4 vs L4 float32', fc, 'F(G)'), ('v6e vs L4 (main study)', main, 'HW(V6,G)'),
-          ('Recompile, L4 (main study)', main, 'RC(G)'), ('v6e highest vs L4 highest (FU12)', prec, 'HWh(V6,G)')]
+          ('Recompile, L4 (main study)', main, 'RC(G)'),
+          ('v6e highest vs L4 highest (Follow-up 12)', prec, 'HWh(V6,G)')]     # ISC 2026-12-08 (S75, R13-36): no "FU12"
   rows = []
   for lab, src, c in spec:
     s = src[src.contrast == c].set_index('statistic')
@@ -2686,11 +3199,12 @@ def fu13_tables(out, main_dir, d, fig):
                  'Flips that matter': rate_ci(s.loc['flip_matters']),
                  'Ligand RMSD, median (Å)': '' if lig is None else f'{float(lig.estimate):.4f}',
                  'Bit-identical samples': '' if bit is None else pc(bit.estimate)})
-  write_table(out, 'TS_fu13_f', pd.DataFrame(rows), 'Follow-up 13, float32 trunk arm: flip rates per contrast',
-              ROLE_FU13, notes=['Rates are in % of 300 predictions (60 targets, seeds 1 to 5), with 95% intervals over '
-                                'targets, except the second run of the v6e float32 on 10 pilot targets with seed 1. '
-                                'The float32 arms run the trunk in float32 with matrix products at the highest '
-                                'precision. The last three rows are the bfloat16 references.'], colspec='llllrr')
+  # ISC round 10 of 2026-12-19: the bit-identical column counts samples (f_contrasts.csv: n = 1500 for 300
+  # predictions), so the note names its base apart from the flip rates; "float32-trunk arm" as in Methods
+  write_table(out, 'TS_fu13_f', pd.DataFrame(rows), 'Follow-up 13, float32-trunk arm: flip rates per contrast',
+              ROLE_FU13, notes=['Flip rates are in % of 300 predictions (60 targets, seeds 1 to 5), with 95% intervals '
+                                'over targets, unless the row says otherwise. Bit-identical samples are in % of all '
+                                'samples. The last three rows use the bfloat16 trunk.'], colspec='llllrr')
   # D_F, secondary comparisons, success
   fr = read(main_dir, rel('f_reading.csv'))
   fs = read(main_dir, rel('f_secondary.csv'))
@@ -2702,14 +3216,13 @@ def fu13_tables(out, main_dir, d, fig):
              'RC(Gf) minus RC(G)': 'Recompile, L4 float32 minus recompile L4'}
   rows += [{'Quantity': f'{sec_lab[r.comparison]}, {stat[r.statistic].lower()}', 'Estimate': diff_ci(r),
             'Reading': 'descriptive'} for r in fs.itertuples()]
-  rows += [{'Quantity': f'Top-1 success, {ARM_NAME[r.condition]}', 'Estimate':
+  rows += [{'Quantity': f'Per-seed success rate, {ARM_NAME[r.condition]}', 'Estimate':
             f'{pc(r.top1_success_rate)} [{pc(r.ci_low)}, {pc(r.ci_high)}]', 'Reading': 'descriptive'}
            for r in su.itertuples()]
-  write_table(out, 'TS_fu13_df', pd.DataFrame(rows), 'Follow-up 13, float32 trunk arm: reading and secondary comparisons',
-              ROLE_FU13, notes=['D_F is the difference between the v6e and the L4 beyond recompilation on the L4 with the '
-                                'float32 trunk, minus the same difference with the bfloat16 trunk, in percentage '
-                                'points. D_F reads reduced if its interval lies below 0. The comparisons below the D_F rows are '
-                                'also in points. Success rates are per seed, in %, on 300 predictions.'], colspec='lll')
+  write_table(out, 'TS_fu13_df', pd.DataFrame(rows), 'Follow-up 13, float32-trunk arm: reading and secondary comparisons',
+              ROLE_FU13, notes=['D_F is the float32-trunk difference between the v6e and the L4 beyond '
+                                'recompilation on the L4, minus the bfloat16-trunk difference. Differences are in '
+                                'points. Success rates are in % of 300 predictions.'], colspec='lll')
   # cost per bucket
   cost = read(main_dir, rel('f_cost.csv'))
   rows = []
@@ -2718,12 +3231,11 @@ def fu13_tables(out, main_dir, d, fig):
                  'Wall time (s)': f'{r.wall_median_new:.0f} vs {r.wall_median_reference:.0f}',
                  'Wall time ratio': f'{r.wall_ratio:.2f}', 'Compiled memory ratio': f'{r.compiled_memory_ratio:.2f}',
                  'Peak reservation ratio': '' if pd.isna(r.peak_reserved_ratio) else f'{r.peak_reserved_ratio:.2f}'})
-  write_table(out, 'TS_fu13_cost', pd.DataFrame(rows), 'Follow-up 13, float32 trunk arm: time and memory against the '
+  write_table(out, 'TS_fu13_cost', pd.DataFrame(rows), 'Follow-up 13, float32-trunk arm: time and memory against the '
               'bfloat16 trunk', ROLE_FU13, notes=[
-                  'Each ratio divides the median of the float32 arm by the median of the bfloat16 arm on the same '
-                  'platform (v6e float32 against the v6e, L4 float32 against the L4), per token bucket. Processes gives '
-                  'the two counts. Wall time is the median process wall time. Compiled memory is the device memory of '
-                  'the compiled model, and peak reservation is the allocator peak, recorded on the TPU only.'],
+                  'Each ratio divides the float32 median by the bfloat16 median on the same platform and token '
+                  'bucket. Processes and median wall times give float32 first. Peak reservation is the TPU '
+                  'allocator peak. ' + EMPTY_NOTE],   # ISC round 13 of 2026-12-19 (note 15 of Lorenzo)
               colspec='lrrrrrr')
 
 
@@ -2758,11 +3270,11 @@ def fu13_caption(info):
 
 
 def fu13_caption_l():
-  return ('Follow-up 13, layer-capture arm: the relative difference between two platforms after each Pairformer block, '
-          'in units of $u = 2^{-8}$, on 10 pilot targets with seed 1. Depth 0 is the input of the Pairformer, after '
-          'the input embedding, the recycling embedding, and the MSA module. Lines give the median and bands the range '
-          'over targets. The pair representation was captured at even depths on a fixed token subset. Recompilation on '
-          'the L4 has a median difference of 0 at every depth and is not drawn on the log scale.')
+  # ISC round 10 of 2026-12-19: the caption opens with the follow-up, as those of Figs. S15 to S19 do, and says that
+  # the lines and bands compare platforms (the pairs v5e vs v6e and v6e vs L4)
+  return ('Follow-up 13, layer capture: lines give the median, and bands give the range of the relative difference '
+          'between platforms over 10 pilot targets, in units of $u$. Depth 0 is the Pairformer input, and depth 48 is '
+          'the trunk output.')
 
 
 def fu13_assets(out, save, plt, main_dir):
@@ -2782,13 +3294,22 @@ def fu13_assets(out, save, plt, main_dir):
   # Options round of 2026-11-19 (Fig. 2 B): the legend names the band, the dashed line and the markers on the x
   # axis; Methods (III-D) gives the targets and seeds of each arm, Results (IV-C) the seeds of the dashed line and the
   # measured differences
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items I28, M51, and M55; verification of R16-05): the follow-ups
+  # that the figure's new data come from (the band, the dashed line and the bfloat16 points come from the main study
+  # and Follow-ups 3 and 9), the precision of the float32 trunk as in the legend, full sentences, and the float32
+  # marker of recompilation on the L4 that the axis hides when its rate is 0
+  rc32 = {(g, k): r for g, k, r in info['bars']}[('Recompile, L4', 'f32')]
+  at0 = (f' The float32 marker of Recompile, L4 lies at 0 (0 of {int(rc32.n)} predictions).'
+         if float(rc32.estimate) == 0 and float(rc32.ci_high) == 0 else '')
+  # ISC round 4 of 2026-12-09: the figure is in the body (Fig. 3); description and status only (45 words). The
+  # legend names the band, the dashed line, the markers, and the two trunks; Methods (III-D) gives the targets and seeds
+  # of each arm; Results (IV-C) gives the float32 rate of recompilation on the L4 (0 of 300) and the seeds
+  # ISC round 10 of 2026-12-19: the caption names the markers on the x axis of panel (a) (the measured differences of
+  # the trunk output between platforms) and the square-root scale of panel (b); 41 words
   CAPTIONS['capFigFuThirteen'] = tie_pairs(
-      '(a) Top-1 flip rate on the v6e against the size of a random perturbation of the trunk output, in units of '
-      '$u = 2^{-8}$ (seeds 1 and 2). Triangles and squares on the x axis mark the differences measured between '
-      'platforms at the trunk output, in the single and in the pair representation (layer-capture arm, 10 pilot '
-      'targets). The band spans the 95\\% intervals of the two primary pairs. The dashed line is recompilation on the '
-      'L4 with seeds 1 to 5. (b) Top-1 flip rates with the bfloat16 trunk and with the float32 trunk (seeds 1 to 5), on a '
-      'square-root scale. All rates use 60 targets and 95\\% intervals over targets.')
+      'Follow-ups 13 and 14 lie outside the pre-registered study. Panel (a) plots the v6e top-1 flip rate, with 95\\% '
+      'intervals, against a trunk-output perturbation in units of $u = 2^{-8}$. Axis markers give measured platform '
+      'differences. Panel (b) uses a square-root scale.')   # ISC round 7 of 2026-12-12: Fig. 3 left the body (its pairs are in Table III)
   no_em_dash(CAPTIONS['capFigFuThirteen'], 'capFigFuThirteen')
   if l_fig:
     CAPTIONS['capFigFuThirteenL'] = fu13_caption_l()
@@ -2810,7 +3331,7 @@ STAT3 = [('flip_top1', 'Top-1 flip'), ('flip_success', 'Success flip'), ('flip_m
 F14_LABEL = {'F(V5)': 'v5e vs v5e float32', 'F(A)': 'A100 vs A100 float32', 'F(H)': 'H100 vs H100 float32',
              'RC(Gf)': 'Recompile, L4 float32', 'RC(V5f)': 'Recompile, v5e float32 (10 targets, seed 1)',
              'RC(Ad)': 'Recompile, A100 deterministic', 'RC(Hd)': 'Recompile, H100 deterministic',
-             'DET(A)': 'Determinism flag, A100', 'DET(H)': 'Determinism flag, H100',
+             'DET(A)': 'Deterministic flag, A100', 'DET(H)': 'Deterministic flag, H100',   # ISC 2026-12-08, I27
              'RC(A) pilot': 'Recompile, A100 (same 10 targets)', 'RC(H) pilot': 'Recompile, H100 (same 10 targets)',
              'HWh(G,A)': 'L4 highest vs A100 highest (seeds 1 and 2)'}
 
@@ -2832,17 +3353,34 @@ def fu1314_rows(main_dir):
   dfx = read(main_dir, f'{FU14}/d_f.csv')
   dt = dfx[dfx.statistic == 'flip_top1'].set_index('pair')
   det = read(main_dir, f'{FU14}/det_identity.csv')
+  # ISC round 20 of 2026-12-20: the agreement rule in row 14 (analysis/fu14.py THRESHOLD, an upper limit below 5%)
+  if set(ag.threshold) != {0.05} or not float(ag.ci_high.max()) < 0.05:
+    raise SystemExit(f'{FU14}/agree.csv: threshold or upper limits changed; Table S8 row 14 states an interval '
+                     'below 5%')
+  # ISC version of 2026-12-08 (reading of 2026-12-06, item I17; verification of R4 on f_reading.csv): with the float32
+  # trunk neither the pair nor recompilation on the L4 had a success flip or a flip that matters, so D_F is the
+  # bfloat16 excess with the opposite sign, and its interval includes 0: the two readings of "not reduced" are
+  # inconclusive. The record's words stay (D14); the cell adds the reason.
+  floor = [fr.loc[k] for k in ('flip_success', 'flip_matters')]
+  if any(float(r.hw_f) != 0 or float(r.rc_f) != 0 or not float(r.ci_low) < 0 < float(r.ci_high)
+         or r.reading != 'not reduced' for r in floor):
+    raise SystemExit(f'{FU13_DIR}/f_reading.csv: the success and matters rows no longer have hw_f = rc_f = 0 with an '
+                     'interval that includes 0; Table S8 row 13 calls their reading inconclusive')
   FU1314_ROWS[:] = [
-      ('13', 'perturbation of the trunk output on the v6e; layer capture on the v5e, v6e and L4; float32 trunk on the '
+      # ISC round 10 of 2026-12-19: the serial comma in the lists of rows 13, 14, and 16
+      ('13', 'perturbation of the trunk output on the v6e; layer capture on the v5e, v6e, and L4; float32 trunk on the '
              'v6e and the L4', '60, 2; 10, 1; 60, 5',
        f'v6e float32 vs L4 float32: top-1 {rate_ci(hw13)}; D_F top-1 {diff_ci(fr.loc["flip_top1"])}',
-       f'D_F top-1 {fr.loc["flip_top1", "reading"]}; success and flips that matter {fr.loc["flip_success", "reading"]}; '
+       f'D_F top-1 {fr.loc["flip_top1", "reading"]}; success and flips that matter {fr.loc["flip_success", "reading"]}, '
+       'inconclusive (D_F equals, with the opposite sign, the bfloat16 rate minus recompilation on the L4, and the '
+       'interval of this difference includes 0); '
        'perturbation and layer capture descriptive'),
-      ('14', 'float32 trunk on the v5e, A100 and H100; deterministic flag on the A100 and H100', '60, 5; 10, 5',
-       f'float32, all 10 pairs: top-1 {pc(ag.flip_top1.min())} to {pc(ag.flip_top1.max())}, largest upper bound '
+      ('14', 'float32 trunk on the v5e, A100, and H100; deterministic flag on the A100 and H100', '60, 5; 10, 5',
+       f'float32, all 10 pairs: top-1 {pc(ag.flip_top1.min())} to {pc(ag.flip_top1.max())}, largest upper limit '
        f'{pc(ag.ci_high.max())}; D_F top-1 ' + '; '.join(f'{clab(k)} {diff_ci(dt.loc[k])}' for k in dt.index),
-       f'agree on every accelerator ({int((ag.reading == "agree").sum())} of {len(ag)} pairs); D_F reduced for '
-       f'{int((dt.reading == "reduced").sum())} of {len(dt)} primary pairs; with the flag, recompilation on the A100 '
+       f'agree on every accelerator ({int((ag.reading == "agree").sum())} of {len(ag)} pairs, each with a top-1 '
+       f'interval that ends below 5%); D_F reduced for {int((dt.reading == "reduced").sum())} of the {len(dt)} primary '
+       'pairs of this follow-up; with the flag, recompilation on the A100 '
        'and the H100 identical (' + ' and '.join(str(r.value).split(' ')[0] for r in det.itertuples()) + ' predictions)'),
   ]
 
@@ -2862,36 +3400,40 @@ def fu14_tables(out, main_dir):
   if (comp.status != 'complete').any():
     raise SystemExit('follow-up 14: a planned cell is incomplete; the text says all 36 are complete')
   write_table(out, 'TS_fu14_checks', pd.DataFrame(rows), 'Follow-up 14: checks before any result', ROLE_FU14,
-              notes=['The memory check gives the largest compiled memory as a share of the device limit.'],
+              # ISC round 10 of 2026-12-19: the quantity of analysis/fu14.py, memory() (compiled peak plus arguments),
+              # not the compiled memory of the cost table
+              notes=['The memory check gives the largest compiled peak plus arguments of a process as a share of the '
+                     'device limit.'],
               colspec='lp{8cm}l')
   ag = read(main_dir, f'{FU14}/agree.csv')
   rows = [{'Pair': clab(r.pair), 'Role': r.role, 'Top-1 flip': f'{pc(r.flip_top1)} [{pc(r.ci_low)}, {pc(r.ci_high)}]',
            'Reading': r.reading} for r in ag.itertuples()]
   write_table(out, 'TS_fu14_agree', pd.DataFrame(rows), 'Follow-up 14: agreement of the float32 trunk across platforms',
-              ROLE_FU14, notes=[f'A pair agrees if the upper bound of its top-1 flip rate lies below '
-                                f'{pc(ag.threshold.iloc[0])}% (pre-specified). Rates are in % of 300 predictions (60 '
-                                'targets, seeds 1 to 5), with 95% intervals over targets. The pair of the v6e and the L4 '
-                                'comes from Follow-up 13.'], colspec='llll')
+              ROLE_FU14, notes=[f'Rates are in % of 300 predictions (60 targets, seeds 1 to 5), with 95% intervals '
+                                 'over targets. A pair agrees if its upper limit lies below 5.0%, as registered.'], colspec='llll')
   dfx = read(main_dir, f'{FU14}/d_f.csv')
   st = dict(STAT3)
   rows = [{'Pair': clab(r.pair), 'Statistic': st[r.statistic], 'D_F (points)': diff_ci(r),
            'Float32 recompilation': 'measured' if str(r.float32_recompilation).startswith('RC') else 'set to 0',
            'Reading': r.reading} for r in dfx.itertuples()]
-  write_table(out, 'TS_fu14_df', pd.DataFrame(rows), 'Follow-up 14: the float32 trunk against the bfloat16 trunk',
-              ROLE_FU14, notes=['D_F is the difference between two platforms beyond recompilation with the float32 '
-                                'trunk, minus the same difference with the bfloat16 trunk at the default precision, in '
-                                'percentage points. D_F reads reduced if its interval lies below 0. Where float32 '
-                                'recompilation was not measured on the first-named platform, the recompilation rate is set to 0, so D_F is '
-                                'an upper bound.'], colspec='lllll')
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items SG8, S95 and R14-27): a caption apart from Table S96's
+  write_table(out, 'TS_fu14_df', pd.DataFrame(rows), 'Follow-up 14: D_F of the four primary pairs',
+              ROLE_FU14, notes=['D_F is the float32-trunk difference between two platforms beyond recompilation, '
+                                'minus the bfloat16-trunk difference at the default precision, in points. "Set to '
+                                '0" means that Follow-up 14 did not measure float32 recompilation on the first-named '
+                                'platform over the 60 targets.'], colspec='lllll')
   sec = read(main_dir, f'{FU14}/secondary.csv')
   rows = []
   for comp_, g in sec.groupby('comparison', sort=False):
     s2 = g.set_index('statistic')
     rows.append({'Comparison': f14_pair(comp_), **{lab: diff_ci(s2.loc[k]) for k, lab in STAT3}})
   write_table(out, 'TS_fu14_sec', pd.DataFrame(rows), 'Follow-up 14: float32 against bfloat16 trunk, every pair',
-              ROLE_FU14, notes=['Descriptive. Each row gives the float32 pair minus the same pair with the bfloat16 '
-                                'trunk, at the default precision unless marked highest, in percentage points with 95% '
-                                'intervals over targets.'], colspec='llll')
+              # ISC round 10 of 2026-12-19: the seeds of the highest pairs with the A100 (analysis/fu14.py: HWh(G,A)
+              # and HWh(V6,A) on seeds 1 and 2)
+              ROLE_FU14, notes=['This comparison is descriptive. Each row gives the float32 pair minus the bfloat16 '
+                                'pair, at the default precision unless marked highest, in points with 95% '
+                                'intervals over targets. Only the bfloat16 pairs marked highest with the A100 use seeds '
+                                '1 and 2.'], colspec='llll')
   con = read(main_dir, f'{FU14}/contrasts.csv')
   rows = []
   for c, lab in F14_LABEL.items():
@@ -2901,18 +3443,18 @@ def fu14_tables(out, main_dir):
     rows.append({'Contrast': lab, 'Predictions': int(s2.loc['flip_top1', 'n']),
                  **{l2: rate_ci(s2.loc[k]) for k, l2 in STAT3}})
   write_table(out, 'TS_fu14_f', pd.DataFrame(rows), 'Follow-up 14: float32 trunk, recompilation, and the deterministic '
-              'flag', ROLE_FU14, notes=['Rates in % with 95% intervals over targets. The deterministic-flag rows use '
-                                        '10 pilot targets with seeds 1 to 5, and the recompilation rows without the '
-                                        'flag use the same targets.'], colspec='lrlll')
+              'flag', ROLE_FU14, notes=['Rates are in % with 95% intervals over targets. The deterministic-flag rows and '
+                                        'the rows marked "same 10 targets" use the 10 pilot targets with seeds '
+                                        '1 to 5.'], colspec='lrlll')
   su = read(main_dir, f'{FU14}/success.csv')
   rows = []
   for cond, g in su.groupby('condition', sort=False):
     s2 = g.set_index('targets')
     rows.append({'Arm': ARM_NAME[cond], **{t: f'{pc(r.top1_success_rate)} [{pc(r.ci_low)}, {pc(r.ci_high)}]'
                                            for t, r in s2.iterrows()}})
-  write_table(out, 'TS_fu14_success', pd.DataFrame(rows), 'Follow-up 14: success rate per arm', ROLE_FU14,
-              notes=['Top-1 success per seed, in %, with 95% intervals over targets, on all 60 targets and on the 39 targets '
-                     'released after the training cutoff.'], colspec='lll')
+  write_table(out, 'TS_fu14_success', pd.DataFrame(rows), 'Follow-up 14: per-seed success rate per arm', ROLE_FU14,
+              notes=['Cells give the per-seed success rate, in %, with 95% intervals over targets, on all 60 targets '
+                     'and on the 39 post-cutoff targets.'], colspec='lll')
   cost = read(main_dir, f'{FU14}/cost.csv')
   rows = []
   for r in cost.itertuples():
@@ -2922,19 +3464,19 @@ def fu14_tables(out, main_dir):
                  'Wall time (s)': f'{r.wall_median_new:.0f} vs {r.wall_median_reference:.0f}',
                  'Wall time ratio': f'{r.wall_ratio:.2f}', 'Compiled memory ratio': f'{r.compiled_memory_ratio:.2f}'})
   write_table(out, 'TS_fu14_cost', pd.DataFrame(rows), 'Follow-up 14: time and compiled memory against the reference '
-              'arm', ROLE_FU14, notes=['Each ratio divides the median of the new arm by the median of that arm\'s reference on '
-                                       'the same platform, per token bucket. The deterministic arms are compared with '
-                                       'the runs without the flag on the same pilot targets. Compiled memory is the '
-                                       'bytes that the compiled program needs, as reported by XLA, not the compiled '
-                                       'peak plus arguments of the memory tables, so these ratios cannot be computed '
-                                       'from those tables.'], colspec='llrrrrr')
+              'arm', ROLE_FU14, notes=['Each ratio divides the arm\'s median by the median of the reference in '
+                                       'Against, per token bucket. Processes and wall times give the arm first. '
+                                       'Compiled memory counts the bytes that XLA '
+                                       'reports for the compiled program, not the compiled peak plus arguments.'], colspec='llrrrrr')
   mem = read(main_dir, f'{FU14}/memory.csv')
   rows = [{'Arm': ARM_NAME[r.condition], 'Bucket': str(r.bucket), 'Processes': int(r.processes),
-           'Largest compiled (GiB)': f'{r.max_compiled_gib:.2f}', 'Device limit (GiB)': f'{r.device_limit_gib:.2f}',
+           'Largest compiled peak + arguments (GiB)': f'{r.max_compiled_gib:.2f}', 'Device limit (GiB)': f'{r.device_limit_gib:.2f}',
            'Share of limit (%)': pc(r.fraction_of_limit), 'Failed': int(r.failed)} for r in mem.itertuples()]
-  write_table(out, 'TS_fu14_memory', pd.DataFrame(rows), 'Follow-up 14: compiled memory per bucket', ROLE_FU14,
-              notes=['Largest compiled: the largest compiled peak plus arguments of a process. Failed: processes with a '
-                     'nonzero exit code.'], colspec='lrrrrrr')
+  write_table(out, 'TS_fu14_memory', pd.DataFrame(rows), 'Follow-up 14: compiled peak plus arguments per bucket', ROLE_FU14,
+              notes=['Failed counts processes with a '
+                     # ISC round 32 of 2026-12-22: the double count on every arm, the TPUs included
+                     'nonzero exit code. The compiled peak already includes the arguments, so peak plus arguments '
+                     'counts them twice.'], colspec='lrrrrrr')
   return {'agree': ag, 'df': dfx}
 
 
@@ -2948,7 +3490,7 @@ ROLE_RETURNED = ('post hoc analysis of frozen outputs (section 10, rows of 2026-
 ROLE_RARE = ('post hoc sensitivity analysis (section 10, rows of 2026-11-14, label rare), outside the pre-registered '
              'study; the registered readings stand')
 RARE_FAMILY = {'F1': 'Main study, primary pairs', 'F2': 'Follow-up 4, 60 targets', 'F3': 'Follow-up 11',
-               'F4 follow-up 12, seeds 1 and 2': 'Main study, section 11 (seeds 1 and 2, registered)',
+               'F4 follow-up 12, seeds 1 and 2': 'Main study, section 11 (registered, highest arms on seeds 1 and 2)',
                'F4 follow-up 12, seeds 1 to 5': 'Follow-up 12, seeds 1 to 5', 'F5': 'Follow-ups 13 and 14, D_F',
                'F6': 'Follow-up 14, agreement'}
 READ_RULE = {'beyond': 'beyond', 'not beyond': 'not beyond', 'agree': 'agree', 'reduced': 'reduced',
@@ -2965,8 +3507,65 @@ def ang(x, sign=False):
 
 def returned_label(source, contrast):
   if contrast == 'HW(G,C)':
-    return 'L4 vs CPU (60 targets)' if source == 'cpu60' else 'L4 vs CPU (6 targets)'
+    return 'L4 vs Xeon (60 targets)' if source == 'cpu60' else 'L4 vs Xeon (6 targets)'
   return clab(contrast)
+
+
+# M4 and M5 of the main study (ISC round 8 of 2026-12-17): (measure of contrasts.csv, header of the table)
+M4_M5 = [('m4_ligand_rmsd', 'M4 ligand RMSD (Å)'), ('m4_ca_rmsd_global', 'M4 C-alpha RMSD (Å)'),
+         ('m5_ranking_score', 'M5 ranking-score difference'), ('m5_mean_plddt', 'M5 mean pLDDT difference'),
+         ('m5_iptm', 'M5 ipTM difference')]
+M4_M5_ROLE = {'default use': 'default Triton attention', 'warm-cache check': 'warm rerun',
+              'warm-cache check, secondary arm': 'warm rerun, secondary arm', 'seed yardstick': 'seed contrast',
+              'deterministic ops (2026-10-11)': 'deterministic flag (plan, §10, 2026-10-11)',
+              'precision (section 11)': 'precision (plan, §11)', 'matched hardware (section 11)': 'highest-precision contrast (plan, §11)'}
+# order of the roles, as in analysis/paper_assets.py (ROLE_ORDER); "secondary arm" rows follow the others of their role
+M4_M5_ORDER = ['primary pair', 'recompilation', 'default use', 'deterministic ops', 'precision', 'matched hardware',
+               'secondary pair', 'warm-cache check', 'seed yardstick']
+
+
+def three_digits(r):
+  """'0.0000883 [0.0000631, 0.000119]': three significant digits, no exponent, as the other supplement tables print it.
+  ISC round 21 of 2026-12-21: the trailing zeros stay (3.90, not 3.9), as in sig3, and a zero prints as 0."""
+  def one(v):
+    if float(v) == 0:
+      return '0'
+    t = f'{float(v):#.3g}'
+    if 'e' in t:
+      mant, exp = t.split('e')
+      whole, _, frac = mant.partition('.')
+      if int(exp) >= 0 or len(whole) != 1:
+        raise SystemExit(f'TS_m4_m5: {t}')
+      t = '0.' + '0' * (-int(exp) - 1) + whole + frac
+    return t.removesuffix('.')
+  return f'{one(r.estimate)} [{one(r.ci_low)}, {one(r.ci_high)}]'
+
+
+def table_m4_m5(out, con):
+  """Supplementary table of the structural (M4) and confidence (M5) differences of every main-study contrast, median and
+  90th percentile with 95% intervals. The relabeled T06_m4_m5 had no 90th percentile for M5, which the plan promises
+  (section 5); the analysis had computed it (contrasts.csv). Same contrasts, roles, order, and digits as that table."""
+  first = {c: i for i, c in enumerate(con.contrast.drop_duplicates())}
+
+  def rank(c):
+    role = con[con.contrast == c].role.iloc[0]
+    k = [i for i, r in enumerate(M4_M5_ORDER) if role.startswith(r)]
+    if len(k) != 1 or con[con.contrast == c].role.nunique() != 1:
+      raise SystemExit(f'TS_m4_m5: role {role!r} of {c}')
+    return k[0], 'secondary arm' in role, first[c]
+  rows, trows = [], []
+  for c in sorted(first, key=rank):
+    g = con[con.contrast == c]
+    role = g.role.iloc[0]
+    lab = {'contrast': rare_label(c), 'role': M4_M5_ROLE.get(role, role), 'targets': int(g.n_targets.max())}
+    med, p90 = ({m: three_digits(pick(g, statistic=f'{m}_{q}')) for m, _ in M4_M5} for q in ('median', 'p90'))
+    rows.append({**lab, **{f'{h}, {w}': d[m] for m, h in M4_M5 for w, d in (('median', med), ('90th percentile', p90))}})
+    trows.append({**lab, 'statistic': 'median | 90th pct.', **{h: f'{med[m]} | {p90[m]}' for m, h in M4_M5}})
+  write_table(out, 'TS_m4_m5', pd.DataFrame(rows), 'Main study: structure and confidence differences (M4 and M5)',
+              'primary and secondary (role column per row)', tex_df=pd.DataFrame(trows),
+              notes=['M4 is the ligand RMSD after pocket superposition and the protein C-alpha RMSD. M5 is the absolute '
+                     'difference in ranking score, in mean pLDDT, and in ipTM. Each cell gives the median on top and '
+                     'the 90th percentile below, with 95% intervals.'])
 
 
 def table_returned(out, main_dir):
@@ -2982,9 +3581,14 @@ def table_returned(out, main_dir):
            'Mean, all': f'{ang(a["mean"], True)} [{ang(a.mean_ci_low)}, {ang(a.mean_ci_high)}]'}
     if len(f) and int(f.iloc[0].n_units):
       f = f.iloc[0]
+            # ISC round 20 of 2026-12-20: a changed stratum of one prediction gives its value without an interval, because
+      # the bootstrap over its one target repeats that value (returned_20261114/quality.csv, n_units 1 in four rows)
+      one = int(f.n_units) == 1
       row.update({'Changed': int(f.n_units),
-                  'Median, changed': f'{ang(f["median"], True)} [{ang(f.median_ci_low)}, {ang(f.median_ci_high)}]',
-                  'Mean, changed': f'{ang(f["mean"], True)} [{ang(f.mean_ci_low)}, {ang(f.mean_ci_high)}]'})
+                  'Median, changed': ang(f['median'], True)
+                  + ('' if one else f' [{ang(f.median_ci_low)}, {ang(f.median_ci_high)}]'),
+                  'Mean, changed': ang(f['mean'], True)
+                  + ('' if one else f' [{ang(f.mean_ci_low)}, {ang(f.mean_ci_high)}]')})
     else:
       row.update({'Changed': 0 if len(f) else 'n/a', 'Median, changed': '--', 'Mean, changed': '--'})
     rows.append(row)
@@ -2996,19 +3600,26 @@ def table_returned(out, main_dir):
     raise SystemExit('returned: a median interval leaves the 0.1 A band; the paper text says it does not')
   ip = q[(q.metric == 'iptm') & (q.n_units > 0)]
   pl = q[(q.metric == 'mean_plddt') & (q.stratum == 'all')]
-  write_table(out, 'TS_returned', pd.DataFrame(rows), 'Ligand RMSD of the returned structure across platforms (post hoc)',
+  write_table(out, 'TS_returned', pd.DataFrame(rows), 'Ligand RMSD of the top-ranked sample across platforms (post hoc)',
               ROLE_RETURNED,
-              notes=['For each prediction, the ligand RMSD from the experimental pose of the top-ranked sample of the '
-                     'second-named side minus the ligand RMSD of the top-ranked sample of the first-named side, in Å. Medians and means with 95% '
-                     'intervals over targets (10000 replicates, random-number seed 2026). Changed: the predictions whose top-ranked '
-                     'sample differs. The three glycan targets have no ligand RMSD.'],
-              colspec='lrllrll')
+              # ISC round 10 of 2026-12-19: Changed counts only the predictions with a ligand RMSD (returned_20261114,
+              # quality.csv: 53 and 60 against 54 and 62 top-1 flips)
+              # ISC round 13 of 2026-12-19 (note 1 of Lorenzo): the n/a and -- cells print EMPTY_CELL; the Changed
+              # sentence is shorter with the same scope. The empty-cell sentence is the general one, because the
+              # Changed cell of the seed row does not apply (it is not a row without changed predictions), and a
+              # median or mean of no changed predictions does not apply either
+              # ISC round 21 of 2026-12-21: "where defined", because a row with one changed prediction has no interval in
+              # its two Changed cells; the note has 43 words
+              notes=['Medians and means give the ligand RMSD to the experimental pose of the second-named side minus '
+                     'the first-named side, in Å, with 95% intervals where defined. Changed counts predictions with a ligand RMSD and '
+                     'a different top-ranked sample. ' + empty_note()],
+              colspec='lrllrll', tex_df=empty_cells(pd.DataFrame(rows)))
 
 
 def rare_label(q):
-  """clab, except that the CPU side of HWh(G,C) has no highest-precision arm of its own (the CPU computes in float32)."""
+  """clab, except that the Xeon side of HWh(G,C) has no highest-precision arm of its own (the Xeon computes in float32)."""
   if q.startswith('HWh(G,C)'):
-    return clab(q.replace('HWh(G,C)', 'HW(G,C)')).replace('L4 vs CPU', 'L4 highest vs CPU', 1)
+    return clab(q.replace('HWh(G,C)', 'HW(G,C)')).replace('L4 vs Xeon', 'L4 highest vs Xeon', 1)
   return clab(q)
 
 
@@ -3029,7 +3640,9 @@ def table_rare(out, main_dir):
     ev = ' / '.join(str(int(getattr(r, f'events_{i}'))) for i in range(1, 5)
                     if hasattr(r, f'events_{i}') and getattr(r, f'events_{i}') == getattr(r, f'events_{i}'))
     row = {'Quantity': qty, 'Statistic': dict(STAT3)[r.statistic], 'Events': ev,
-                 'Registered': f'{spc(r.estimate)} [{pc(r.registered_low)}, {pc(r.registered_high)}]',
+                 # ISC round 20 of 2026-12-20: the agreement rows (F6) give a rate, printed without a sign
+                 'Registered': f'{(pc if r.family.startswith("F6") else spc)(r.estimate)} '
+                               f'[{pc(r.registered_low)}, {pc(r.registered_high)}]',
                  'BCa': f'[{pc(r.bca_low)}, {pc(r.bca_high)}]',
                  'Reading': (f'{READ_RULE[r.registered_reading]} → {READ_RULE[r.bca_reading]}' if r.changed == 'yes'
                              else READ_RULE[r.registered_reading])}
@@ -3045,11 +3658,11 @@ def table_rare(out, main_dir):
   cp60 = z[z.n_targets == 60].cp_upper_targets.max()
   cp10 = z[z.n_targets == 10].cp_upper_targets.max()
   write_table(out, 'TS_rare', pd.DataFrame(rows), 'Rare-event readings under BCa intervals (post hoc)', ROLE_RARE,
-              notes=['Percentage points. Registered: the estimate and the registered 95% percentile interval over '
-                     'targets. BCa: the bias-corrected and accelerated interval on the same 10000 replicates. Events: '
-                     'the flips on each term of the quantity. Each row is read with its registered rule: beyond if the '
-                     'lower limit lies above 0, agree if the upper limit lies below 5.0, reduced if the upper limit '
-                     'lies below 0.'],
+              # ISC round 20 of 2026-12-20: the agreement rows of Follow-up 14 are rates, not differences (41 words)
+              notes=['Differences are in points. The agreement rows give rates in percent. Registered gives '
+                     'the estimate with the registered 95% percentile '
+                     'interval over targets. BCa gives the bias-corrected and accelerated interval. Events counts the '
+                     'flips on each term of the quantity.'],
               colspec='llllll', tex_df=pd.DataFrame(tex_rows))
 
 
@@ -3073,7 +3686,7 @@ def table_winners(out, main_dir):
     sc = s[(s.contrast == c) & (s.level == 'seed') & (s.stratum == 'changed')].iloc[0]
     ta = s[(s.contrast == c) & (s.level == 'target') & (s.stratum == 'all')].iloc[0]
     rows.append({'Contrast': clab(c), 'Changed': int(sc.units_with_pose_rmsd),
-                 'Median [95% CI]': f'{ang(sc.pose_rmsd_median)} [{ang(sc.pose_rmsd_median_ci_low)}, '
+                 'Median [95% interval]': f'{ang(sc.pose_rmsd_median)} [{ang(sc.pose_rmsd_median_ci_low)}, '
                                     f'{ang(sc.pose_rmsd_median_ci_high)}]',
                  '90th pct.': ang(sc.pose_rmsd_p90),
                  'Over 2 Å': f'{int(sc.distinct_n)} of {int(sc.distinct_of)}',
@@ -3081,16 +3694,13 @@ def table_winners(out, main_dir):
                  'Validity': f'{int(sc.validity_change_n)} ({pc(sc.validity_change_share)}%)',
                  'Main output over 2 Å': f'{int(ta.distinct_n)} of {int(ta.distinct_of)}',
                  'Main output max': f'{ang(ta.pose_rmsd_max)} ({ta.pose_rmsd_max_target})'})
-  write_table(out, 'TS_winners', pd.DataFrame(rows), 'The two returned poses compared directly (post hoc)', ROLE_WINNERS,
-              notes=['Ligand RMSD between the two returned samples after superposing their pockets, in Å. Changed: the '
-                     'predictions (target and seed) whose top-ranked sample differs, with the median and 90th percentile '
-                     'of the RMSD (95% interval over targets, 10000 replicates, random-number seed 2026), the poses more than 2 Å '
-                     'apart, the binding-mode changes (poses more than 2 Å apart, one within 2 Å of the experimental pose '
-                     'and the other beyond 4 Å), and the PoseBusters validity changes. Main output: AlphaFold 3\'s '
-                     'top-ranked sample over the five seeds, over all targets. The three glycan targets (7OZC, 7WDT, '
-                     '7WJB) have no RMSD, because AlphaFold 3 removes atom O1 from their ligand. In recompilation on the '
-                     'H100, glycan predictions with identical coordinates in both runs count with an RMSD of 0.'],
-              colspec='lrlrllllll'[:9])
+  write_table(out, 'TS_winners', pd.DataFrame(rows), 'The two top-ranked poses compared directly (post hoc)', ROLE_WINNERS,
+              # ISC round 10 of 2026-12-19: Changed is units_with_pose_rmsd of winners_20261114/summary.csv
+              notes=['The ligand RMSD, in Å, compares the two top-ranked samples after superposing their pockets. '
+                     'Changed counts the predictions whose top-ranked sample differs, among those with a pose RMSD. '
+                     'The main output is AlphaFold 3\'s '
+                     'top-ranked sample over five seeds.'],
+              colspec='lrlrlrlll')     # ISC round 10 of 2026-12-19: counts right-aligned
 
 
 
@@ -3100,8 +3710,8 @@ ROLE_PH16 = ('post hoc analysis of frozen outputs (section 10, rows of 2026-11-1
              'best25), outside the pre-registered study; descriptive')
 PB_FLIPS = f'{AN}/pb_flips_20261116'
 BEST25 = f'{AN}/best25_20261116'
-WINNERS_EXT_ROWS = [('main', 'HW(G,C)', 'L4 vs CPU, main study'), ('cpu60', 'HW(G,C)', 'L4 vs CPU, Follow-up 4'),
-                    ('main', 'DU', 'Default attention, L4'), ('rcx', 'RC(GT)', 'Recompile, L4 Triton (FU15)')]
+WINNERS_EXT_ROWS = [('main', 'HW(G,C)', 'L4 vs Xeon, main study'), ('cpu60', 'HW(G,C)', 'L4 vs Xeon, Follow-up 4'),
+                    ('main', 'DU', 'L4 Triton vs L4'), ('rcx', 'RC(GT)', 'Recompile, L4 Triton (FU15)')]   # ISC round 7
 
 
 def table_winners_ext(out, main_dir):
@@ -3114,7 +3724,7 @@ def table_winners_ext(out, main_dir):
     ta = s[(s.source == src) & (s.contrast == c) & (s.level == 'target') & (s.stratum == 'all')].iloc[0]
     one = int(sc.units_with_pose_rmsd) == 1
     rows.append({'Contrast': lab, 'Targets': int(ta.units), 'Changed': int(sc.units_with_pose_rmsd),
-                 'Median [95% CI]': ang(sc.pose_rmsd_median) if one else
+                 'Median [95% interval]': ang(sc.pose_rmsd_median) if one else
                  f'{ang(sc.pose_rmsd_median)} [{ang(sc.pose_rmsd_median_ci_low)}, {ang(sc.pose_rmsd_median_ci_high)}]',
                  '90th pct.': 'n/a' if one else ang(sc.pose_rmsd_p90),
                  'Over 2 Å': f'{int(sc.distinct_n)} of {int(sc.distinct_of)}',
@@ -3124,16 +3734,14 @@ def table_winners_ext(out, main_dir):
                  'Main output max': f'{ang(ta.pose_rmsd_max)} ({ta.pose_rmsd_max_target})'})
   df = pd.DataFrame(rows)
   if df.loc[0, 'Changed'] != 1:
-    raise SystemExit('winners_ext: L4 vs CPU in the main study no longer has one changed prediction')
-  write_table(out, 'TS_winners_ext', df, 'The two returned poses compared directly, further contrasts (post hoc)', ROLE_PH16,
-              notes=['Measures as in SECREFWINNERS, from the same code. Targets: the targets of the contrast. '
-                     'L4 vs CPU, main study: the 6 targets the CPU ran, seeds 1 and 2. One prediction changed, so the row '
-                     'has no interval. L4 vs CPU, Follow-up 4: all 60 targets, seeds 1 and 2. Default attention, L4: '
-                     'the L4 against L4 Triton, which uses AlphaFold 3\'s default attention, seeds 1 to 5. Recompile, '
-                     'L4 Triton: Follow-up 15, a reference for the default-attention row. Changed: the changed '
-                     'predictions with a pose RMSD. The other changed predictions are on the three glycan targets. Validity: changes of '
-                     'PoseBusters validity among the changed predictions with a pose RMSD.'],
-              colspec='lrrlrlllll'[:10])
+    raise SystemExit('winners_ext: L4 vs Xeon in the main study no longer has one changed prediction')
+  write_table(out, 'TS_winners_ext', df, 'The two top-ranked poses compared directly, further contrasts (post hoc)', ROLE_PH16,
+              notes=['Measures are as in SECREFWINNERS. The rows of the L4 and the Xeon use seeds 1 and 2. Changed '
+                     'counts the changed predictions with a pose RMSD. '
+                     # ISC round 13 of 2026-12-19 (note 1 of Lorenzo): the n/a cell prints EMPTY_CELL
+                     + empty_note('With one changed prediction, the 90th percentile is empty.',
+                                  'With one changed prediction, the 90th percentile is n/a.')],
+              colspec='lrrlrlrlll', tex_df=empty_cells(df))     # ISC round 10 of 2026-12-19: counts right-aligned
 
 
 def table_pb_flips(out, main_dir):
@@ -3167,16 +3775,9 @@ def table_pb_flips(out, main_dir):
                                       f'{pc(r["median worst excess ci_high"])}]' if grp else exc})
   df = pd.DataFrame(rows)
   write_table(out, 'TS_pb_flips', df, 'Which success criterion changes in a success flip (post hoc)', ROLE_PH16,
-              notes=['Success flips of the main study and of Follow-ups 3 and 9, seeds 1 to 5. Top-1 changed: flips '
-                     'whose top-ranked sample index differs. RMSD: the failing side has a ligand RMSD of 2 Å or more '
-                     'and is PoseBusters-valid. Minimum distance: the failing side is below 2 Å and fails one '
-                     'PoseBusters check, the minimum distance to the protein. This check requires every ligand-protein '
-                     'distance to be at least 0.75 times the sum of the two van der Waals radii. Excess: how far the '
-                     'failing value lies beyond its threshold, as a percentage of the '
-                     'threshold. Near threshold: every failing criterion exceeds its threshold by at most 10%. Pose '
-                     'change: the two top-ranked poses lie more than 2 Å apart. The groups pool the flips of a target across '
-                     'contrasts. The 95% intervals are over targets.'],
-              colspec='lrrrrllll'[:9])
+              notes=['The table covers success flips of the main study and of Follow-ups 3 and 9 at seeds 1 to 5. '
+                     'Excess is the failing value\'s distance beyond its threshold, in % of the threshold.'],
+              colspec='lrrrrlrrl')     # ISC round 10 of 2026-12-19: counts right-aligned
 
 
 def table_best25(out, main_dir):
@@ -3202,12 +3803,9 @@ def table_best25(out, main_dir):
                  'Seed oracle': two(so), 'Seed oracle difference': diff_ci(so)})
   df = pd.DataFrame(rows)
   write_table(out, 'TS_best25', df, 'Success of the best of all samples, per platform (post hoc)', ROLE_PH16,
-              notes=['Success rates in % of the two sides of each contrast, first-named side first, and the '
-                     'difference between the two rates in points, second side minus first, with 95% intervals over targets. Oracle: at '
-                     'least one sample of the target succeeds (25 samples with seeds 1 to 5, 10 samples with seeds 1 and 2). '
-                     'Main output: AlphaFold 3\'s top-ranked sample over the seeds. Seed oracle: at least one of the '
-                     'five samples of a seed succeeds, over the target-seed pairs. L4 vs CPU and its recompilation '
-                     'reference use the 60 targets of Follow-up 4 with seeds 1 and 2.'],
+              notes=['Cells give both sides\' success rates, in %, and the difference, second minus first, in points, '
+                     'with 95% intervals. Oracle and Seed oracle give the shares of targets and predictions '
+                     'with a successful sample.'],
               colspec='llllllll')
 
 
@@ -3245,7 +3843,7 @@ def table_gtat(out, main_dir):
   for tg in ('60 targets', '57 targets (no glycan)'):
     rows.append({'Contrast': f'\\GROUP {tg}'})
     for c, lab in (('HW(GT,AT)', 'L4 Triton vs A100 Triton'), ('RC(GT)', 'Recompile, L4 Triton (FU15)'),
-                   ('HW(G,A)', 'L4 vs A100, XLA attention (FU3)')):
+                   ('HW(G,A)', 'L4 vs A100, xla attention (FU3)')):     # ISC round 10 of 2026-12-19: "xla", as the text
       g = rates[(rates.targets == tg) & (rates.contrast == c)].set_index('statistic')
       rows.append({'Contrast': lab, **{l: rate_ci(g.loc[k]) for k, l in STAT3}})
       plain.append({'Targets': tg, 'Contrast': lab, 'Line': 'rate (%)', **{l: rate_ci(g.loc[k]) for k, l in STAT3}})
@@ -3264,12 +3862,9 @@ def table_gtat(out, main_dir):
   tdf = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3])
   df = pd.DataFrame(plain)
   write_table(out, 'TS_gtat', df, 'The L4 and the A100, both with Triton attention (post hoc)', ROLE_GTAT,
-              notes=['Rates in % of predictions and differences in points, with 95% intervals over targets. L4 Triton '
-                     'and A100 Triton use AlphaFold 3\'s default attention, seeds 1 to 5, first runs. L4 vs A100 uses '
-                     'XLA attention. This analysis had no recompilation of the A100 Triton (Follow-up 18 measured this recompilation '
-                     'later), so the only recompilation reference of this analysis is recompilation of the L4 Triton. Events (targets): the number of flips and the number of targets with at '
-                     'least one flip. Beyond: the interval of the difference lies above 0. The 57 targets leave out the '
-                     'three glycan targets.'],
+              notes=['Rates are in % of predictions, and differences are in points, with 95% intervals. Events gives '
+                     'the flips and, in parentheses, the targets with a flip. Beyond means the interval lies above 0 '
+                     'points.'],
               colspec='llll', tex_df=tdf)
 
 
@@ -3280,9 +3875,11 @@ def table_gtat(out, main_dir):
 MAINOUT = f'{AN}/mainout_20261127'
 TIES11 = f'{AN}/ties11_20261127'
 ROLE_MAINOUT = ('post hoc analysis of frozen outputs (section 10, row of 2026-11-27, label mainout), outside the '
-                'pre-registered study, computed after every result was read; descriptive')
+                'pre-registered study, computed after the results of the main study and of Follow-ups 1 to 21 had been '
+                'read; descriptive')     # ISC version of 2026-12-08 (reading of 2026-12-06, item I35): was "after every result was read"
 ROLE_TIES11 = ('post hoc analysis of frozen outputs (section 10, row of 2026-11-27, label ties11), outside the '
-               'pre-registered study, computed after every result was read; descriptive')
+               'pre-registered study, computed after the results of the main study and of Follow-ups 1 to 21 had been '
+               'read; descriptive')
 MAINOUT_NAMES = {'V5': 'v5e', 'V6': 'v6e', 'G': 'L4', 'A': 'A100', 'H': 'H100'}
 
 
@@ -3323,17 +3920,9 @@ def table_mainout(out, main_dir):
   pose = f'{float(pf.pose_rmsd_max.max()):.2f}'
   write_table(out, 'TS_mainout', df, 'The main output at five seeds with the float32 and the bfloat16 trunks (post hoc)',
               ROLE_MAINOUT,
-              notes=['Targets, of 60, whose main output (the sample with the highest ranking score over seeds 1 to 5 and '
-                     'their 25 samples) differs between the two accelerators, and targets whose main-output success '
-                     'differs, with the share in % and its 95% interval over targets. The float32 trunk runs at the '
-                     'highest matrix-product precision (Follow-ups 13 and 14), and the bfloat16 trunk at the default '
-                     'precision (main study and Follow-ups 3 and 9). With the float32 trunk, the two returned poses of '
-                     f'the one target that differs lie {pose} Å apart. All five accelerators returned the same main output '
-                     f'on {int(agree.loc["float32", "all_five_same_n"])} of 60 targets with the float32 trunk and on '
-                     f'{int(agree.loc["bfloat16", "all_five_same_n"])} of 60 with the bfloat16 trunk. The main output '
-                     f'succeeded on {span(fa.success_n)} of 60 targets on every accelerator with the float32 trunk and on '
-                     f'{span(ba.success_n)} with the bfloat16 trunk. '
-                     'Computed on 27 November 2026, after every result of the study had been read.'],
+              notes=['Cells count the targets whose main output or main-output success differs between the '
+                     'accelerators, with the share in % and its 95% interval. The main output is the top-ranked '
+                     'sample of seeds 1 to 5. Outputs are compared by seed and sample index.'],
               colspec='lllll')
 
 
@@ -3365,26 +3954,24 @@ def table_ties11(out, main_dir):
                                     'Disjoint sets'])
   write_table(out, 'TS_ties11', pd.DataFrame(plain), 'The tie rule on the 72 targets of Follow-up 11 (post hoc)',
               ROLE_TIES11,
-              notes=['Rates in % of predictions (per seed) or of targets (across seeds 1 to 5), with 95% intervals over '
-                     'the 72 targets. The rule and the statistics are those of the reporting-rules analysis: a tie is '
-                     'declared when the top two scores differ by at most t, and a flip needs one sample on each side. '
-                     'Disjoint sets: the two reported sets share no sample. Computed on 27 November 2026, after every '
-                     'result of the study had been read.'],
-              colspec='lllll', tex_df=tdf)
+              notes=['Rates are in % of predictions per seed or of targets across seeds 1 to 5, over 72 targets. '
+                     'Disjoint sets means that the two reported sets share no sample.'],   # ISC round 4: the rest is in the text
+              colspec='lllll', tex_df=italic_symbols(tdf))
 
 # Follow-up 3, the section 11 reading of its precision contrasts (section 10 row of 2026-11-26, label fu03_a6),
 # computed from frozen outputs on 2026-11-26 after every result was read (analysis/fu03_a6.py at b76392b, run at
 # 22:39Z; the folder name carries the DATE 20261127 of its reproduce.sh call).
 FU03_A6 = f'{AN}/fu03_a6_20261127'
 ROLE_FU03_A6 = ('follow-up 3 (outside the pre-registered study): the section 11 reading that its row of 2026-10-16 '
-                'fixed, computed on 2026-11-26 after every result was read; post hoc rows labelled')
+                'fixed, computed on 2026-11-26 after the results of the main study and of Follow-ups 1 to 21 had been '
+                'read; post hoc rows labelled')     # ISC version of 2026-12-08 (item I35)
 FU03_A6_ROWS = [('P1', 'v6e highest vs A100 highest minus recompile v6e (plan)'),
                 ('Hb1', 'v6e highest vs A100 highest minus recompile A100 (post hoc)'),
-                ('P2', 'A100 highest vs CPU minus recompile A100 (plan)'),
-                ('Ha2', 'A100 highest vs CPU minus recompile A100 on seeds 1 and 2 (post hoc)'),
+                ('P2', 'A100 highest vs Xeon minus recompile A100 (plan)'),
+                ('Ha2', 'A100 highest vs Xeon minus recompile A100 on seeds 1 and 2 (post hoc)'),
                 ('Hd1', 'v6e vs A100 minus recompile v6e (post hoc)'),
-                ('Hd3', 'A100 vs CPU minus recompile A100 (post hoc)'),
-                ('Hd4', 'A100 vs CPU minus recompile A100 on seeds 1 and 2 (post hoc)'),
+                ('Hd3', 'A100 vs Xeon minus recompile A100 (post hoc)'),
+                ('Hd4', 'A100 vs Xeon minus recompile A100 on seeds 1 and 2 (post hoc)'),
                 ('Hc1', 'A100 vs A100 highest minus recompile A100 (post hoc)')]
 FU03_A6_LABEL = {'P1': 'plan', 'P2': 'plan', 'Hb1': 'post hoc', 'Ha2': 'post hoc', 'Hd1': 'post hoc',
                  'Hd3': 'post hoc', 'Hd4': 'post hoc', 'Hc1': 'post hoc'}
@@ -3426,14 +4013,6 @@ def table_fu03_s11(out, main_dir):
   tdf = pd.DataFrame(rows, columns=['Comparison'] + [l for _, l in STAT3])
   write_table(out, 'TS_fu03_s11', pd.DataFrame(plain),
               'Follow-up 3: the section 11 reading and related comparisons (plan section 11)', ROLE_FU03_A6,
-              notes=['Differences in points, with 95% intervals over targets. The A100 highest arm ran seeds 1 and 2 '
-                     'only, so every row compares seeds 1 and 2 of its contrast. Recompilation uses seeds 1 to 5 '
-                     'unless a row names seeds 1 and 2. Plan rows use the reference and the test that the plan '
-                     'fixes. Platform: the interval lies above 0. Precision: the interval contains 0, and the rule '
-                     'attributes the rate to the default matrix-product precision. Post hoc rows with a highest-'
-                     'precision contrast apply the rule with another reference. Beyond and not beyond apply the same '
-                     'test to comparisons that the rule does not read. Recompilation of the CPU was not measured on the 60 targets. '
-                     'Computed on 26 November 2026, after every result of the study had been read.'],
               colspec='llll', tex_df=tdf)
 
 
@@ -3461,11 +4040,15 @@ def fu15_tables(out, main_dir):
     idn = ident[ident.condition.str.startswith(c[3:-1] + ' r2')].value.iloc[0]
     rows.append({'Contrast': clab(c), 'Predictions': int(g.loc['flip_top1', 'n']),
                  **{lab: rate_ci(g.loc[k]) for k, lab in STAT3},
-                 'Ligand RMSD, median (Å)': sig3(g.loc['m4_ligand_rmsd_median', 'estimate']),
-                 'Identical samples': f'{round(float(b.estimate) * int(b.n))} of {int(b.n)}',
-                 'Identical output files': idn.split(',')[0].replace('/', ' of ').replace(' identical', '')})
+                 # ISC version of 2026-12-08 (reading of 2026-12-06, items S85 and R14-25): one format, four decimals,
+                 # as contrasts.csv gives the median and as Table S87 prints it (sig3 printed 0.000200, 0 and 0.00390)
+                 'Ligand RMSD, median (Å)': f'{float(g.loc["m4_ligand_rmsd_median", "estimate"]):.4f}',
+                 'Bit-identical samples': f'{round(float(b.estimate) * int(b.n))} of {int(b.n)}',
+                 # ISC round 10 of 2026-12-19: "compared files", as in Follow-ups 22 to 28 (the files of the light fetch)
+                 # ISC round 20 of 2026-12-20: the column counts predictions (target, seed), not files
+                 'Predictions with identical compared files': idn.split(',')[0].replace('/', ' of ').replace(' identical', '')})
   write_table(out, 'TS_fu15_rc', pd.DataFrame(rows), 'Follow-up 15: recompilation of the float32 trunk and of the L4 Triton',
-              ROLE_FU15, notes=['Rates in % with 95% intervals over targets. The A100 and H100 float32 rows use the 10 '
+              ROLE_FU15, notes=['Rates are in % with 95% intervals over targets. The A100 and H100 float32 rows use the 10 '
                                 'pilot targets with seeds 1 to 5. The L4 Triton row uses the 60 targets with seeds 1 to 5.'],
               colspec='lrllllll')
   rows = []
@@ -3473,17 +4056,21 @@ def fu15_tables(out, main_dir):
     rows.append({'Version': r.version, 'Statistic': dict(STAT3)[r.statistic], 'Targets': int(r.n_targets),
                  'D_F (points)': diff_ci(r), 'Reading': r.reading})
   write_table(out, 'TS_fu15_df', pd.DataFrame(rows), 'Follow-up 15: D_F of the H100 and the A100 with recompilation measured',
-              ROLE_FU15, notes=['Sensitivity analysis. D_F of H100 float32 vs A100 float32 '
-                                'against H100 vs A100, with float32 recompilation on the H100 set to 0 (registered, '
-                                'Follow-up 14) or measured on the 10 pilot targets.'], colspec='p{7cm}llll')   # 7 cm: no lone word at 8 pt (style round of 2026-11-20)
+              ROLE_FU15, notes=['In this sensitivity analysis, D_F compares H100 float32 vs A100 float32 with H100 vs A100, '
+                                'in points. Row labels give the targets and the float32 recompilation on the H100, '
+                                'which Follow-up 14 set to 0%.'], colspec='p{7.8cm}llll')   # 7.8 cm: no lone word at 8 pt (ISC round 10 of 2026-12-19; 7 cm from the style round of 2026-11-20)
   af, hf, gt = (con[(con.contrast == c) & (con.statistic == 'flip_top1')].iloc[0] for c in ('RC(Af)', 'RC(Hf)', 'RC(GT)'))
   reg = dfs[(dfs.statistic == 'flip_top1') & dfs.version.str.startswith('(i)')].iloc[0]
+  # ISC round 20 of 2026-12-20: row 15 states the 10 pilot targets of RC(Af) and RC(Hf) (row of 2026-11-14, part A4)
+  if {(float(r.estimate), int(r.n_targets)) for r in (af, hf)} != {(0.0, 10)}:
+    raise SystemExit(f'{RCX}/contrasts.csv: RC(Af) or RC(Hf) changed; Table S8 row 15 states no change on 10 targets')
   FU15_ROW[:] = [('15', 'recompilation of the float32 trunk on the A100 and H100; recompilation of the L4 Triton',
                   '10, 5; 60, 5',
                   f'recompile A100 float32 {rate_ci(af)}, H100 float32 {rate_ci(hf)}; recompile L4 Triton {rate_ci(gt)}, '
                   f'minus recompile L4 {diff_ci(gvg.loc["flip_top1"])}',
-                  f'float32 recompilation changes no top-ranked sample on the GPUs; L4 Triton against L4 descriptive, interval '
-                  f'contains 0; '
+                  f'on the {int(af.n_targets)} pilot targets, float32 recompilation changed no top-ranked sample on '
+                  f'the A100 or the H100; L4 Triton against L4 descriptive, interval '
+                  f'includes 0; '
                   f'D_F of H100 vs A100 with recompilation measured {diff_ci(reg)}, {reg.reading}')]
 
 
@@ -3549,15 +4136,17 @@ def fu16_tables(out, main_dir):
       r[name] = f'{int(o["v5e"].get(k, 0))}/{int(o["v6e"].get(k, 0))}'
     rows.append(r)
   # The 2 products that differ only in operand order: section 10 rerun row of 2026-11-16, item c (reading the HLO).
-  write_table(out, 'TS_fu16', pd.DataFrame(rows), 'Follow-up 16: the compiled programs of the v5e and of the v6e before '
-              'the Pairformer, for inputs padded to 256 tokens', ROLE_FU16,
-              notes=['We counted the operations in the program that XLA compiled for each chip, for inputs padded to '
-                     '256 tokens (target 7U3J, seed 1). Each cell with two counts gives the v5e count, then the v6e '
-                     'count. "With other input types" counts the products whose operand or result types differ between '
-                     'the chips. Follow-up 16 is a registered follow-up, not a post hoc analysis, and the comparison is '
-                     # v2c of 2026-11-26 (T11/B25): notes/analysis_plan.md row of 2026-11-16 (r.368 on main)
-                     'descriptive. The rule that assigns operations to stages was corrected after the first analysis '
-                     'was read.'],
+  # ISC round 10 of 2026-12-19: lowercase headers in the LaTeX table, as in the other tables of the main paper (the
+  # CSV twin keeps its column names)
+  fu16 = pd.DataFrame(rows)
+  write_table(out, 'TS_fu16', fu16, 'Compiled Programs of the v5e and the v6e Before the Pairformer '
+              '(Follow-Up 16, 256 Tokens)', ROLE_FU16,   # ISC round 4 of 2026-12-09: a short title in title case
+              tex_df=fu16.rename(columns=lambda c: c[0].lower() + c[1:]),
+              notes=['Counts come from target 7U3J with seed 1. Paired counts give the v5e count, then the v6e '
+                     # ISC round 21 of 2026-12-21: the header names input types, and the result type of each of
+                     # these products is the same on both chips (dots.csv; section 10 rerun row of 2026-11-16, item c)
+                     'count. "With other input types" counts products whose operand types differ. The '
+                     'comparison is descriptive.'],
               colspec='lrrrrrrr')
   # Style round of 2026-11-19: the main paper's appendix prints the table with a short note; the supplement keeps the
   # full note (the convolutions and the status of the follow-up, which the main text gives)
@@ -3565,14 +4154,20 @@ def fu16_tables(out, main_dir):
              # options round of 2026-11-19 (Table VI B): the operand order and the 512 and 1024 buckets are in the
              # supplement's full note
              # reading notes of 2026-11-20 (53 words): the 256 tokens are in the title
-             ['We counted the operations in the program that XLA compiled for each chip (target 7U3J, seed 1). Each '
-              'cell with two counts gives the v5e count, then the v6e count. "With other input types" counts the '
-              'products whose operand or result types differ between the chips. The stages were assigned by a rule '
-              'corrected after the first analysis was read. SUPPTABFUSIXTEEN has the full note.'],   # v2c (T11/B25)
+             # ISC round 4 of 2026-12-09: 39 words; the pointer to the full note is in the appendix's opening
+             # layout E (same round): 40 words, a legend only; the correction of the stage rule stays in the
+             # supplement's full note (TS_fu16_note)
+             # ISC round 10 of 2026-12-19: the slash in fewer words, and MSA spelled out (the only use in the main
+             # paper is the stage label of this table); 41 words
+             ['Counts cover the program that XLA compiled for each chip (target 7U3J, seed 1). Slashes separate the '
+              'v5e and v6e counts. "With other input types" counts products whose operand types differ '
+              'between chips. MSA is the multiple sequence alignment.'],
              ROLE_FU16, 'short note below TS_fu16 in the main paper\'s appendix')
-  FU16_ROW[:] = [('16', 'XLA dumps the HLO of the model on the v5e and the v6e; the computation is unchanged',
+  # ISC round 10 of 2026-12-19: HLO named where it first appears in the supplement, and the serial comma
+  FU16_ROW[:] = [('16', "dumps of XLA's intermediate representation (HLO) of the model on the v5e and the v6e; the computation "
+                  'is unchanged',
                   '4, 1',
-                  'descriptive, bucket 256: before the Pairformer, the same matrix products, precision and reductions; '
+                  'descriptive, bucket 256: before the Pairformer, the same matrix products, precision, and reductions; '
                   f'conversions, the input types of {changed[256, "embedding"]} embedding products, and some float32 '
                   'and integer operations differ',
                   'the differences appear before the Pairformer in all four buckets')]
@@ -3626,7 +4221,7 @@ def fu17_tables(out, main_dir):
       rows.append({'Contrast': '\\INDENT reading (top-1)', 'Top-1 flip': _one(ag, pair='HW(V6fd,Gfd)').reading})
   rows.append({'Contrast': '\\GROUP Differences (points)'})
   g = {k: _one(dt, pair='HW(V6fd,Gfd)', statistic=k) for k, _ in STAT3}
-  rows.append({'Contrast': 'D_T: float32 at the default precision against bfloat16, beyond recompile L4',
+  rows.append({'Contrast': 'D_T: float32 at the default precision against bfloat16, each minus recompile L4',
                **{l: diff_ci(g[k]) for k, l in STAT3}})
   rows.append({'Contrast': '\\INDENT reading', **{l: g[k].reading for k, l in STAT3}})
   for t, lab in (('T_d', 'data type at the default precision'), ('P_f', 'precision in float32'),
@@ -3638,10 +4233,8 @@ def fu17_tables(out, main_dir):
   tdf = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
   write_table(out, 'TS_fu17_cells', tdf[~tdf.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
               'Follow-up 17: the data type of the trunk and the matrix-product precision, v6e vs L4', ROLE_FU1721,
-              notes=['Rates in % of predictions and differences in points, with 95% intervals over targets, 60 targets '
-                     'with seeds 1 to 5. Each cell is the top-1 flip between the v6e and the L4 with one data type of '
-                     'the trunk and one matrix-product precision. Agreement needs an upper bound below 5%. D_T reads '
-                     '"reduced" if its interval lies below 0. The three terms of the decomposition are descriptive.'],
+              notes=['Rates (%) and differences (points) have 95% intervals over 60 targets with seeds 1 to 5. The '
+                     'three decomposition terms are descriptive. ' + EMPTY_NOTE],   # ISC round 13 (note 15)
               colspec='llll', tex_df=tdf)
   rows = []
   names = {'V6fd': 'v6e', 'Gfd': 'L4', 'Afd': 'A100', 'Hfd': 'H100'}
@@ -3649,17 +4242,25 @@ def fu17_tables(out, main_dir):
     a, b = re.fullmatch(r'HW\((\w+),(\w+)\)', r.pair).groups()
     rows.append({'Pair, float32 at the default precision': f'{names[a]} vs {names[b]}',
                  'Top-1 flip': f'{pc(r.flip_top1)} [{pc(r.ci_low)}, {pc(r.ci_high)}]', 'Reading': r.reading})
-  for comp, lab in (('D_T of HW(Hfd,Afd)', 'D_T, H100 vs A100'), ('D_T of HW(Gfd,Afd)', 'D_T, L4 vs A100')):
+  # ISC round 10 of 2026-12-19: the H100 and A100 row with recompilation set to 0 is the registered one, and its reading
+  # stands as registered (rule e3 of follow-up 30: no reading of follow-up 17 is rewritten); fu30_dt checks it against
+  # part_b.csv
+  for comp, lab in (('D_T of HW(Hfd,Afd)', 'D_T, H100 vs A100, recompile H100 set to 0 (registered)'),
+                    ('D_T of HW(Gfd,Afd)', 'D_T, L4 vs A100')):
     r = _one(pb, comparison=comp, statistic='flip_top1')
-    rows.append({'Pair, float32 at the default precision': lab, 'Top-1 flip': diff_ci(r), 'Reading': r.reading})
+    rows.append({'Pair, float32 at the default precision': lab, 'Top-1 flip': diff_ci(r),
+                 'Reading': f'{r.reading} (registered, stands)' if comp == 'D_T of HW(Hfd,Afd)' else r.reading})
+    if comp == 'D_T of HW(Hfd,Afd)':   # ISC round 9 of 2026-12-19: follow-up 30 measured RC(Hfd) on new VMs; the
+      m = fu30_dt(main_dir)['flip_top1'][0]   # registered row and its reading stay, the recomputed value goes beside it
+      rows.append({'Pair, float32 at the default precision': 'D_T, H100 vs A100, recompile H100 measured (Follow-up 30)',
+                   'Top-1 flip': diff_ci(m), 'Reading': f'{m.reading_recomputed} (descriptive)'})
   write_table(out, 'TS_fu17_pairs', pd.DataFrame(rows), 'Follow-up 17: the four accelerators with the float32 trunk at '
               'the default precision', ROLE_FU1721,
-              notes=['Top-1 flip in % of predictions (pairs) and in points (D_T), with 95% intervals over targets, 60 '
-                     'targets with seeds 1 to 5. The D_T of the H100 and the A100 sets float32 recompilation on the '
-                     'H100 to 0, which makes this D_T an upper bound; the D_T of the L4 and the A100 uses the measured '
-                     'recompilation on the L4.'], colspec='lll')
+              notes=['Rows give the top-1 flip in % of predictions or, for D_T, in points, with 95% intervals over '
+                     '60 targets with seeds 1 to 5. Follow-up 30 measured recompilation of the H100 on new VMs.'],     # ISC version of 2026-12-08 (item SG5): no semicolon
+              colspec='lll')     # ISC round 9 of 2026-12-19: "The H100 and A100 D_T is an upper bound" left the note
   c = _one(cells, cell='c_fd', statistic='flip_top1')
-  FU17_21_ROWS['17'] = ('17', 'float32 trunk at the default matmul precision',
+  FU17_21_ROWS['17'] = ('17', 'float32 trunk at the default matrix-product precision',    # ISC 2026-12-08, item S22
                         '60, 5', f'v6e vs L4 {rate_ci(c)}; D_T {diff_ci(g["flip_top1"])}',
                         'agreement not shown; not reduced; both are needed (only the two changes together reduce '
                         'it); no pair of the four accelerators agrees')
@@ -3692,16 +4293,22 @@ def fu18_table(out, main_dir):
   df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3])
   write_table(out, 'TS_fu18', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
               'Follow-up 18: the H100 and the A100 with Triton attention', ROLE_FU1721,
-              notes=['Rates in % of predictions and differences in points, with 95% intervals over targets, 60 targets '
-                     'with seeds 1 to 5. Triton is AlphaFold 3\'s default attention. Beyond: the interval of the '
-                     'difference lies above 0. The registered rule reads the first difference, top-1 column. '
-                     f'The H100 Triton took {float(c.wall_ratio):.2f} times as long as the H100 with XLA attention.'],
+              notes=['Rates (%) and differences (points) have 95% intervals over 60 targets with seeds 1 to 5. '
+                     'Beyond means that the interval lies above 0 points. The registered rule reads the first top-1 '
+                     'difference.'],
               colspec='llll', tex_df=df)
+  # ISC round 20 of 2026-12-20: the reference of the L4 Triton and A100 Triton pair is named (rule e5: the larger
+  # recompilation rate, RC(AT)), as in rows 1 and 3
+  gt = g['flip_top1']
+  if gt.reference != 'RC(AT)' or not float(gt.ci_low) < 0 < float(gt.ci_high):
+    raise SystemExit(f'{TRI}/default_pairs.csv: HW(GT,AT) top-1 changed; Table S8 row 18 states minus recompile A100 '
+                     'Triton with an interval that contains 0')
   FU17_21_ROWS['18'] = ('18', 'Triton attention on the H100 and the A100',
                         '60, 5',
                         f'H100 Triton vs A100 Triton {rate_ci(_one(con, contrast="HW(HT,AT)", statistic="flip_top1"))}, '
                         f'minus recompile H100 Triton {diff_ci(e1)}',
-                        f'beyond recompilation; L4 Triton vs A100 Triton not ({diff_ci(g["flip_top1"])}, descriptive)')   # v2c (B18, r.399)
+                        f'beyond recompilation; L4 Triton vs A100 Triton minus recompile A100 Triton (the larger '
+                        f'reference) {diff_ci(gt)}, interval includes 0, descriptive')   # v2c (B18, r.399)
 
 
 def fu19_table(out, main_dir):
@@ -3716,11 +4323,10 @@ def fu19_table(out, main_dir):
     if len(idn) != 1:
       raise SystemExit(f'{RCF}: identity row of {cond}, all 60: {len(idn)}')
     rows.append({'Contrast': lab, 'Predictions': int(g['flip_top1'].n), **{l: rate_ci(g[k]) for k, l in STAT3},
-                 'Identical output files': idn.iloc[0].value.replace(' identical', '').replace('/', ' of ')})
+                 'Predictions with identical compared files': idn.iloc[0].value.replace(' identical', '').replace('/', ' of ')})
   write_table(out, 'TS_fu19_rc', pd.DataFrame(rows), 'Follow-up 19: float32 recompilation on 60 targets', ROLE_FU1721,
-              notes=['Rates in % with 95% intervals over targets, 60 targets with seeds 1 to 5: the first runs of '
-                     'Follow-up 14 against the second runs of Follow-ups 15 (10 pilot targets) and 19 (50 targets). '
-                     'Identical output files counts the predictions whose compared files are all identical.'],
+              notes=['Rates are in % with 95% intervals over 60 targets with seeds 1 to 5. Rows compare the first '
+                     'runs of Follow-up 14 with the second runs of Follow-ups 15 and 19.'],
               colspec='lrllll')
   rows = []
   for r in dfs.itertuples():
@@ -3731,9 +4337,11 @@ def fu19_table(out, main_dir):
     raise SystemExit(f'{RCF}: D_F top-1 readings {set(top.reading)}; the text states reduced, as registered')
   write_table(out, 'TS_fu19_df', pd.DataFrame(rows), 'Follow-up 19: D_F of the H100 and the A100 with recompilation '
               'measured on 60 targets', ROLE_FU1721,
-              notes=['D_F of H100 float32 vs A100 float32 against H100 vs A100, with float32 recompilation on the H100 '
-                     'set to 0 (registered, Follow-up 14) or measured on the 60 targets, with the same bootstrap draws. '
-                     'The registered reading stands either way.'], colspec='p{6cm}lll')
+              # ISC round 10 of 2026-12-19: four sentences with a verb each (40 words)
+              notes=['D_F compares H100 float32 vs A100 float32 with H100 vs A100, in points. The registered rows set '
+                     'float32 recompilation on the H100 to 0% (Follow-up 14). The other rows measure it on the 60 '
+                     'targets. Both versions use the same bootstrap draws.'],
+              colspec='p{6.8cm}lll')   # ISC version of 2026-12-08 (S87): the registered row on one line, no lone "0"
   af, hf = (_one(con, contrast=c, statistic='flip_top1') for c in ('RC(Af)', 'RC(Hf)'))
   meas = _one(dfs, statistic='flip_top1', version='RC(Hf) measured on the 60 targets')
   FU17_21_ROWS['19'] = ('19', 'float32 recompilation, A100 and H100, 50 more targets', '60, 5',
@@ -3777,12 +4385,9 @@ def fu21_table(out, main_dir):
   gn, an = m[('G', 'new VM', 'G r1 against G r3')], m[('A', 'new VM', 'A r1 against A r3')]
   write_table(out, 'TS_fu21', pd.DataFrame(plain), 'Follow-up 21: recompilation on a new VM of the same GPU type',
               ROLE_FU1721,
-              notes=['Rates in % of predictions and differences in points, with 95% intervals over targets, 60 targets '
-                     'with seeds 1 to 5. r1 and r2 ran on one VM per target (main study and Follow-up 3), r3 on new VMs. '
-                     'Not distinguishable: the interval of the difference includes 0; this criterion is not a test of '
-                     'equivalence. AlphaFold 3\'s main output, the top-ranked of the 25 samples of seeds 1 to 5, '
-                     f'differed on {gs[0]} of 60 targets between r1 and r2 of the L4 and on {gn[0]} targets between r1 and r3, '
-                     f'and on {as_[0]} targets and on {an[0]} targets on the A100.'],
+              notes=['Rates (%) and differences (points) have 95% intervals over 60 targets with seeds 1 to 5. "Not '
+                     'distinguishable" means the interval includes 0 points. Runs r1 and r2 come from the main study and '
+                     'Follow-up 3.'],
               colspec='llll', tex_df=tdf)
   xg, xa = (_one(x, condition=p, statistic='flip_top1') for p in ('G', 'A'))
   FU17_21_ROWS['21'] = ('21', 'L4 and A100 rerun on new VMs', '60, 5',
@@ -3817,18 +4422,1221 @@ def fu20_table(out, main_dir):
   df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3])
   write_table(out, 'TS_fu20', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
               'Follow-up 20: the L4 without autotuning', ROLE_FU1721,
-              notes=['Rates in % of predictions and differences in points, with 95% intervals over targets, 60 targets '
-                     'with seeds 1 to 5. Without autotuning, all 300 predictions of the recompilation had identical '
-                     'output files. Reduced: the interval of the difference lies below 0. The main-study rows are '
-                     f'copied as registered. Without autotuning, a process took {float(c.wall_ratio):.2f} times as long as on '
-                     f'the L4 with autotuning, compilation took {float(c.compile_ratio):.2f} times as long, and the compiled '
-                     f'memory was {float(c.compiled_memory_ratio):.2f} times the compiled memory on the L4 with autotuning.'],
+              notes=['Rates (%) and differences (points) have 95% intervals over 60 targets with seeds 1 to 5. '
+                     'Reduced means that the interval lies below 0 points. The main-study rows are copied as registered.'],
               colspec='llll', tex_df=df)
-  FU17_21_ROWS['20'] = ('20', 'XLA autotuning off on the L4', '60, 5',
+  FU17_21_ROWS['20'] = ('20', 'XLA\'s autotuning turned off on the L4', '60, 5',
                         f'recompile L4 without autotuning {rate_ci(_one(con, contrast="RC(Gna)", statistic="flip_top1"))}, '
                         f'all 300 bit-identical; minus recompile L4 {diff_ci(d1)}',
                         'turning autotuning off removed the recompilation differences on the L4, consistent with '
                         'kernel selection by timing as their source')
+# ---------------------------------------------------------------------------------------------------------------------
+# Follow-ups 22 to 27 (section 10, specification rows of 2026-12-03 with OSF addendum tnk2x; completion and analysis
+# rows of 2026-12-04; paper v3). One supplementary table per follow-up, one row each in the follow-ups table, and one
+# table of their sessions, processes, and recorded spend: they ran after the data freeze of 2026-11-25, so the
+# campaign counts of the freeze do not hold them. The readings are copied from each analysis's own outputs and
+# checked against the readings the text states.
+# Part B of follow-up 22 (the A100, ATd) was not run by 2026-12-04. It ran on 2026-12-11 and 2026-12-12 (section 10,
+# completion row of 2026-12-12), and the analysis of parts A and B wrote tdt_20261212 (analysis row of 2026-12-12):
+# TDT points at that folder (ISC round 7 of 2026-12-12), and the A100 rows of TS_fu22 and the row of the follow-ups
+# table fill in from the same files (identity.csv, contrasts.csv, rc_vs_ref.csv, registered.csv, cost.csv).
+TDT = f'{AN}/tdt_20261212'
+FEH = f'{AN}/feh_20261204'
+TRF = f'{AN}/trf_20261204'
+RCH = f'{AN}/rch_20261204'
+RCC = f'{AN}/rcc_20261204'
+RCO = f'{AN}/rco_20261204'
+ROLE_FU2227 = ('follow-ups 22 to 27 (outside the pre-registered study; specified after the results were read; one OSF '
+               'addendum registered before their runs; run after the data freeze of 2026-11-25)')
+FU22_27_ROWS = {}
+
+
+def ub0(n):
+  """The exact one-sided 95% upper bound (Clopper-Pearson) on a share with no event in n units: 1 - 0.05^(1/n)."""
+  return 1 - 0.05 ** (1 / n)
+
+
+def _zero_rate(r, units='targets'):
+  """A rate with no event: the count and the exact one-sided 95% bound over targets in place of the degenerate
+  bootstrap interval [0.0, 0.0] (external reviewers of 2026-11-27, point 2, decided on 2026-12-04)."""
+  if float(r.estimate) != 0.0 or float(r.ci_high) != 0.0:
+    raise SystemExit(f'{r}: not a rate without events')
+  return f'0 of {int(r.n)} (bound {pc(ub0(int(r.n_targets)))}%)'   # ISC version of 2026-12-08 (item S22): one bound format, with its unit
+
+
+def _rate0(r):
+  return _zero_rate(r) if float(r.estimate) == 0.0 and float(r.ci_high) == 0.0 else rate_ci(r)
+
+
+# Part B of follow-up 22 (the A100) and the A100 reading of follow-up 28 (ISC version of 2026-12-08, second round): on
+# 2026-12-08, before any run of part B, a registered deviation moved the dates of part B (section 10, row of 2026-12-08,
+# "the registered dates are moved, before any run of part B": launch by 2026-12-16, every run finished by 2026-12-17,
+# analysis by 2026-12-18; OSF addendum of the same day, next row). While part B has not run, the tables state the moved
+# dates and leave the results to the author: RESULTS_B prints as \placeholder{results of part B} in LaTeX (note_refs)
+# and as <results of part B> in the CSV. No text anticipates an outcome, names a credit program, or says who pays.
+PART_B_DEVIATION = '| 2026-12-08 | Follow-up 22 (label `tdt`), part B: the registered dates are moved, before any run of part B'
+PART_B_MOVED = ('On 8 December 2026, before any run of part B, a registered deviation moved part B to a launch by '
+                '16 December 2026 and to an analysis by 18 December 2026.')
+RESULTS_B = '<results of part B>'
+
+
+def part_b_moved(main_dir):
+  """True when section 10 holds the deviation row of 2026-12-08 that moved the dates of part B before any of its runs."""
+  rows = [l for l in text(main_dir, PLAN).splitlines() if l.startswith(PART_B_DEVIATION)]
+  if len(rows) > 1:
+    raise SystemExit(f'{PLAN}: {len(rows)} deviation rows of part B')
+  if rows and not all(d in rows[0] for d in ('a launch by 2026-12-16', 'every run finished by 2026-12-17',
+                                             'an analysis due by 2026-12-18')):
+    raise SystemExit(f'{PLAN}: the deviation row of part B does not hold the dates of PART_B_MOVED')
+  return bool(rows)
+
+
+def fu22_table(out, main_dir):
+  """Follow-up 22 (label tdt): the deterministic flag with Triton attention, part A on the L4 (rules e1 to e3) and part
+  B on the A100, printed as not run until its outputs exist."""
+  con = read(main_dir, f'{TDT}/contrasts.csv')
+  rvr = read(main_dir, f'{TDT}/rc_vs_ref.csv')
+  reg = read(main_dir, f'{TDT}/registered.csv')
+  ident = read(main_dir, f'{TDT}/identity.csv')
+  cost = read(main_dir, f'{TDT}/cost.csv')
+  ig = _one(ident, condition='GTd r2 against GTd r1')
+  if ig.reading != 'recompilation bit-identical with the deterministic flag and Triton attention':
+    raise SystemExit(f'{TDT}: GTd reads {ig.reading}; the text states recompilation bit-identical')
+  d1 = _one(rvr, comparison='RC(GTd) minus RC(GT)', statistic='flip_top1')
+  if d1.reading != 'reduced with the flag':
+    raise SystemExit(f'{TDT}: rule 2 reads {d1.reading}; the text states reduced with the flag')
+  ia = _one(ident, condition='ATd r2 against ATd r1')
+  a_run = ia.value != 'not run'
+  # ISC round 7 of 2026-12-12: part B ran; the text states rule 1 and the reading of rule 2 on the A100 (analysis row of
+  # 2026-12-12: 300 of 300 identical, top-1, success, and flips that matter "reduced with the flag")
+  if a_run and (ia.reading != 'recompilation bit-identical with the deterministic flag and Triton attention' or
+                int(ia.identical) != 300 or int(ia.units) != 300 or
+                {_one(rvr, comparison='RC(ATd) minus RC(AT)', statistic=k).reading for k, _ in STAT3}
+                != {'reduced with the flag'}):
+    raise SystemExit(f'{TDT}: the A100 reads {ia.value}, {ia.reading}; the text states 300 of 300 identical and every '
+                     'rate reduced with the flag')
+  # ISC round 21 of 2026-12-21: the unit of the rates is in the column heads, as in Table II of the paper, and the note
+  # gives the unit of the differences
+  rows = [{'Contrast': '\\GROUP L4, part A'}]
+  for c, lab, src in (('RC(GTd)', 'Recompile, L4 Triton deterministic (new VM)', con),
+                      ('RC(GT)', 'Recompile, L4 Triton (Follow-up 15)', con),
+                      ('DT(GT)', 'L4 Triton vs L4 Triton deterministic', con),
+                      ('HW(V6,GTd)', 'v6e vs L4 Triton deterministic', con),
+                      ('HW(V6,GT)', 'v6e vs L4 Triton (main study)', reg)):
+    rows.append({'Contrast': lab, **{l: _rate0(_one(src, contrast=c, statistic=k)) for k, l in STAT3}})
+  g = {k: _one(rvr, comparison='RC(GTd) minus RC(GT)', statistic=k) for k, _ in STAT3}
+  rows.append({'Contrast': 'Recompile, L4 Triton deterministic minus recompile, L4 Triton',
+               **{l: diff_ci(g[k]) for k, l in STAT3}})
+  rows.append({'Contrast': '\\INDENT reading', **{l: g[k].reading.replace(' with the flag', '') for k, l in STAT3}})
+  rows.append({'Contrast': '\\GROUP A100, part B'})
+  if a_run:
+    for c, lab, src in (('RC(ATd)', 'Recompile, A100 Triton deterministic (new VM)', con),
+                        ('RC(AT)', 'Recompile, A100 Triton (Follow-up 18)', con),
+                        ('DT(AT)', 'A100 Triton vs A100 Triton deterministic', con),
+                        ('HW(GTd,ATd)', 'L4 Triton deterministic vs A100 Triton deterministic', con),
+                        ('HW(GT,AT)', 'L4 Triton vs A100 Triton (Follow-up 18)', reg)):
+      rows.append({'Contrast': lab, **{l: _rate0(_one(src, contrast=c, statistic=k)) for k, l in STAT3}})
+    ga = {k: _one(rvr, comparison='RC(ATd) minus RC(AT)', statistic=k) for k, _ in STAT3}
+    rows.append({'Contrast': 'Recompile, A100 Triton deterministic minus recompile, A100 Triton',
+                 **{l: diff_ci(ga[k]) for k, l in STAT3}})
+    rows.append({'Contrast': '\\INDENT reading', **{l: ga[k].reading.replace(' with the flag', '') for k, l in STAT3}})
+  else:     # ISC version of 2026-12-08, second round: part B has not run yet (dates moved before any run of it)
+    rows.append({'Contrast': 'Recompile, A100 Triton deterministic (new VM)',
+                 **{l: 'not run yet' for _, l in STAT3}})
+  c = _one(cost, new='GTd', reference='GT', bucket='all')
+  per = cost[(cost.new == 'GTd') & (cost.reference == 'GT') & (cost.bucket != 'all')]
+  wlo, whi = float(per.wall_ratio.min()), float(per.wall_ratio.max())
+  # ISC round 7 of 2026-12-12: with part B, four rows pair a deterministic arm with another arm, and all four are descriptive
+  # ISC round 10 of 2026-12-19: the bound is over targets (1 - 0.05^(1/60) = 4.9%), as the notes of Follow-ups 26 and 32 say
+  notes = ['Differences are in points. Bound is the exact one-sided 95% bound over targets. Reduced means an interval below 0 points. '
+           + ('The four rows that compare a deterministic arm with another arm are descriptive. The second rule reads '
+              'the two rows of differences.' if a_run else
+              'The rows v6e vs L4 Triton deterministic and L4 Triton vs L4 Triton deterministic are descriptive.')]
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
+  write_table(out, 'TS_fu22', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 22: the deterministic flag with Triton attention', ROLE_FU2227, notes=notes,
+              colspec='llll', tex_df=df,
+              head=[' & '.join(['Contrast'] + [f'{l} (\\%)' for _, l in STAT3]) + ' \\\\'])
+  head = (f'recompile L4 Triton deterministic {_rate0(_one(con, contrast="RC(GTd)", statistic="flip_top1"))}, '
+          f'{int(ig.identical)} of {int(ig.units)} identical; minus recompile L4 Triton {diff_ci(d1)}')
+  reading = 'L4: recompilation bit-identical with the deterministic flag and Triton attention; reduced with the flag'
+  # ISC version of 2026-12-08 (reading of 2026-12-06, item I17; verification of R4): without the flag, recompilation
+  # of the L4 Triton had success flips and flips that matter with intervals from 0, so the rule could not read a
+  # reduction; the record's words "not reduced" stay (D14) and the cell adds the reason
+  ref0 = [_one(con, contrast='RC(GT)', statistic=k) for k in ('flip_success', 'flip_matters')]
+  nr = {g[k].reading for k in ('flip_success', 'flip_matters')}
+  if nr != {'not reduced'} or any(float(r.ci_low) != 0.0 for r in ref0):
+    raise SystemExit(f'{TDT}: success and matters read {nr}, or recompilation of the L4 Triton has an interval that '
+                     'does not start at 0; Table S8 row 22 calls the readings inconclusive for that reason')
+  reading += ('; success and flips that matter not reduced, inconclusive (without the flag, the intervals of '
+              'recompilation of the L4 Triton start at 0)')
+  if a_run:
+    reading += f'; A100: {ia.reading}; reduced with the flag, also for success and flips that matter'
+    ga1 = _one(rvr, comparison='RC(ATd) minus RC(AT)', statistic='flip_top1')
+    head += (f'; recompile A100 Triton deterministic {_rate0(_one(con, contrast="RC(ATd)", statistic="flip_top1"))}, '
+             f'{int(ia.identical)} of {int(ia.units)} identical; minus recompile A100 Triton {diff_ci(ga1)}')
+  else:
+    reading += ('; A100 (part B): not run yet; dates moved before any run of part B, launch by 16 December 2026; '
+                f'{RESULTS_B}' if part_b_moved(main_dir) else '; A100 (part B): not run yet')
+  FU22_27_ROWS['22'] = ('22', 'XLA\'s deterministic flag with Triton attention on the L4 and on the A100' if a_run else
+                        'XLA\'s deterministic flag with Triton attention on the L4 (A100: part B)', '60, 5', head, reading)
+
+
+def fu23_table(out, main_dir):
+  """Follow-up 23 (label feh): the model inputs on the host CPU family of the H100 arms against follow-up 5's hosts."""
+  hosts = read(main_dir, f'{FEH}/hosts.csv')
+  dec = json.loads(text(main_dir, f'{FEH}/decision.json'))
+  mi, hs = dec['model_inputs'], dec['host_side']
+  if mi['different'] or hs['different'] or mi['compared'] != mi['identical']:
+    raise SystemExit(f'{FEH}: model inputs {mi}; the text states every array identical')
+  names = {'milan': 'AMD Milan', 'genoa': 'AMD Genoa', 'cascadelake': 'Intel Cascade Lake', 'icelake': 'Intel Ice Lake',
+           'sapphirerapids': 'Intel Sapphire Rapids'}
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items I51 and S94; R14-04 and R16-03, verified): the arms in the
+  # paper's names. HT is the H100 arm with config h100_triton (follow-up 18) and Hfd the H100 arm with config
+  # h100_xla_dtp_f32def (follow-up 17), as notes/analysis_plan.md names them; "X r2" is the second run of arm X.
+  arm_names = {**ARM_NAME, 'HT': 'H100 Triton', 'Hfd': 'H100 float32 at the default precision'}
+
+  def arms_text(codes):
+    codes = [c.strip() for c in str(codes).split(',')]
+    out_ = []
+    for c in codes:
+      if c.endswith(' r2'):
+        if c[:-3] not in codes:
+          raise SystemExit(f'{FEH}/hosts.csv: {c} without its first run')
+        continue
+      out_.append(arm_names[c] + (' (two runs)' if f'{c} r2' in codes else ''))
+    return ', '.join(out_)
+  rows = []
+  for r in hosts.itertuples():
+    rows.append({'Host CPU family': names[r.family], 'Arms': arms_text(r.arms), 'Machine type': r.machine_type,
+                 'vCPUs': int(r.vcpus), 'Python': r.python,
+                 'Follow-up': '23' if r.family == 'sapphirerapids' else '5'})
+  if list(hosts.family)[-1] != 'sapphirerapids' or len(hosts) != 5:
+    raise SystemExit(f'{FEH}: hosts {list(hosts.family)}')
+  # ISC round 10 of 2026-12-19: the table lists the host families of Follow-ups 5 and 23, so the caption names both
+  write_table(out, 'TS_fu23', pd.DataFrame(rows), 'Follow-up 23: the host CPU families of Follow-ups 5 and 23',
+              ROLE_FU2227,
+              # ISC round 4 of 2026-12-09, second reading (STY-04): the result left the note; the text of the section says it
+              notes=['The Sapphire Rapids host is a CPU-only machine of the family of the H100 hosts.'],
+              colspec='lllrlr')
+  FU22_27_ROWS['23'] = ('23', 'host input preparation on the CPU family of the H100 hosts (Sapphire Rapids)', '90, 5',
+                        f'model-input arrays identical to Follow-up 5: {mi["identical"]} of {mi["compared"]}',
+                        'input preparation on the host CPU family of the H100 arms is excluded as a source of the '
+                        'hardware differences too (for the CPU family, not the H100 machine)')
+
+
+def fu24_table(out, main_dir):
+  """Follow-up 24 (label trf): the float32 trunk at the highest precision with Triton attention on the L4 (rules e1 to
+  e4), with the descriptive D_FT, FT(GT) and RC(GTf)."""
+  ag = read(main_dir, f'{TRF}/agree.csv')
+  con = read(main_dir, f'{TRF}/contrasts.csv')
+  dft = read(main_dir, f'{TRF}/d_ft.csv')
+  rc = read(main_dir, f'{TRF}/recompilation.csv')
+  suc = read(main_dir, f'{TRF}/success.csv')
+  mo = read(main_dir, f'{TRF}/main_output.csv')
+  cost = read(main_dir, f'{TRF}/cost.csv')
+  mem = read(main_dir, f'{TRF}/memory.csv')
+  ident = read(main_dir, f'{TRF}/identity.csv')
+  if set(ag.reading) != {'agree'}:
+    raise SystemExit(f'{TRF}: readings {set(ag.reading)}; the text states that every pair agrees')
+  names = {'V6f': 'v6e float32', 'GTf': 'L4 Triton float32', 'Af': 'A100 float32', 'Hf': 'H100 float32',
+           'V5f': 'v5e float32', 'Gf': 'L4 float32'}
+  rows = [{'Contrast': '\\GROUP Top-1 rule (rates, %)'}]
+  for r in ag.itertuples():
+    a, b = re.fullmatch(r'HW\((\w+),(\w+)\)', r.pair).groups()
+    role = 'primary' if r.role.startswith('primary') else ('Triton vs xla attention' if r.role == 'DU_f' else 'secondary')
+    rows.append({'Contrast': f'{names[a]} vs {names[b]} ({role})',
+                 'Top-1 flip': f'{pc(r.flip_top1)} [{pc(r.ci_low)}, {pc(r.ci_high)}]', 'Reading': r.reading})
+  rows.append({'Contrast': '\\GROUP Descriptive'})
+  d = _one(dft, statistic='flip_top1')
+  rows.append({'Contrast': 'v6e float32 vs L4 Triton float32 minus v6e vs L4 Triton (points)', 'Top-1 flip': diff_ci(d),
+               'Reading': 'descriptive'})
+  ft = _one(con, contrast='FT(GT)', statistic='flip_top1')
+  rows.append({'Contrast': 'L4 Triton vs L4 Triton float32', 'Top-1 flip': rate_ci(ft), 'Reading': 'descriptive'})
+  r0 = _one(rc, comparison='RC(GTf), 10 pilot targets', statistic='flip_top1')
+  rows.append({'Contrast': 'Recompile, L4 Triton float32, 10 pilot targets (new VM)', 'Top-1 flip': _rate0(r0),
+               'Reading': 'descriptive'})
+  idn = ident.iloc[0]
+  s = {r.condition: r for r in suc.itertuples()}
+  if {pc(s[k].top1_success_rate) for k in ('GTf', 'Gf', 'V6f', 'Af', 'Hf')} != {pc(s['GTf'].top1_success_rate)}:
+    raise SystemExit(f'{TRF}: success rates differ; the text states the same rate on the five float32 arms')
+  m = {r.sides: (int(r.main_output_differs), int(r.main_output_success_differs)) for r in mo.itertuples()}
+  if any(v[1] for v in m.values()):
+    raise SystemExit(f'{TRF}: the success of the main output differs; the text states it never does')
+  c_g = _one(cost, new='GTf', reference='Gf', bucket='all')
+  c_t = _one(cost, new='GTf', reference='GT', bucket='all')
+  pt = cost[(cost.new == 'GTf') & (cost.reference == 'GT') & (cost.bucket != 'all')]
+  top = mem.loc[mem.max_compiled_gib.idxmax()]
+  df = pd.DataFrame(rows, columns=['Contrast', 'Top-1 flip', 'Reading']).fillna('')
+  write_table(out, 'TS_fu24', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 24: the float32 trunk at the highest precision with Triton attention on the L4', ROLE_FU2227,
+              notes=['Rates are in % over 60 targets with seeds 1 to 5, and differences are in points. The recompilation '
+                     'row uses the 10 pilot targets. A pair agrees when its interval ends below 5%. Bound is the exact '
+                     'one-sided 95% bound over targets.'],
+              colspec='lll', tex_df=df)
+  c = _one(ag, pair='HW(V6f,GTf)')
+  FU22_27_ROWS['24'] = ('24', 'float32 trunk at the highest matrix-product precision with Triton attention on the L4',
+                        '60, 5',    # ISC version of 2026-12-08 (item S22): "matrix-product precision"
+                        f'v6e float32 vs L4 Triton float32 {pc(c.flip_top1)} [{pc(c.ci_low)}, {pc(c.ci_high)}]',
+                        'agrees; the three secondary pairs and Triton against xla attention also agree, so '
+                        'Recommendation 6 also holds with Triton attention on the L4')
+
+
+
+def fu25_table(out, main_dir):
+  """Follow-up 25 (label rch): recompilation of V6h and Gh on new VMs (rule e1) and section 11's reading with the
+  measured terms (rule e2, descriptive)."""
+  rates = read(main_dir, f'{RCH}/rates.csv')
+  extra = read(main_dir, f'{RCH}/extra.csv')
+  reg = read(main_dir, f'{RCH}/registered.csv')
+  ident = read(main_dir, f'{RCH}/identity.csv')
+  mo = read(main_dir, f'{RCH}/main_output.csv')
+  iv = _one(ident, condition='V6h r2 against V6h r1')
+  ig = _one(ident, condition='Gh r2 against Gh r1')
+  if iv.reading != 'recompilation bit-identical' or int(ig.identical) == int(ig.units):
+    raise SystemExit(f'{RCH}: readings {iv.reading} / {ig.reading}; the text states V6h bit-identical and Gh not')
+  rows = [{'Contrast': '\\GROUP Recompilation at the highest precision (rates, %)'}]
+  for c, lab in (('RC(V6h)', 'Recompile, v6e highest (new VM)'), ('RC(Gh)', 'Recompile, L4 highest (new VM)')):
+    rows.append({'Contrast': lab, **{l: _rate0(_one(rates, contrast=c, targets='this follow-up', statistic=k))
+                                     for k, l in STAT3}})
+  rows.append({'Contrast': '\\GROUP Section 11 with the measured terms (points)'})
+  for q, lab in (('HWh(V6,G) minus RC(V6h)', 'v6e highest vs L4 highest minus recompile v6e highest'),
+                 ('HWh(V6,G) minus RC(Gh)', 'v6e highest vs L4 highest minus recompile L4 highest')):
+    g = {k: _one(extra, quantity=q, statistic=k) for k, _ in STAT3}
+    rows.append({'Contrast': lab, **{l: diff_ci(g[k]) for k, l in STAT3}})
+    rows.append({'Contrast': '\\INDENT reading', **{l: ('platform' if g[k].reading.startswith('does not') else
+                                                         'default precision') for k, l in STAT3}})
+  for rcn, lab in (('RC(V6)', 'v6e highest vs L4 highest minus recompile v6e (registered)'),
+                   ('RC(G)', 'v6e highest vs L4 highest minus recompile L4 (registered)')):
+    g = {k: _one(reg, hardware='HWh(V6,G)', recompilation=rcn, statistic=k, targets='all 60', seeds='1 to 5')
+         for k, _ in STAT3}
+    rows.append({'Contrast': lab, **{l: diff_ci(g[k]) for k, l in STAT3}})
+  g = {k: _one(extra, quantity='RC(Gh) minus RC(G)', statistic=k) for k, _ in STAT3}
+  rows.append({'Contrast': 'Recompile, L4 highest minus recompile, L4', **{l: diff_ci(g[k]) for k, l in STAT3}})
+  m = {r.condition: int(r.main_output_differs) for r in mo.itertuples()}
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
+  write_table(out, 'TS_fu25', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 25: recompilation at the highest matrix-product precision', ROLE_FU2227,
+              notes=['Bound is the exact one-sided 95% bound over targets. The descriptive readings say platform for an interval '
+                     'above 0 points and default precision for any other interval.'],
+              colspec='llll', tex_df=df)
+  gr = _one(rates, contrast='RC(Gh)', targets='this follow-up', statistic='flip_top1')
+  FU22_27_ROWS['25'] = ('25', 'v6e highest and L4 highest recompiled on new VMs', '60, 5',
+                        f'recompile v6e highest {_rate0(_one(rates, contrast="RC(V6h)", targets="this follow-up", statistic="flip_top1"))}, '
+                        f'{int(iv.identical)} of {int(iv.units)} identical; recompile L4 highest {rate_ci(gr)}',
+                        'v6e: recompilation bit-identical at the highest precision; L4: not bit-identical '
+                        f'({int(ig.units) - int(ig.identical)} of {int(ig.units)} differ); Follow-up 12\'s reading stands')
+
+
+def fu26_table(out, main_dir):
+  """Follow-up 26 (label rcc): recompilation of the CPU arm on new VMs (rule e1), with the exact bound."""
+  rates = read(main_dir, f'{RCC}/rates.csv')
+  extra = read(main_dir, f'{RCC}/extra.csv')
+  reg = read(main_dir, f'{RCC}/registered.csv')
+  bound = read(main_dir, f'{RCC}/bound.csv')
+  ident = read(main_dir, f'{RCC}/identity.csv')
+  i = ident.iloc[0]
+  if i.reading != 'recompilation bit-identical' or bound.targets_with_a_change.sum() != 0:
+    raise SystemExit(f'{RCC}: {i.reading}; the text states Xeon recompilation bit-identical on all 60 targets')
+  rows = [{'Contrast': '\\GROUP Recompilation (rates, %)'}]
+  for t, lab in (('this follow-up', 'Recompile, Xeon (new VM), 54 targets'),
+                 ('60 (with the 6 main-study targets)', 'Recompile, Xeon, 60 targets')):
+    rows.append({'Contrast': lab, **{l: _rate0(_one(rates, contrast='RC(C)', targets=t, statistic=k)) for k, l in STAT3}})
+  # ISC round 19 of 2026-12-20: the registered row subtracts L4 recompilation on seeds 1 to 5, so the group head
+  # no longer names the seeds (the note does)
+  rows.append({'Contrast': '\\GROUP Differences, 60 targets (points)'})
+  q = 'HW(G,C) minus RC(C), 60 targets, seeds 1 and 2'
+  g = {k: _one(extra, quantity=q, statistic=k) for k, _ in STAT3}
+  rows.append({'Contrast': 'L4 vs Xeon minus recompile Xeon', **{l: diff_ci(g[k]) for k, l in STAT3}})
+  rows.append({'Contrast': '\\INDENT reading (descriptive)', **{l: g[k].reading.replace(' recompilation', '')
+                                                                  for k, l in STAT3}})
+  g = {k: _one(reg, hardware='HW(G,C)', recompilation='RC(G)', statistic=k) for k, _ in STAT3}
+  rows.append({'Contrast': 'L4 vs Xeon minus recompile L4 (registered)', **{l: diff_ci(g[k]) for k, l in STAT3}})
+  b54 = _one(bound, n_targets=54)
+  b60 = _one(bound, n_targets=60)
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
+  write_table(out, 'TS_fu26', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 26: recompilation on the Xeon', ROLE_FU2227,
+              # ISC round 19 of 2026-12-20: the registered row uses L4 recompilation on seeds 1 to 5
+              # (results/analysis/rcc_20261204/registered.csv, source follow-up 4 hw_minus_rc.csv)
+              notes=['All rows use seeds 1 and 2, except L4 recompilation in the registered row, which uses seeds 1 to 5. '
+                     'The 60-target row adds the 12 bit-identical pairs of the 6 main-study targets. Bound is the exact '
+                     'one-sided 95% bound over targets.'],
+              colspec='llll', tex_df=df)
+  FU22_27_ROWS['26'] = ('26', 'Xeon recompiled on new VMs, the 54 targets of Follow-up 4', '60, 2',
+                        f'recompile Xeon {_rate0(_one(rates, contrast="RC(C)", targets="60 (with the 6 main-study targets)", statistic="flip_top1"))}, '
+                        # ISC round 21 of 2026-12-21: 108 of the 120 pairs are the follow-up's (rcc_20261204/rates.csv)
+                        'with the 12 pairs of the 6 main-study targets; '
+                        f'targets with a change 0 of 60 (bound {pc(b60.upper_bound_95_one_sided)}%)',   # ISC 2026-12-08, S22
+                        'Xeon recompilation bit-identical on all 60 targets; the bound of 39% becomes '
+                        f'{pc(b60.upper_bound_95_one_sided)}%')
+
+
+def fu27_table(out, main_dir):
+  """Follow-up 27 (label rco): recompilation of V5o and V6o on new VMs (rule e1) and HW(V5o,V6o) minus RC(V5o) (rule
+  e2)."""
+  rates = read(main_dir, f'{RCO}/rates.csv')
+  extra = read(main_dir, f'{RCO}/extra.csv')
+  reg = read(main_dir, f'{RCO}/registered.csv')
+  ident = read(main_dir, f'{RCO}/identity.csv')
+  mo = read(main_dir, f'{RCO}/main_output.csv')
+  if set(ident.reading) != {'recompilation bit-identical'}:
+    raise SystemExit(f'{RCO}: readings {set(ident.reading)}; the text states both bit-identical')
+  rows = [{'Contrast': '\\GROUP Recompilation with official inputs (rates, %)'}]
+  for c, lab in (('RC(V5o)', 'Recompile, v5e official (new VM)'), ('RC(V6o)', 'Recompile, v6e official (new VM)')):
+    rows.append({'Contrast': lab, **{l: _rate0(_one(rates, contrast=c, statistic=k)) for k, l in STAT3}})
+  rows.append({'Contrast': '\\GROUP Differences (points)'})
+  for q, lab in (('HW(V5o,V6o) minus RC(V5o)', 'v5e official vs v6e official minus recompile v5e official'),
+                 ('HW(V6o,Go) minus RC(V6o)', 'v6e official vs L4 official minus recompile v6e official')):
+    g = {k: _one(extra, quantity=q, statistic=k) for k, _ in STAT3}
+    rows.append({'Contrast': lab, **{l: diff_ci(g[k]) for k, l in STAT3}})
+    rows.append({'Contrast': '\\INDENT reading', **{l: g[k].reading.replace(' recompilation', '') for k, l in STAT3}})
+  g = {k: _one(reg, hardware='HW(V6o,Go)', recompilation='RC(Go)', statistic=k, targets='all 60') for k, _ in STAT3}
+  rows.append({'Contrast': 'v6e official vs L4 official minus recompile L4 official (registered)',
+               **{l: diff_ci(g[k]) for k, l in STAT3}})
+  m = {r.sides: int(r.main_output_differs) for r in mo.itertuples()}
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
+  write_table(out, 'TS_fu27', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 27: recompilation of the TPUs with official inputs', ROLE_FU2227,
+              notes=['Official means the inputs of AlphaFold 3\'s own data pipeline (Follow-up 6). Bound is the exact one-sided '
+                     '95% bound over targets. Beyond means an interval above 0 points. The second difference is descriptive.'],
+              colspec='llll', tex_df=df)
+  FU22_27_ROWS['27'] = ('27', 'the TPU arms of Follow-up 6 recompiled on new VMs', '60, 5',
+                        # ISC version of 2026-12-08 (item S22): the bound that the Conventions promise for Follow-ups
+                        # 22 to 28 (the same 60 targets as the table's note)
+                        f'recompile v5e official and v6e official 0 of 300 each (bound {pc(ub0(60))}%), all identical; '
+                        'v5e official vs v6e '
+                        f'official minus recompile v5e official {diff_ci(_one(extra, quantity="HW(V5o,V6o) minus RC(V5o)", statistic="flip_top1"))}',
+                        'recompilation bit-identical with AlphaFold 3\'s own inputs on both TPUs; the v5e and the v6e '
+                        'differ beyond recompilation for each flip statistic')
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Follow-up 28 (label pyv; section 10, specification row of 2026-12-04 with OSF addendum qud2y; completion rows of
+# 2026-12-05 (GTp) and 2026-12-06 (ATp), analysis row of 2026-12-05 (GTp, A_ONLY=1); paper v3 of 2026-12-06). One
+# supplementary table, one row of the follow-ups table, and one row of the runs table after the data freeze.
+# ATp ran on 2026-12-05, but its reading against ATd r1 is computed after part B of follow-up 22 (item h): the
+# analysis of 2026-12-05 lists ATp as not run, and the paper prints "not read yet". When the full analysis runs, it
+# writes a new pyv_<DATE> folder: point PYV at that folder, and the A100 row of TS_fu28 and of the follow-ups table fill
+# in from the same files (identity.csv, contrasts.csv, bound.csv, cost.csv) with no other change.
+# ISC round 7 of 2026-12-12: the analysis of GTp and ATp ran after part B (section 10, analysis row of 2026-12-12) and
+# wrote pyv_20261212, so PYV points at that folder.
+PYV = f'{AN}/pyv_20261212'
+ROLE_FU28 = ('follow-up 28 (outside the pre-registered study; specified after the results were read; OSF addendum '
+             'registered before its runs; run after the data freeze of 2026-11-25)')
+FU28_ROWS = {}
+FU28_READ_L4 = 'the Python patch release did not change the output on the L4'   # rule e1, the registered words
+FU28_NOT_READ = 'not read yet'
+# ISC round 7 of 2026-12-12: the report labels the reading of ATp "the Python patch release changed the output on the
+# A100", but the analysis row of 2026-12-12 attributes the 14 (target, seed) that differ "to the Python install of the
+# day, which includes the CPython patch release, and not to the patch release alone" (ATp and ATd r1 also differ in the
+# uv release, the CPython build, and the build requirements). The paper prints the attribution of the row.
+FU28_REPORT_A100 = 'the Python patch release changed the output on the A100'
+FU28_ROW_A100 = ('attributed to the Python install of the day, which includes the CPython patch release, and not to the '
+                 'patch release alone')
+FU28_READ_A100 = 'the Python install of the day, which includes the patch release, changed the output on the A100'
+PART_B_ABANDONED = False     # ISC version of 2026-12-08, second round: True only after a row records that part B will not run
+
+
+def fu28_atp_complete(main_dir):
+  """True when section 10 holds the completion row of ATp (2026-12-06): ATp ran, so an analysis that lists it as not
+  run has not read it yet."""
+  plan = text(main_dir, PLAN).splitlines()
+  rows = [l for l in plan if l.startswith('| 2026-12-06 | Follow-up 28 (label `pyv`), ATp complete.')]
+  if len(rows) > 1:
+    raise SystemExit(f'{PLAN}: {len(rows)} completion rows of ATp')
+  return bool(rows)
+
+
+def fu28_table(out, main_dir):
+  """Follow-up 28 (label pyv): the Python patch release (CPython 3.12.15 against 3.12.16) with the deterministic flag
+  and Triton attention, read by the registered rules e0 and e1 on the L4 (GTp against GTd r1) and, once part B of
+  follow-up 22 has run, on the A100 (ATp against ATd r1)."""
+  ident = read(main_dir, f'{PYV}/identity.csv')
+  con = read(main_dir, f'{PYV}/contrasts.csv')
+  bound = read(main_dir, f'{PYV}/bound.csv')
+  cost = read(main_dir, f'{PYV}/cost.csv')
+  py = read(main_dir, f'{PYV}/python.csv')
+  rep = text(main_dir, f'{PYV}/report.md')
+  g0 = _one(ident, arm='GTp', rule='e0')
+  g1 = _one(ident, arm='GTp', rule='e1')
+  if g0.detail != 'recompilation bit-identical' or int(g0.identical) != int(g0.units):
+    raise SystemExit(f'{PYV}: rule e0 for GTp reads {g0.value}; the text states that it holds (300 of 300)')
+  if g1.reading != FU28_READ_L4 or f'GTp: **{FU28_READ_L4}**' not in rep:
+    raise SystemExit(f'{PYV}: GTp reads {g1.reading}; the text states "{FU28_READ_L4}"')
+  bg = _one(bound, arm='GTp')
+  if int(bg.targets_with_a_change) != 0 or int(bg.n_targets) != 60:
+    raise SystemExit(f'{PYV}: GTp changed {bg.targets_with_a_change} of {bg.n_targets} targets; the text states 0 of 60')
+  a0 = _one(ident, arm='ATp', rule='e0')
+  a1 = _one(ident, arm='ATp', rule='e1')
+  a_read = a1.value != 'not run'
+  a_ran = a_read or fu28_atp_complete(main_dir)
+  if not a_read and 'ATp: **ATp: not run**' not in rep:
+    raise SystemExit(f'{PYV}: report.md does not list ATp as not run')
+  if a_read and f'ATp: **{a1.reading}**' not in rep:
+    raise SystemExit(f'{PYV}: report.md does not state the reading of ATp, {a1.reading}')
+  if a_read and (not a1.reading.startswith(FU28_REPORT_A100) or
+                 not any(l.startswith('| 2026-12-12 | Follow-up 28 (label `pyv`), analysis of GTp and ATp') and
+                         FU28_ROW_A100 in l for l in text(main_dir, PLAN).splitlines())):
+    raise SystemExit(f'{PYV}: ATp reads {a1.reading}, or the analysis row of 2026-12-12 does not attribute the change to '
+                     'the Python install of the day; the text states that attribution')
+  # ISC version of 2026-12-08, second round: part B of follow-up 22 moved before any of its runs (deviation row of
+  # 2026-12-08), so the reading of ATp waits for part B ("it moves with part B"). Rule e4 ("Without ATd r1, ATp is
+  # reported without a reading, because it has no reference") applies only if part B is not run; PART_B_ABANDONED
+  # turns that branch on, after a row of section 10 records that part B will not run.
+  part_b_ran = _one(read(main_dir, f'{TDT}/identity.csv'), condition='ATd r2 against ATd r1').value != 'not run'
+  no_ref = a_ran and not a_read and not part_b_ran and PART_B_ABANDONED
+
+  def targets(b):
+    return f'{int(b.targets_with_a_change)} of {int(b.n_targets)} (bound {pc(b.upper_bound_95_one_sided)}%)'   # ISC S22
+
+  rows = [{'Arm': 'L4 Triton deterministic', 'Reference recompiled (rule 0)': f'{int(g0.identical)} of {int(g0.units)}',
+           'Identical to the reference': f'{int(g1.identical)} of {int(g1.units)}',
+           'Top-1 flip': _rate0(_one(con, contrast='PY(GTd)', statistic='flip_top1')),
+           'Targets with a change': targets(bg), 'Reading': g1.reading}]
+  if a_read:
+    ba = _one(bound, arm='ATp')
+    rows.append({'Arm': 'A100 Triton deterministic',
+                 'Reference recompiled (rule 0)': (f'{int(a0.identical)} of {int(a0.units)}' if a0.value != 'not run'
+                                                   else 'not run (part B)'),
+                 'Identical to the reference': (f'{int(a1.identical)} of {int(a1.units)}' if int(a1.units) else 'none'),
+                 'Top-1 flip': _rate0(_one(con, contrast='PY(ATd)', statistic='flip_top1')),
+                 'Targets with a change': targets(ba), 'Reading': FU28_READ_A100})
+  elif no_ref:
+    rows.append({'Arm': 'A100 Triton deterministic', 'Reference recompiled (rule 0)': 'did not run (part B)',
+                 'Identical to the reference': 'no reference', 'Top-1 flip': 'no reference',
+                 'Targets with a change': 'no reference',
+                 'Reading': 'no reading, because the A100 arm has no reference (part B of Follow-up 22 did not run)'})
+  else:
+    w = FU28_NOT_READ if a_ran else 'not run'
+    rows.append({'Arm': 'A100 Triton deterministic', 'Reference recompiled (rule 0)': 'not run yet (part B)',
+                 'Identical to the reference': w, 'Top-1 flip': w, 'Targets with a change': w,
+                 'Reading': (f'{FU28_NOT_READ}: the reading waits for part B of Follow-up 22' if a_ran else 'not run')})
+  others = [_one(con, contrast='PY(GTd)', statistic=k) for k in ('flip_success', 'flip_matters')]
+  if any(float(r.estimate) != 0.0 or float(r.ci_high) != 0.0 for r in others):
+    raise SystemExit(f'{PYV}: PY(GTd) success or matters is not 0; the note states 0 of 300')
+  bif = _one(con, contrast='PY(GTd)', statistic='bit_identical_fraction')
+  if float(bif.estimate) != 1.0:
+    raise SystemExit(f'{PYV}: PY(GTd) bit-identical fraction {bif.estimate}; the note states every sample')
+  pg = py[py.condition == 'GTp']
+  pd_ = py[py.condition == 'GTd']
+  if {(r.uv, r.cpython, int(r.cpython_build)) for r in pg.itertuples()} != {('0.13.0', '3.12.15', 20261009)} or \
+     {(r.uv, r.cpython, int(r.cpython_build)) for r in pd_.itertuples()} != {('0.13.12', '3.12.16', 20261201)} or \
+     set(pg.pi_exclude_newer) != {'2026-12-03T17:00:00Z'}:
+    raise SystemExit(f'{PYV}: python.csv does not hold the installs the note states')
+  c = _one(cost, new='GTp', reference='GTd', bucket='all')
+  notes = ['Each arm repeats the Triton deterministic arm of Follow-up 22 with Python 3.12.15. Rule 0 requires two '
+           'identical reference runs. Identical means that all compared files match. Rates are in %, with 95% intervals. Bound is the exact one-sided 95% '
+           'bound over targets.']
+  if no_ref:
+    notes.append('The A100 arm pinned uv 0.13.1 and ran on 5 December 2026. Part B of Follow-up 22 would have run the '
+                 'A100 reference, and it did not run. By the registered rule, the A100 arm is reported without a reading, '
+                 'because the A100 arm has no reference.')
+  elif not a_read and a_ran:
+    pass     # ISC round 4: the A100 status is in the table row, and the moved dates and the placeholder are in the text
+  df = pd.DataFrame(rows)
+  write_table(out, 'TS_fu28', df, 'Follow-up 28: the Python patch release on the GPUs', ROLE_FU28, notes=notes,
+              colspec='llllll')
+  head = (f'L4: {int(g1.identical)} of {int(g1.units)} identical to the reference; targets with a change '
+          f'{int(bg.targets_with_a_change)} of {int(bg.n_targets)} (bound {pc(bg.upper_bound_95_one_sided)}%)')   # ISC S22
+  reading = f'L4: {g1.reading}'
+  if a_read:
+    ba = _one(bound, arm='ATp')
+    head += (f'; A100: {int(a1.identical)} of {int(a1.units)} identical, targets with a change '
+             f'{int(ba.targets_with_a_change)} of {int(ba.n_targets)} (bound {pc(ba.upper_bound_95_one_sided)}%)')
+    reading += f'; A100: {FU28_READ_A100}'
+  elif no_ref:     # rule e4 in the record's words (row of 2026-12-04), and the reason for the missing reference
+    reading += ('; A100: ran, reported without a reading, because the A100 arm has no reference (part B of '
+                'Follow-up 22 did not run)')
+  elif a_ran:
+    reading += f'; A100: run, {FU28_NOT_READ} (waits for part B of Follow-up 22)'
+  else:
+    reading += '; A100: not run'
+  FU28_ROWS['28'] = ('28', 'Python 3.12.15 in place of 3.12.16, with the deterministic flag and Triton attention on '
+                     'the L4 and on the A100', '60, 5', head, reading)
+
+
+# (follow-up, label, start of the completion row in section 10, the spend as that row prints it, the cap)
+# ISC round 7 of 2026-12-12: the spend of follow-up 22 is that of parts A and B, as the completion row of part B
+# (2026-12-12) prints it ("follow-up 22 cost 183.19 USD in all, against the cap of 290"; part A 38.60, part B 144.59)
+FU22_27_SPEND = [('22', 'tdt', '| 2026-12-12 | Follow-up 22 (label `tdt`), part B complete', '183.19', '290'),
+                 ('23', 'feh', '| 2026-12-04 | Follow-up 23 (label `feh`), complete', '0.87', '10'),
+                 ('24', 'trf', '| 2026-12-04 | Follow-up 24 (label `trf`), complete', '38.42', '85'),
+                 ('25', 'rch', '| 2026-12-04 | Follow-up 25 (label `rch`), complete', '45.14', '125'),
+                 ('26', 'rcc', '| 2026-12-04 | Follow-up 26 (label `rcc`), complete', '58.25', '105'),
+                 ('27', 'rco', '| 2026-12-04 | Follow-up 27 (label `rco`), complete', '32.77', '95')]
+FU22_27_TOTAL = '214.07'   # follow-ups 22 to 27 together before part B, by the budget rule (completion row of follow-up 27)
+FU22_PART_B = '144.59'     # part B of follow-up 22, by the budget rule (completion row of part B, 2026-12-12)
+
+
+def fu22_27_runs(out, main_dir):
+  """Sessions, processes, and recorded spend of follow-ups 22 to 27, which ran after the data freeze: sessions from
+  each scripts/analysis_runs/<label>/sessions.txt, processes from check 1 of each analysis, and the spend as each
+  completion row of section 10 prints it."""
+  plan = text(main_dir, PLAN).splitlines()
+  folders = {'tdt': TDT, 'feh': FEH, 'trf': TRF, 'rch': RCH, 'rcc': RCC, 'rco': RCO}
+  rows = []
+  for fu, lab, title, usd, cap in FU22_27_SPEND:
+    line = [l for l in plan if l.startswith(title)]
+    want = f'follow-up 22 cost {usd} USD in all, against the cap of {cap}' if fu == '22' else f'{usd} USD against the cap of {cap}'
+    if len(line) != 1 or want not in line[0]:
+      raise SystemExit(f'{PLAN}: the completion row of follow-up {fu} does not print {usd} USD against the cap of {cap}')
+    ses = [s for s in text(main_dir, f'scripts/analysis_runs/{lab}/sessions.txt').splitlines()
+           if s.strip() and not s.startswith('#')]
+    chk = read(main_dir, f'{folders[lab]}/checks.csv')
+    if lab == 'feh':
+      procs, units = 0, f'{int(json.loads(text(main_dir, f"{FEH}/decision.json"))["units"])} (target, seed), input preparation'
+    else:
+      c1 = chk[chk.check.str.startswith('1 every process')]
+      ns = [re.match(r'(\d+)/(\d+) exit 0', v).groups() for v in c1.value]
+      if any(a != b for a, b in ns):
+        raise SystemExit(f'{folders[lab]}: a process did not exit 0')
+      procs = sum(int(a) for a, _ in ns)
+      units = ''
+    rows.append({'FU': fu, 'Label': lab, 'Sessions': len(ses), 'AlphaFold 3 processes': procs,
+                 'Spend (USD)': usd, 'Cap (USD)': cap, 'Note': units})
+  tot = round(sum(float(r['Spend (USD)']) for r in rows), 2)
+  last = [l for l in plan if l.startswith('| 2026-12-04 | Follow-up 27 (label `rco`), complete')][0]
+  if f'Follow-ups 22 to 27 together cost {FU22_27_TOTAL} USD by the rule' not in last:
+    raise SystemExit(f'{PLAN}: the completion row of follow-up 27 does not print {FU22_27_TOTAL} USD')
+  # ISC round 7 of 2026-12-12: no row of section 10 prints the spend of follow-ups 22 to 27 after part B, so the total is
+  # the recorded total before part B plus the recorded spend of part B, and the note says so
+  pb = [l for l in plan if l.startswith(FU22_27_SPEND[0][2])][0]
+  if f'Part B cost {FU22_PART_B} USD for' not in pb:
+    raise SystemExit(f'{PLAN}: the completion row of part B does not print {FU22_PART_B} USD')
+  both = f'{float(FU22_27_TOTAL) + float(FU22_PART_B):.2f}'
+  rows.append({'FU': '22 to 27', 'Label': '', 'Sessions': sum(r['Sessions'] for r in rows),
+               'AlphaFold 3 processes': sum(r['AlphaFold 3 processes'] for r in rows),
+               'Spend (USD)': both, 'Cap (USD)': '',
+               'Note': f'{FU22_27_TOTAL} plus part B {FU22_PART_B}; rounded rows sum to {tot:.2f}'})
+  smoke = [l for l in plan if l.startswith('| 2026-12-03 | Follow-ups 22 to 27 (labels `tdt`, `feh`, `trf`, `rch`, `rcc`, '
+                                            '`rco`), smoke tests')]
+  if len(smoke) != 1 or '0.34 USD in all' not in smoke[0]:
+    raise SystemExit(f'{PLAN}: the smoke-test row does not print 0.34 USD in all')
+  rows.append(fu28_runs_row(main_dir, plan))
+  rows += fu29_33_runs_rows(main_dir, plan)     # ISC round 9 of 2026-12-19: follow-ups 29 to 33 and their total
+  df = pd.DataFrame(rows)
+  write_table(out, 'TS_fu22_27_runs', df.drop(columns=['Label']), 'Follow-ups 22 to 33: sessions, processes, and spend',
+              ROLE_FU2227,
+              notes=['Sessions are the complete sessions that each analysis read or that each completion row lists. '
+                     'Spend prices each session from VM start to deletion at list price. Spend leaves out smoke tests, '
+                     'except for Follow-up 31. ' + EMPTY_NOTE],   # ISC round 13 of 2026-12-19 (note 15)
+              colspec='rrrrrl')
+  return df
+
+
+# Follow-up 28: (arm, title of its completion row in section 10, the arm's spend as that row prints it); the spend of
+# the follow-up in all and the cap, as the completion row of ATp prints them
+FU28_SPEND = [('L4', '| 2026-12-05 | Follow-up 28 (label `pyv`), GTp complete, ATp not launched yet.', '19.11'),
+              ('A100', '| 2026-12-06 | Follow-up 28 (label `pyv`), ATp complete.', '73.10')]
+FU28_TOTAL, FU28_CAP = '92.20', '145'
+FU28_SESSIONS, FU28_PROCESSES = 16, 600
+
+
+def fu28_runs_row(main_dir, plan):
+  """The row of follow-up 28 in the runs table: sessions from scripts/analysis_runs/pyv/sessions.txt, processes and
+  spend as the completion rows of section 10 print them (the analysis of 2026-12-05 read the L4 arm only)."""
+  for arm, title, usd in FU28_SPEND:
+    line = [l for l in plan if l.startswith(title)]
+    if len(line) != 1 or (f'{usd} USD for' not in line[0] and f'ATp {usd} USD for' not in line[0]):
+      raise SystemExit(f'{PLAN}: the completion row of the {arm} arm of follow-up 28 does not print {usd} USD')
+  last = [l for l in plan if l.startswith(FU28_SPEND[-1][1])][0]
+  if f'follow-up 28 {FU28_TOTAL} USD in all, against the cap of {FU28_CAP}' not in last or \
+     f'({FU28_SESSIONS} sessions, {FU28_PROCESSES} processes' not in last or 'every process exit 0' not in last:
+    raise SystemExit(f'{PLAN}: the completion row of ATp does not print {FU28_SESSIONS} sessions, {FU28_PROCESSES} '
+                     f'processes, every process exit 0, and {FU28_TOTAL} USD against the cap of {FU28_CAP}')
+  ses = [s for s in text(main_dir, 'scripts/analysis_runs/pyv/sessions.txt').splitlines()
+         if s.strip() and not s.startswith('#')]
+  if len(ses) != FU28_SESSIONS:
+    raise SystemExit(f'scripts/analysis_runs/pyv/sessions.txt lists {len(ses)} sessions, not {FU28_SESSIONS}')
+  arms = sum(float(u) for _, _, u in FU28_SPEND)
+  return {'FU': '28', 'Label': 'pyv', 'Sessions': len(ses), 'AlphaFold 3 processes': FU28_PROCESSES,
+          'Spend (USD)': FU28_TOTAL, 'Cap (USD)': FU28_CAP,
+          'Note': f'L4 {FU28_SPEND[0][2]}, A100 {FU28_SPEND[1][2]}; sum of the rounded arms {arms:.2f}'}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Follow-ups 29 to 33 (ISC round 9 of 2026-12-19; labels pyh, rcd, cch, f32c, mlf). Section 10 rows of 2026-12-18:
+# specifications, one OSF addendum for the five follow-ups registered before their runs, implementations, launches,
+# completions, analyses, the corrections of analysis/rcn.py and of check 4a (follow-ups 30 and 32), and the corrected
+# count of follow-up 33. One supplementary table each, one row each in the follow-ups table (FU29_33_ROWS, filled by the
+# table functions) and in the runs table (fu29_33_runs_rows). Until branch fu29-33 is merged, the plan rows and the
+# session lists are not in the main checkout; the table functions read only the analysis outputs, and the runs rows read
+# the plan and the session lists when the main checkout holds them (README notes the constants otherwise).
+ROLE_FU2933 = ('follow-ups 29 to 33 (outside the pre-registered study; specified after the results were read; one OSF '
+               'addendum registered before their runs; run after the data freeze of 2026-12-17)')
+ROLE_FU33 = ROLE_FU2933[:-1] + '; a descriptive measurement outside every contrast)'
+FU29_33_ROWS = {}
+
+
+# Follow-up 29 (label pyh): the Python patch release with the deterministic flag and xla attention on the H100 (Hdp
+# against Hd r1) and on the A100 (Adp against Ad r1); rules e0, e1, and e5 of its specification row.
+PYH = f'{AN}/pyh_20261218'
+# (arm, reference arm of follow-up 14, name in the paper, contrast, machine type of the reference arm)
+FU29_ARMS = [('Hdp', 'Hd', 'H100 deterministic', 'PY(Hd)', 'a3-highgpu-1g'),
+             ('Adp', 'Ad', 'A100 deterministic', 'PY(Ad)', 'a2-ultragpu-1g')]
+# rule e1 as report.md labels it, and as the paper prints it ("The paper writes the A100 sentence with `xla` attention,
+# as rule 1 says", analysis row of 2026-12-18)
+FU29_REPORT = {'Hdp': 'the Python patch release did not change the output on the H100',
+               'Adp': 'the Python patch release did not change the output on the A100'}
+FU29_READ = {'Hdp': FU29_REPORT['Hdp'], 'Adp': FU29_REPORT['Adp'] + ' with xla attention'}
+FU29_STANDS = 'Follow-up 28\'s reading stands'     # item (5) of the analysis row: "The reading of follow-up 28 stands"
+# the Python install of each condition as the supplement states it (python.csv; checks 4b and 4c): uv, CPython, build
+FU29_PYTHON = {'Hdp': ('0.13.8', '3.12.15', 20261021), 'Adp': ('0.13.8', '3.12.15', 20261021),
+               'Hd': ('0.13.8', '3.12.16', 20261110), 'Ad': ('0.13.8', '3.12.16', 20261110)}
+FU29_EXCLUDE_NEWER = '2026-11-13T12:00:00Z'
+# the cost ratios the supplement prints (median over r1 processes, all buckets, cost.csv to 3 significant digits)
+FU29_COST = {'Hdp': ('1.02', '0.991'), 'Adp': ('0.989', '1')}
+FU29_STATS = ('flip_top1', 'flip_success', 'flip_matters')
+
+
+def fu29_table(out, main_dir):
+  """Follow-up 29 (label pyh): the Python patch release (CPython 3.12.15 against 3.12.16, with the uv release of the
+  reference) with the deterministic flag and xla attention, read by the registered rules e0 and e1 on the H100 (Hdp
+  against Hd r1) and on the A100 (Adp against Ad r1). Stops if a check fails or a value differs from the analysis row."""
+  ident = read(main_dir, f'{PYH}/identity.csv')
+  con = read(main_dir, f'{PYH}/contrasts.csv')
+  bound = read(main_dir, f'{PYH}/bound.csv')
+  cost = read(main_dir, f'{PYH}/cost.csv')
+  py = read(main_dir, f'{PYH}/python.csv')
+  chk = read(main_dir, f'{PYH}/checks.csv')
+  rep = text(main_dir, f'{PYH}/report.md')
+  if 'Completeness: 30 of 30 planned (condition, repetition, seed) cells complete.' not in rep:
+    raise SystemExit(f'{PYH}: report.md does not print 30 of 30 complete cells')
+  bad = chk[~chk.detail.str.startswith(('pass', 'reported'))]
+  if len(bad):
+    raise SystemExit(f'{PYH}: checks that do not pass: {list(bad.check)}')
+  c4d = chk[chk.check.str.startswith('4d ')]
+  if len(c4d) != 2 or set(c4d.detail) != {'reported, differs in python: 3.12.15 (reference 3.12.16)'}:
+    raise SystemExit(f'{PYH}: check 4d lists a difference other than Python; the text states Python only')
+  for cond, want in FU29_PYTHON.items():
+    p = py[py.condition == cond]
+    if len(p) != 5 or {(r.uv, r.cpython, int(r.cpython_build)) for r in p.itertuples()} != {want}:
+      raise SystemExit(f'{PYH}: python.csv does not hold the install of {cond} that the text states')
+    if cond.endswith('p') and set(p.pi_exclude_newer) != {FU29_EXCLUDE_NEWER}:
+      raise SystemExit(f'{PYH}: python.csv does not hold the upload time {FU29_EXCLUDE_NEWER} for {cond}')
+  rows, heads, reads = [], [], []
+  for arm, ref, name, contrast, mt in FU29_ARMS:
+    e0, e1 = _one(ident, arm=arm, rule='e0'), _one(ident, arm=arm, rule='e1')
+    if e0.detail != 'recompilation bit-identical' or (int(e0.identical), int(e0.units)) != (50, 50):
+      raise SystemExit(f'{PYH}: rule e0 for {arm} reads {e0.value}; the text states that it holds (50 of 50)')
+    if e1.reading != FU29_REPORT[arm] or f'{arm}: **{FU29_REPORT[arm]}**' not in rep or \
+       (int(e1.identical), int(e1.units)) != (50, 50):
+      raise SystemExit(f'{PYH}: {arm} reads "{e1.reading}" ({e1.value}); the text states "{FU29_REPORT[arm]}", 50 of 50')
+    b = _one(bound, arm=arm)
+    if (int(b.n_targets), int(b.targets_with_a_change)) != (10, 0) or pc(b.upper_bound_95_one_sided) != pc(ub0(10)):
+      raise SystemExit(f'{PYH}: {arm} changed {b.targets_with_a_change} of {b.n_targets} targets; the text states 0 of '
+                       f'10 and the bound {pc(ub0(10))}%')
+    st = {s: _one(con, contrast=contrast, statistic=s) for s in FU29_STATS + ('bit_identical_fraction',)}
+    bif = st['bit_identical_fraction']
+    if any(float(st[s].estimate) != 0.0 or float(st[s].ci_high) != 0.0 for s in FU29_STATS) or \
+       float(bif.ci_low) != 1.0 or int(bif.n) != 250:
+      raise SystemExit(f'{PYH}: {contrast} has a flip or a sample that is not bit-identical; the text states none')
+    c = _one(cost, new=arm, reference=ref, bucket='all')
+    if (f'{float(c.wall_ratio):.3g}', f'{float(c.compile_ratio):.3g}') != FU29_COST[arm] or \
+       float(c.compiled_memory_ratio) != 1.0:
+      raise SystemExit(f'{PYH}: the cost ratios of {arm} differ from the text ({FU29_COST[arm]}, memory 1)')
+    if _one(chk, check="2b the machine type is the reference arm's", condition=arm).value != mt:
+      raise SystemExit(f'{PYH}: {arm} did not run on {mt}')
+    tg = f'{int(b.targets_with_a_change)} of {int(b.n_targets)} (bound {pc(b.upper_bound_95_one_sided)}%)'
+    rows.append({'Arm': name, 'Reference recompiled (rule 0)': f'{int(e0.identical)} of {int(e0.units)}',
+                 'Identical to the reference': f'{int(e1.identical)} of {int(e1.units)}',
+                 'Top-1 flip': _rate0(st['flip_top1']), 'Targets with a change': tg, 'Reading': FU29_READ[arm]})
+    gpu = name.split()[0]
+    heads.append(f'{gpu}: {int(e1.identical)} of {int(e1.units)} identical to the reference, targets with a change {tg}')
+    reads.append(f'{gpu}: {FU29_READ[arm]}')
+  notes = ['Each arm repeats the deterministic arm of Follow-up 14 (xla attention) with Python 3.12.15 and the '
+           'reference\'s uv release. Rule 0 requires two identical reference runs. Identical means that all compared '
+           'files match. Bound is the exact one-sided 95% bound over targets.']
+  write_table(out, 'TS_fu29', pd.DataFrame(rows), 'Follow-up 29: the Python patch release on the H100 and on the A100 '
+              'with xla attention', ROLE_FU2933, notes=notes, colspec='llllll')
+  FU29_33_ROWS['29'] = ('29', 'Python 3.12.15 in place of 3.12.16, with the same uv release, the deterministic flag, and '
+                        'xla attention on the H100 and on the A100', '10, 5', '; '.join(heads),
+                        '; '.join(reads) + f'; {FU29_STANDS}')
+
+
+# Follow-up 30 (label rcd): float32 recompilation of the H100 at the default precision on new VMs. The folder without a
+# suffix is the analysis of record: rcd_20261218_stopped_check2b and rcd_20261218_check4a_v1 are superseded first runs
+# (rows of the two corrections of 2026-12-18).
+RCD = f'{AN}/rcd_20261218'
+RCD_REPORT_SHA = '3d5731f8f06f195731257c603fd51e47d4f7172fe56a7447b8756f5c7e2edf2a'   # the analysis row of 2026-12-18
+# rule e3: follow-up 17's rule on the recomputed D_T and the registered reading, per statistic, as the analysis row of
+# 2026-12-18 prints them ("The two readings differ, and the registered reading stands")
+FU30_READ = {'flip_top1': ('reduced', 'not reduced'), 'flip_success': ('not reduced', 'not reduced'),
+             'flip_matters': ('not reduced', 'not reduced')}
+FU30_IDENTICAL = (18, 300)       # rule e1: (target, seed) identical, of 300 (analysis row of 2026-12-18)
+FU30_MAIN_OUTPUT = (4, 1)        # main output differs on 4 of 60 targets, its success on 1 (analysis row)
+
+
+def fu30_dt(main_dir):
+  """D_T of (Hfd,Afd) per statistic from follow-up 30's d_t.csv, with the readings of rule e3 checked against the
+  analysis row, and the registered value checked against follow-up 17's part_b.csv (copied, not recomputed)."""
+  dt_ = read(main_dir, f'{RCD}/d_t.csv')
+  pb = read(main_dir, f'{DTP}/part_b.csv')
+  out = {}
+  for k, _ in STAT3:
+    r = _one(dt_, statistic=k)
+    if (r.reading_recomputed, r.registered_reading) != FU30_READ[k] or bool(r.same_reading) != (k != 'flip_top1'):
+      raise SystemExit(f'{RCD}: D_T {k} reads {r.reading_recomputed} (recomputed) and {r.registered_reading} '
+                       f'(registered); the text states {FU30_READ[k]}')
+    reg = _one(pb, comparison='D_T of HW(Hfd,Afd)', statistic=k)
+    if (abs(float(reg.estimate) - float(r.registered_estimate)) > 1e-9 or reg.reading != r.registered_reading or
+        abs(float(reg.ci_low) - float(r.registered_ci_low)) > 1e-9 or
+        abs(float(reg.ci_high) - float(r.registered_ci_high)) > 1e-9):
+      raise SystemExit(f'{RCD}: the registered D_T {k} differs from {DTP}/part_b.csv')
+    out[k] = (r, pd.Series({'estimate': r.registered_estimate, 'ci_low': r.registered_ci_low,
+                            'ci_high': r.registered_ci_high}))
+  return out
+
+
+def fu30_table(out, main_dir):
+  """Follow-up 30 (label rcd): recompilation of the H100 float32 arm at the default precision on new VMs (rule e1), D_T
+  of the H100 and the A100 with this recompilation measured beside the registered value with it set to 0 (rules e2 and
+  e3, descriptive: the registered reading of follow-up 17 stands), and follow-up 21's X(G) and X(A) (rule e4)."""
+  rep = text(main_dir, f'{RCD}/report.md')
+  if SOURCES[f'{RCD}/report.md'] != RCD_REPORT_SHA:
+    raise SystemExit(f'{RCD}/report.md is not the report that the analysis row of 2026-12-18 names')
+  chk = read(main_dir, f'{RCD}/checks.csv')
+  bad = [r.check for r in chk.itertuples()
+         if r.detail != 'pass' and not (r.check.startswith('4c ') and
+                                        r.detail == 'reported: uv 0.13.9, CPython 3.12.16 (build 20261110)')]
+  c1 = _one(chk, check='1 every process exits 0 or its failure is recorded')
+  if bad or len(chk) != 9 or not c1.value.startswith('300/300 exit 0'):
+    raise SystemExit(f'{RCD}: checks {bad or len(chk)}; the text states that every check passed and 300 of 300 exit 0')
+  ident = _one(read(main_dir, f'{RCD}/identity.csv'), condition='Hfd r2 against Hfd r1')
+  if (int(ident.identical), int(ident.units)) != FU30_IDENTICAL or not ident.reading.startswith('not bit-identical'):
+    raise SystemExit(f'{RCD}: rule e1 reads {ident.value}; the text states 18 of 300 identical, not bit-identical')
+  if '**not bit-identical: 282 of 300 (target, seed) differ or lack files' not in rep:
+    raise SystemExit(f'{RCD}/report.md does not state the reading of rule e1')
+  b = _one(read(main_dir, f'{RCD}/bound.csv'), n_targets=60)
+  if int(b.targets_with_a_change) != 60:
+    raise SystemExit(f'{RCD}: {b.targets_with_a_change} of 60 targets changed; the text states 60 of 60')
+  mo = _one(read(main_dir, f'{RCD}/main_output.csv'), condition='Hfd')
+  if (int(mo.main_output_differs), int(mo.success_differs)) != FU30_MAIN_OUTPUT:
+    raise SystemExit(f'{RCD}: main output differs on {mo.main_output_differs}, success on {mo.success_differs}')
+  rates = read(main_dir, f'{RCD}/rates.csv')
+  extra = read(main_dir, f'{RCD}/extra.csv')
+  reg = read(main_dir, f'{RCD}/registered.csv')
+  for p in ('G', 'A'):
+    xs = reg[reg.comparison == f'X({p}) = RC_new({p}) minus RC_same({p})']
+    if len(xs) != 3 or set(xs.reading) != {'not distinguishable'}:
+      raise SystemExit(f'{RCD}: X({p}) as copied from follow-up 21 does not read not distinguishable')
+  if 'The registered reading stands.' not in rep:
+    raise SystemExit(f'{RCD}/report.md does not state that the registered reading stands')
+  dts = fu30_dt(main_dir)
+  rows = [{'Contrast': '\\GROUP Recompilation, float32 trunk at the default precision (rates, %)'}]
+  rows.append({'Contrast': 'Recompile, H100 (new VMs, Follow-up 30)',
+               **{l: _rate0(_one(rates, contrast='RC(Hfd)', statistic=k)) for k, l in STAT3}})
+  rows.append({'Contrast': 'Recompile, L4 (same VM, Follow-up 17)',
+               **{l: _rate0(_one(reg, contrast='RC(Gfd)', statistic=k)) for k, l in STAT3}})
+  rows.append({'Contrast': '\\GROUP Differences, float32 trunk at the default precision (points)'})
+  for q, lab in (('RC(Hfd) minus RC(Gfd)', 'Recompile, H100 minus recompile, L4'),
+                 ('HW(Hfd,Afd) minus RC(Hfd)', 'H100 vs A100 minus recompile, H100')):
+    rows.append({'Contrast': lab, **{l: diff_ci(_one(extra, quantity=q, statistic=k)) for k, l in STAT3}})
+  rows.append({'Contrast': 'D_T, H100 vs A100, recompile H100 measured',
+               **{l: diff_ci(dts[k][0]) for k, l in STAT3}})
+  rows.append({'Contrast': '\\INDENT reading (descriptive)', **{l: FU30_READ[k][0] for k, l in STAT3}})
+  rows.append({'Contrast': 'D_T, H100 vs A100, recompile H100 set to 0 (registered)',
+               **{l: diff_ci(dts[k][1]) for k, l in STAT3}})
+  rows.append({'Contrast': '\\INDENT reading (registered, stands)', **{l: FU30_READ[k][1] for k, l in STAT3}})
+  rows.append({'Contrast': '\\GROUP Recompile on a new VM minus on the same VM (Follow-up 21, points)'})
+  for p, name in (('G', 'L4'), ('A', 'A100')):
+    rows.append({'Contrast': f'New VM minus same VM, {name}',
+                 **{l: diff_ci(_one(reg, comparison=f'X({p}) = RC_new({p}) minus RC_same({p})', statistic=k))
+                    for k, l in STAT3}})
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]).fillna('')
+  write_table(out, 'TS_fu30', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 30: float32 recompilation on the H100 at the default precision', ROLE_FU2933,
+              notes=['Rates (%) and differences (points) have 95% intervals over 60 targets with seeds 1 to 5. The '
+                     'rule of Follow-up 17 reads D_T as reduced when the interval lies below 0 points.'],
+              colspec='llll', tex_df=df)
+  r = _one(rates, contrast='RC(Hfd)', statistic='flip_top1')
+  FU29_33_ROWS['30'] = ('30', 'H100 float32 at the default precision of Follow-up 17 recompiled on new VMs', '60, 5',
+                        f'recompile H100 float32 at the default precision {rate_ci(r)}, {FU30_IDENTICAL[0]} of '
+                        f'{FU30_IDENTICAL[1]} identical; D_T of H100 vs A100 with this recompilation '
+                        f'{diff_ci(dts["flip_top1"][0])}, registered with recompilation set to 0 '
+                        f'{diff_ci(dts["flip_top1"][1])}',
+                        'not bit-identical; the recomputed D_T reads reduced and the registered D_T not reduced, and the '
+                        'registered reading stands; success and flips that matter not reduced')
+
+
+# Follow-up 31 (label cch): part A, the option --jax_compilation_cache_dir alone, without
+# JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none (Ga, Gda); part B, a cache shared between VMs, with the option and the
+# variable (Gb1 and Gdb1 write on one VM, Gb2 and Gdb2 read on a new VM). Not in the freeze of follow-ups 29, 30, 32,
+# and 33 (its own freeze, row of 2026-12-18).
+CCH = f'{AN}/cch_20261218'
+FU31_READ_A = 'the option alone does not load the executable the fresh run saved'   # item e (1), the registered words
+FU31_READ_B = 'a cache shared between VMs loads'                                      # item e (3), the registered words
+FU31_STANDS = 'the registered warm-rerun result stands'                               # analysis row of 2026-12-18
+FU31_ARMS = [('Ga', 'A', 'L4, option alone'), ('Gda', 'A', 'L4 deterministic, option alone'),
+             ('Gb1', 'B', 'L4, writing VM'), ('Gb2', 'B', 'L4, reading VM'),
+             ('Gdb1', 'B', 'L4 deterministic, writing VM'), ('Gdb2', 'B', 'L4 deterministic, reading VM')]
+FU31_READING = {'Gb2', 'Gdb2'}
+# the medians (s) that the supplement prints, one decimal: compile warm, compile first, wall warm, wall first
+FU31_TEXT = {'Ga': ('59.0', '63.1', '220.4', '224.2'), 'Gda': ('77.0', '76.8', '241.7', '241.3'),
+             'Gb2': ('7.1', '63.6', '167.5', '224.0'), 'Gdb2': ('7.1', '76.7', '172.7', '242.4')}
+FU31_PYTHON = 'python: 3.12.16 (main study 3.12.15)'
+
+
+def fu31_table(out, main_dir):
+  """Follow-up 31 (label cch): check 2 of section 6 in its registered order (2a, 2b, then bit-identity only where 2b
+  holds) per arm, the readings of item e in the registered words, and the median compile and wall seconds of the warm
+  reruns against their first runs (for a reading VM, the first runs of its writing VM)."""
+  s = read(main_dir, f'{CCH}/summary.csv')
+  chk = read(main_dir, f'{CCH}/checks.csv')
+  rep = text(main_dir, f'{CCH}/report.md')
+  if list(s.arm) != [a for a, _, _ in FU31_ARMS]:
+    raise SystemExit(f'{CCH}: arms {list(s.arm)}; the table expects {[a for a, _, _ in FU31_ARMS]}')
+  if _one(chk, check='1 every process exits 0 or its failure is recorded').value != '100/100 exit 0':
+    raise SystemExit(f'{CCH}: check 1 is not 100/100 exit 0; the text states that all 100 processes exited 0')
+  bad = chk[~chk.detail.str.startswith('pass') & ~chk.detail.str.startswith('reported: ')]
+  if len(bad):
+    raise SystemExit(f'{CCH}: checks that neither pass nor are reported: {list(bad.check)}')
+  stack = chk[chk.check == '4 stack against the main study']
+  if len(stack) != 6 or any([p.split(':')[0] for p in d[len('reported: '):].split('; ')] != ['image', 'python'] or
+                            not d.endswith(FU31_PYTHON) for d in stack.detail):
+    raise SystemExit(f'{CCH}: check 4 reports other differences than the image and Python 3.12.16; the text states '
+                     'these two only')
+  rows = []
+  for arm, part, label in FU31_ARMS:
+    r = _one(s, arm=arm)
+    if int(r.targets) != 10 or int(r.pass_2a) != 10:
+      raise SystemExit(f'{CCH}: {arm} has {r.pass_2a} of {r.targets} targets passing 2a; the text states 10 of 10')
+    if part == 'A':
+      if (int(r.pass_2b), int(r.bit_identical_where_2b), int(r.identical_without_2b_descriptive)) != (0, 0, 10) or \
+         f'- {arm}: {FU31_READ_A} (0/10 targets pass 2b).' not in rep:
+        raise SystemExit(f'{CCH}: {arm} does not read "{FU31_READ_A}" with 0 of 10 passing 2b and 10 of 10 '
+                         'identical outside the registered order, as the text states')
+      ident, reading = 'not read', FU31_READ_A
+    else:
+      if (int(r.pass_2b), int(r.bit_identical_where_2b)) != (10, 10):
+        raise SystemExit(f'{CCH}: {arm} has {r.pass_2b} passing 2b and {r.bit_identical_where_2b} bit-identical; '
+                         'the text states 10 of 10')
+      if arm in FU31_READING:
+        if f'- {arm}: {FU31_READ_B} (10/10 targets pass 2b on the reading VM)' not in rep:
+          raise SystemExit(f'{CCH}: report.md does not read "{FU31_READ_B}" for {arm}')
+        reading = FU31_READ_B
+      else:
+        if f'- {arm} (the registered design on the writing VM): 10/10 pass 2a, 10/10 pass 2b, 10/10 bit-identical' \
+           not in rep:
+          raise SystemExit(f'{CCH}: report.md does not give {arm} as the registered design with 10/10 throughout')
+        reading = 'none (main-study design)'
+      ident = f'{int(r.bit_identical_where_2b)} of 10'
+    med = tuple(f'{float(r[k]):.1f}' for k in ('median_warm_compile_s', 'median_source_compile_s',
+                                                'median_warm_wall_s', 'median_source_wall_s'))
+    if arm in FU31_TEXT and med != FU31_TEXT[arm]:
+      raise SystemExit(f'{CCH}: {arm} medians {med}; the supplement prints {FU31_TEXT[arm]}')
+    rows.append({'Arm and cache': label,
+                 'First run compiled (2a)': f'{int(r.pass_2a)} of 10' + (' (writing VM)' if arm in FU31_READING else ''),
+                 'Warm rerun loaded (2b)': f'{int(r.pass_2b)} of 10',
+                 'Identical to the first run': ident,
+                 'Compile, warm / first (s)': f'{med[0]} / {med[1]}',
+                 'Wall, warm / first (s)': f'{med[2]} / {med[3]}',
+                 'Reading': reading})
+  df = pd.DataFrame(rows)
+  # ISC round 14 of 2026-12-20 (note 14 of Lorenzo, item 9): "none" means elsewhere that nothing changed, so the cell of
+  # the writing VMs, which have no registered reading, prints "main-study design"; the CSV twin keeps the words above
+  tdf = df.assign(Reading=df.Reading.replace({'none (main-study design)': 'main-study design'}))
+  write_table(out, 'TS_fu31', df, 'Follow-up 31: the compilation cache without the environment variable and between VMs',
+              ROLE_FU2933, tex_df=tdf,
+              notes=['Part A set the option alone. Part B set the option and the variable, and its reading VMs loaded '
+                     'the caches of its writing VMs. Identity is read only where 2b holds. Times are medians over the '
+                     '10 pilot targets with seed 1.'],
+              colspec='lllllll')
+  a, b = s[s.arm.isin(['Ga', 'Gda'])], s[s.arm.isin(FU31_READING)]
+  FU29_33_ROWS['31'] = ('31', 'compilation cache: AlphaFold 3\'s option alone, without the harness\'s environment variable '
+                        '(part A), and a cache shared between VMs (part B), on the L4 and the L4 deterministic arms',
+                        '10, 1',
+                        f'part A, warm reruns that loaded the saved model: {int(a.pass_2b.max())} of 10 targets on each '
+                        f'arm; part B, reading VM: {int(b.pass_2b.min())} of 10 on each arm, all identical to the first '
+                        'run on the writing VM',     # fu31_table stopped above unless 10 of 10 are bit-identical
+                        f'part A: {FU31_READ_A}; part B: {FU31_READ_B}; {FU31_STANDS}')
+  return df
+
+
+# Follow-up 32 (label f32c): the float32 trunk on the Xeon CPU. The folder without a suffix is the run after the
+# correction of check 4a; f32c_20261218_check4a_v1 is superseded.
+F32C = f'{AN}/f32c_20261218'
+FU32_GENERALITY = ('the float32 trunk at the highest matmul precision makes the Xeon CPU agree with every accelerator '
+                   'of the study')     # rule e2, the registered words (report.md and the analysis row of 2026-12-18)
+FU32_NAMES = {'V5f': 'v5e float32', 'V6f': 'v6e float32', 'Gf': 'L4 float32', 'Af': 'A100 float32',
+              'Hf': 'H100 float32', 'GTf': 'L4 Triton float32', 'Cf': 'Xeon float32'}
+FU32_BF16 = {'V5': 'v5e', 'V6': 'v6e', 'G': 'L4'}
+
+
+def fu32_table(out, main_dir):
+  """Follow-up 32 (label f32c): the Xeon float32 arm against the five float32 accelerator arms (primary, rule e1) and
+  the L4 Triton float32 arm (secondary), the generality reading (rule e2), and the descriptive F(C) and HW(Pf,Cf)
+  minus HW(P,C). The values the supplement's text states are checked here."""
+  ag = read(main_dir, f'{F32C}/agree.csv')
+  con = read(main_dir, f'{F32C}/contrasts.csv')
+  minus = read(main_dir, f'{F32C}/minus_bf16.csv')
+  chk = read(main_dir, f'{F32C}/checks.csv')
+  comp = read(main_dir, f'{F32C}/completeness.csv')
+  cnt = read(main_dir, f'{F32C}/counts.csv')
+  cost = read(main_dir, f'{F32C}/cost.csv')
+  mem = read(main_dir, f'{F32C}/memory.csv')
+  mo = read(main_dir, f'{F32C}/main_output.csv')
+  suc = read(main_dir, f'{F32C}/success.csv')
+  rep = text(main_dir, f'{F32C}/report.md')
+  # checks (item c) and completeness, as the text states them
+  c1 = chk[chk.check.str.startswith('1 every process')].iloc[0]
+  c4 = chk[chk.check.str.startswith('4a ')].iloc[0]
+  if not c1.value.startswith('120/120 exit 0') or c4.value != '120/120 processes' or c4.detail != 'pass' or \
+     set(chk[chk.check.str.match(r'^(1|2|2b|4a) ')].detail) != {'pass'}:
+    raise SystemExit(f'{F32C}: checks 1, 2, 2b, and 4a do not all pass with 120 of 120 processes')
+  if len(comp) != 14 or set(comp.status) != {'complete'} or set(cnt.pairs_used) != {120} or \
+     cnt[['excluded_only_a', 'excluded_only_b']].to_numpy().any():
+    raise SystemExit(f'{F32C}: not 14 of 14 complete cells and 120 (target, seed) in every contrast')
+  # rules e1 and e2
+  if len(ag) != 6 or set(ag.reading) != {'agree'} or set(ag.threshold) != {0.05} or set(ag.n) != {120} or \
+     sorted(ag.role) != ['primary'] * 5 + ['secondary']:
+    raise SystemExit(f'{F32C}: readings {set(ag.reading)}; the text states that the five primary pairs and the '
+                     'secondary pair agree')
+  if f'Generality (rule e2): {FU32_GENERALITY} (all 5 primary pairs agree)' not in rep:
+    raise SystemExit(f'{F32C}: report.md does not write the generality sentence of rule e2')
+  rows = []
+  for role, head in (('primary', 'Primary pairs, top-1 rule (rates, %)'),
+                     ('secondary', 'Secondary pair, top-1 rule (rates, %)')):
+    rows.append({'Contrast': f'\\GROUP {head}'})
+    for r in ag[ag.role == role].itertuples():
+      a, b = re.fullmatch(r'HW\((\w+),(\w+)\)', r.pair).groups()
+      g = {k: _one(con, contrast=r.pair, statistic=k) for k, _ in STAT3}
+      if (pc(g['flip_top1'].estimate), pc(g['flip_top1'].ci_high)) != (pc(r.flip_top1), pc(r.ci_high)):
+        raise SystemExit(f'{F32C}: {r.pair}: agree.csv and contrasts.csv differ')
+      rows.append({'Contrast': f'{FU32_NAMES[a]} vs {FU32_NAMES[b]}', **{l: _rate0(g[k]) for k, l in STAT3},
+                   'Reading': r.reading})
+  if any(float(_one(con, contrast=p, statistic=k).ci_high) != 0.0 for p in ag.pair
+         for k in ('flip_success', 'flip_matters')):
+    raise SystemExit(f'{F32C}: a success flip or a flip that matters in a pair; the text states 0 of 120 in every pair')
+  if set(con[(con.statistic == 'bit_identical_fraction') & con.contrast.isin(list(ag.pair) + ['F(C)'])].estimate) != {0.0}:
+    raise SystemExit(f'{F32C}: a bit-identical sample; the text states that no sample kept identical coordinates')
+  rows.append({'Contrast': '\\GROUP Descriptive'})
+  f = {k: _one(con, contrast='F(C)', statistic=k) for k, _ in STAT3}
+  rows.append({'Contrast': 'Xeon vs Xeon float32 (rates, %)', **{l: rate_ci(f[k]) for k, l in STAT3},
+               'Reading': 'descriptive'})
+  if len(minus) != 3 * len(FU32_BF16):
+    raise SystemExit(f'{F32C}: minus_bf16.csv has {len(minus)} rows; the text names the v5e, the v6e, and the L4')
+  for p, name in FU32_BF16.items():
+    g = {k: _one(minus, comparison=f'HW({p}f,Cf) minus HW({p},C)', statistic=k) for k, _ in STAT3}
+    rows.append({'Contrast': f'{name} float32 vs Xeon float32 minus {name} vs Xeon (points)',
+                 **{l: diff_ci(g[k]) for k, l in STAT3}, 'Reading': 'descriptive'})
+  # main output, success, memory, and cost, as the text states them
+  m = {r.sides: (int(r.main_output_differs), int(r.success_differs)) for r in mo.itertuples()}
+  if m != {f'Cf r1 against {c} r1': (int(c == 'V5f'), 0) for c in ('V5f', 'Af', 'Hf', 'V6f', 'Gf', 'GTf')}:
+    raise SystemExit(f'{F32C}: main output {m}; the text states 1 of 60 targets against the v5e float32 arm, 0 '
+                     'against the others, and no change of success')
+  sa = suc[suc.targets == 'all targets of the run']
+  if len(sa) != 7 or {rate_ci(pd.Series({'estimate': r.top1_success_rate, 'ci_low': r.ci_low, 'ci_high': r.ci_high}))
+                      for r in sa.itertuples()} != {'71.7 [61.6, 81.7]'}:
+    raise SystemExit(f'{F32C}: the per-seed success rates differ; the text states 71.7 [61.6, 81.7] on all seven arms')
+  if f'{mem.max_rss_gib_max.max():.1f}' != '29.8' or int(mem.out_of_memory.sum()) != 0 or \
+     [f'{x:.3g}' for x in mem.sort_values('bucket').max_rss_gib_median] != ['9.16', '13.2', '19.6', '28.3']:
+    raise SystemExit(f'{F32C}: memory.csv does not hold the max RSS the text states')
+  c = _one(cost, new='Cf', reference='C', bucket='all')
+  pb = cost[(cost.new == 'Cf') & (cost.bucket != 'all')].sort_values('bucket', key=lambda b: b.astype(int))
+  if sig3(c.wall_ratio) != '1.05' or [sig3(x) for x in pb.wall_ratio] != ['0.954', '1.05', '1.06', '1.07'] or \
+     f'{c.compiled_memory_ratio:.2f}' != '1.00':
+    raise SystemExit(f'{F32C}: cost.csv does not hold the ratios the text states')
+  df = pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3] + ['Reading']).fillna('')
+  write_table(out, 'TS_fu32', df[~df.Contrast.str.startswith('\\GROUP')].reset_index(drop=True),
+              'Follow-up 32: the float32 trunk on the Xeon', ROLE_FU2933,
+              notes=['Rates are in % over 120 predictions on 60 targets with seeds 1 and 2, and differences are in '
+                     'points. A pair agrees when the upper limit of its top-1 interval lies below 5%. Bound is the exact one-sided 95% '
+                     'bound over targets.'],
+              colspec='lllll', tex_df=df)
+  v5 = _one(con, contrast='HW(V5f,Cf)', statistic='flip_top1')
+  zero = {_rate0(_one(con, contrast=f'HW({p},Cf)', statistic='flip_top1')) for p in ('V6f', 'Gf', 'Af', 'Hf', 'GTf')}
+  if len(zero) != 1:
+    raise SystemExit(f'{F32C}: the five pairs without a top-1 flip print {zero}; the follow-ups table prints one value')
+  FU29_33_ROWS['32'] = ('32', 'float32 trunk at the highest matrix-product precision on the Xeon', '60, 2',
+                        f'v5e float32 vs Xeon float32 {rate_ci(v5)}; v6e, L4, A100, H100, and L4 Triton float32 vs '
+                        f'Xeon float32 {zero.pop()} each',
+                        'agree (the five primary pairs of this follow-up and the L4 Triton float32 pair); the float32 '
+                        'trunk at the highest '
+                        'matrix-product precision makes the Xeon agree with every accelerator of the study')
+  # rule e2 in the record's words, with "matrix-product" for "matmul" and "the Xeon" for "the Xeon CPU" (the paper's
+  # terms; ISC round 8 of 2026-12-17: the platform reads Xeon in every table)
+
+
+# Follow-up 33 (label mlf): the memory limit per chip (M7) with the float32 trunk, 7D5C padded with --buckets, one size
+# per VM. The values the analysis row of 2026-12-18 prints are constants here, checked against the analysis outputs.
+MLF = f'{AN}/mlf_20261218'
+# arm -> (reader name, its bfloat16 arm in the measurements of 2026-10-14 and 2026-11-10, largest completed size,
+# stopping size, memory the error names (GiB), compiled peak plus arguments at the largest completed size (GiB), device
+# limit (GiB), USD per structure at the largest completed size), as the analysis row of 2026-12-18 prints them
+FU33_ARMS = {'V5f': ('v5e float32', 'V5', 1536, 2048, '24.24', '15.35', '15.75', '0.345'),
+             'V6f': ('v6e float32', 'V6', 2048, 2560, '36.21', '25.34', '31.24', '0.736'),
+             'Gf': ('L4 float32', 'G', 2048, 2560, '25.15', '18.89', '20.93', '1.449'),
+             'GTf': ('L4 Triton float32', 'GT', 2048, 2560, '22.70', '18.79', '20.93', '0.987'),
+             'Af': ('A100 float32', 'A', 4096, 4608, '83.33', '61.21', '75.29', '17.351'),
+             'Hf': ('H100 float32', 'H', 4096, 4608, '83.33', '61.21', '75.22', '17.639')}
+FU33_PLANNED = {'V5f': 3, 'V6f': 4, 'Gf': 5, 'GTf': 5, 'Af': 9, 'Hf': 9}   # sizes per arm, 35 in all (item b of the row)
+FU33_COMPLETED, FU33_OOM = 25, 10        # the count of the correction row of 2026-12-18 (not 27 and 8)
+
+
+def fu33_table(out, main_dir):
+  """Follow-up 33 (label mlf): the memory limit per chip (M7) with the float32 trunk at the highest matrix-product
+  precision, 7D5C padded with --buckets, one size per VM. Per arm, the largest completed size and the stopping size with
+  its cause and the memory the error names (item e1 of the specification row, in its words), beside the bfloat16 arm of
+  the measurements of 2026-10-14 and 2026-11-10 as Table III prints it."""
+  sm = read(main_dir, f'{MLF}/summary.csv')
+  pr = read(main_dir, f'{MLF}/processes.csv')
+  rep = text(main_dir, f'{MLF}/report.md')
+  if '35 of 35 planned (arm, size) run.' not in rep:
+    raise SystemExit(f'{MLF}/report.md does not report 35 of 35 planned (arm, size) run')
+  if list(sm.arm) != list(FU33_ARMS):
+    raise SystemExit(f'{MLF}/summary.csv: arms {list(sm.arm)}, expected {list(FU33_ARMS)}')
+  new = pr[pr.source == 'memlimit']     # the 35 processes of follow-up 33; the 1024 rows come from follow-ups 13, 14, 24
+  per_arm = new.groupby('arm').size().to_dict()
+  if per_arm != FU33_PLANNED or new.duplicated(['arm', 'size']).any():
+    raise SystemExit(f'{MLF}/processes.csv: sizes per arm {per_arm}, expected {FU33_PLANNED}, one process each')
+  done = new[new.exit_code == 0]
+  oom = new[(new.exit_code == 1) & (new.failure == 'oom')]
+  if (len(done), len(oom)) != (FU33_COMPLETED, FU33_OOM) or len(done) + len(oom) != len(new):
+    raise SystemExit(f'{MLF}/processes.csv: {len(done)} exit 0 and {len(oom)} out of memory of {len(new)}; the text '
+                     f'states {FU33_COMPLETED} and {FU33_OOM}, and no other failure')
+  for arm, g in new.groupby('arm'):
+    ok, bad = g[g.exit_code == 0]['size'], g[g.exit_code != 0]['size']
+    if len(ok) and len(bad) and ok.max() > bad.min():
+      raise SystemExit(f'{MLF}: {arm} completed {ok.max()} above the failed size {bad.min()}; the text states that no '
+                       'size completed above a failed size')
+  ah = memlimit_ah_summary(main_dir)
+  if ah is None:
+    raise SystemExit('TS_fu33: the bfloat16 column needs the memory-limit analysis on the A100 and the H100')
+  bf = pd.concat([read(main_dir, f'{AN}/memlimit_20261014/summary.csv'), ah], ignore_index=True)
+  rows = []
+  for r in sm.itertuples():
+    name, code, big, stop, err, peak, lim, usd = FU33_ARMS[r.arm]
+    gpu = pd.isna(r.error_available_gib)     # the TPU errors name the memory required and available, GPU errors the allocation
+    got = (int(r.largest_completed_size), int(r.stopping_size), f'{r.error_required_gib:.2f}',
+           f'{r.largest_completed_peak_plus_args_gib:.2f}', f'{r.device_limit_gib:.2f}',
+           f'{r.largest_completed_usd_per_structure:.3f}')
+    if r.cause != 'oom' or got != (big, stop, err, peak, lim, usd):
+      raise SystemExit(f'{MLF}/summary.csv: {r.arm} reads {r.cause} {got}; the analysis row of 2026-12-18 prints '
+                       f'{(big, stop, err, peak, lim, usd)}')
+    if not gpu and f'{r.error_available_gib:.2f}' != lim:
+      raise SystemExit(f'{MLF}/summary.csv: the error of {r.arm} names {r.error_available_gib} GiB available, not the '
+                       f'device limit {lim}')
+    rows.append({'Arm': name, 'Largest completed (tokens)': str(big), 'Stopping size (tokens)': str(stop),
+                 'Memory in the error (GiB)': f'allocation of {err} failed' if gpu else f'{err} required',
+                 'Compiled peak + arguments at largest completed (GiB)': peak, 'Device limit (GiB)': lim,
+                 'Wall at largest completed (s)': f'{r.largest_completed_wall_s:.0f}',
+                 'USD per structure at largest completed': usd, **bf16_sizes(bf[bf.arm == code], code)})
+  df = pd.DataFrame(rows)
+  # ISC round 10 of 2026-12-19: the bfloat16 sizes of Table III in two columns named as the float32 ones, with "not
+  # reached" where no size failed (the A100 and the H100 completed every size up to 5120 tokens)
+  write_table(out, 'TS_fu33', df, 'Follow-up 33: the memory limit with the float32 trunk', ROLE_FU33,
+              notes=['Each arm stopped out of device memory. TPU errors give the memory required, and GPU errors give '
+                     # ISC round 32 of 2026-12-22: the double count on every arm, the TPUs included
+                     'the failed allocation. The compiled peak already includes the arguments. Costs use '
+                     'on-demand list prices. The last two columns give the bfloat16 sizes.'],
+              colspec='lrrlrrrrrr')
+  FU29_33_ROWS['33'] = ('33', 'memory limit with the float32 trunk on six arms, 7D5C padded to larger sizes', '1, 1',
+                        'largest completed size, tokens: ' + ', '.join(
+                            f'{FU33_ARMS[a][0]} {FU33_ARMS[a][2]}' for a in FU33_ARMS),
+                        'descriptive; stopping size, out of memory, in the same order: ' +
+                        ', '.join(str(FU33_ARMS[a][3]) for a in FU33_ARMS) + ' tokens')
+  return df
+
+
+# The runs table: (follow-up, label, start of its completion row in section 10, the words of that row on the spend, the
+# spend, the cap, the parts and processes that its session check prints). Spend by scripts/monitor/fu29_33_budget.py
+# spent <label>; follow-up 31 counts its two smoke parts, which stand in its parts file (rows of 2026-12-18).
+FU29_33_SPEND = [
+    ('29', 'pyh', '| 2026-12-18 | Follow-up 29 (label `pyh`), complete.', 'Follow-up 29 cost 23.47 USD', '23.47', '80',
+     10, 100),
+    ('30', 'rcd', '| 2026-12-18 | Follow-up 30 (label `rcd`), complete.', 'Follow-up 30 cost 69.33 USD', '69.33', '140',
+     8, 300),
+    ('31', 'cch', '| 2026-12-18 | Follow-up 31 (label `cch`), complete.',
+     'Follow-up 31 cost 13.11 USD, smoke parts included', '13.11', '30', 6, 100),
+    ('32', 'f32c', '| 2026-12-18 | Follow-up 32 (label `f32c`), complete.', 'Follow-up 32 cost 71.52 USD', '71.52',
+     '325', 120, 120),
+    ('33', 'mlf', '| 2026-12-18 | Memory limit with the float32 trunk (M7, label `mlf`, follow-up 33), complete.',
+     'Follow-up 33 cost 115.42 USD', '115.42', '310', 35, 35)]
+FU29_33_TOTAL = '292.85'
+FU29_33_TOTAL_TEXT = ('Follow-ups 29 to 33 cost 292.85 USD in all by the same script (pyh 23.47, rcd 69.33, cch 13.11, '
+                      'f32c 71.52, mlf 115.42)')     # completion row of follow-up 31
+# the completion row of follow-up 33 printed "27 completed and 8 stopped"; a row of the same day corrected it
+FU33_COUNT = ('| 2026-12-18 | Memory limit with the float32 trunk (M7, label `mlf`, follow-up 33), correction of a count',
+              f'The correct count is {FU33_COMPLETED} completed and {FU33_OOM} stopped')
+
+
+def fu29_33_runs_rows(main_dir, plan):
+  """The rows of follow-ups 29 to 33 in the runs table, and their total: sessions from
+  scripts/analysis_runs/<label>/sessions.txt, processes from check 1 of each analysis (follow-up 33: its processes.csv,
+  whose 10 out-of-memory stops are the measurement), and the spend and the cap as each completion row prints them,
+  with the parts and processes of its session check. A main checkout without any of these rows and lists (branch
+  fu29-33 not merged yet) gives the constants of the rows of 2026-12-18, and README.md says so."""
+  folders = {'pyh': PYH, 'rcd': RCD, 'cch': CCH, 'f32c': F32C}
+  have = [any(l.startswith(t[2]) for l in plan) for t in FU29_33_SPEND]
+  lists = [(main_dir / f'scripts/analysis_runs/{t[1]}/sessions.txt').exists() for t in FU29_33_SPEND]
+  if any(have) or any(lists):
+    if not (all(have) and all(lists)):
+      raise SystemExit(f'{PLAN} and scripts/analysis_runs/: completion rows of follow-ups 29 to 33 {have}, session lists '
+                       f'{lists}; the runs table needs all or none')
+    checked = True
+  else:
+    checked = False
+    NOTES.append('TS_fu22_27_runs: the main checkout holds neither the section 10 rows of follow-ups 29 to 33 nor their '
+                 'session lists (branch fu29-33); their sessions, spend, and caps are the constants of the rows of '
+                 '2026-12-18, and their processes come from the analyses.')
+  rows = []
+  for fu, lab, title, said, usd, cap, nparts, nproc in FU29_33_SPEND:
+    nses = nparts
+    if checked:
+      line = [l for l in plan if l.startswith(title)]
+      if len(line) != 1 or said not in line[0] or f'and the cap of {cap} USD' not in line[0] or \
+         f'{nparts} of {nparts} parts, {nproc} processes, 0 problems' not in line[0]:
+        raise SystemExit(f'{PLAN}: the completion row of follow-up {fu} does not print {nparts} parts, {nproc} '
+                         f'processes, {usd} USD and the cap of {cap} USD')
+      ses = [s for s in text(main_dir, f'scripts/analysis_runs/{lab}/sessions.txt').splitlines()
+             if s.strip() and not s.startswith('#')]
+      if len(ses) != nparts:
+        raise SystemExit(f'scripts/analysis_runs/{lab}/sessions.txt lists {len(ses)} sessions, not {nparts}')
+      nses = len(ses)
+    note = ''
+    if lab == 'mlf':
+      p = read(main_dir, f'{MLF}/processes.csv')
+      p = p[p.source == 'memlimit']
+      e0 = int((p.exit_code == 0).sum())
+      oom = int(((p.exit_code == 1) & (p.failure == 'oom')).sum())
+      if len(p) != nproc or e0 + oom != len(p) or (e0, oom) != (FU33_COMPLETED, FU33_OOM) or \
+         p.session.nunique() != nses:
+        raise SystemExit(f'{MLF}: {len(p)} processes in {p.session.nunique()} sessions, {e0} exit 0, {oom} '
+                         f'out-of-memory stops; the corrected count of 2026-12-18 is {FU33_COMPLETED} and {FU33_OOM}')
+      if checked:
+        fix = [l for l in plan if l.startswith(FU33_COUNT[0])]
+        if len(fix) != 1 or FU33_COUNT[1] not in fix[0] or \
+           set(p.session.str.rsplit('/', n=1).str[-1]) != set(s.rsplit('/', 1)[-1] for s in ses):
+          raise SystemExit(f'{PLAN}: the correction row of follow-up 33 does not print "{FU33_COUNT[1]}", or its '
+                           'processes are not the sessions of scripts/analysis_runs/mlf/sessions.txt')
+      procs, note = len(p), f'{e0} exit 0, {oom} out-of-memory stops'
+    else:
+      chk = read(main_dir, f'{folders[lab]}/checks.csv')
+      c1 = chk[chk.check.str.startswith('1 every process')]
+      ns = [re.match(r'(\d+)/(\d+) exit 0', v).groups() for v in c1.value]
+      if any(x != y for x, y in ns):
+        raise SystemExit(f'{folders[lab]}: a process did not exit 0')
+      procs = sum(int(x) for x, _ in ns)
+      if procs != nproc:
+        raise SystemExit(f'{folders[lab]}: check 1 counts {procs} processes, the completion row {nproc}')
+      if lab == 'cch':
+        note = 'spend includes the two smoke parts'
+    rows.append({'FU': fu, 'Label': lab, 'Sessions': nses, 'AlphaFold 3 processes': procs,
+                 'Spend (USD)': usd, 'Cap (USD)': cap, 'Note': note})
+  tot = round(sum(float(r['Spend (USD)']) for r in rows), 2)
+  if f'{tot:.2f}' != FU29_33_TOTAL or (checked and FU29_33_TOTAL_TEXT not in
+                                       [l for l in plan if l.startswith(FU29_33_SPEND[2][2])][0]):
+    raise SystemExit(f'{PLAN}: the completion row of follow-up 31 does not print {FU29_33_TOTAL} USD for follow-ups 29 '
+                     f'to 33, or the five rows sum to {tot:.2f}')
+  rows.append({'FU': '29 to 33', 'Label': '', 'Sessions': sum(r['Sessions'] for r in rows),
+               'AlphaFold 3 processes': sum(r['AlphaFold 3 processes'] for r in rows),
+               'Spend (USD)': FU29_33_TOTAL, 'Cap (USD)': '',
+               'Note': 'as the completion row of Follow-up 31 prints it'})
+  return rows
+
+
 FOREST_RANGES = []   # Fig. 1: top-1 min, max and success-flip min, max (%), for the text and its % src
 SEEDS_FACTS = []     # Fig. 4: estimate min, max (points) and one target in points, for the text
 
@@ -3848,12 +5656,12 @@ def table_beyond(out, main_dir):
   A, H, C, R, M, P = (f'{AN}/a100_20261018', f'{AN}/h100_20261104', f'{AN}/cpu60_20261018', f'{AN}/repl_20261106',
                       f'{AN}/msa_20261102', f'{AN}/ppi_20261015')
   # the post hoc L4 vs CPU excess on matched seeds 1 and 2 left this table's note on 2026-11-19 and came back with the
-  # v2c of 2026-11-26 (T9/B2), which reversed Iacopini V11 and V14: the note prints it with "(post hoc)", and the
+  # v2c of 2026-11-26 (T9/B2), which reversed reading-note items V11 and V14: the note prints it with "(post hoc)", and the
   # supplement's Follow-up 4 section prints it too; this guard holds both sentences (v2k, meta 1.4)
   cm = read(main_dir, f'{AN}/cpu_matched_20261114/matched.csv')
   cm = cm[(cm.pair == 'follow-up 4, 60 targets') & (cm.statistic == 'flip_top1')].iloc[0]
   if diff_ci(cm) != '+14.2 [7.5, 20.8]':
-    raise SystemExit(f'cpu_matched: L4 vs CPU excess on seeds 1 and 2 is {diff_ci(cm)}; the supplement (Follow-up 4) '
+    raise SystemExit(f'cpu_matched: L4 vs Xeon excess on seeds 1 and 2 is {diff_ci(cm)}; the supplement (Follow-up 4) '
                      'prints +14.2 [7.5, 20.8]')
   sw = read(main_dir, f'{AN}/sw_20261102/comparisons.csv')
   sg = pick(sw, software='SW(G)', reference='RC(G)', statistic='flip_top1', targets='all 60')
@@ -3866,9 +5674,9 @@ def table_beyond(out, main_dir):
   rows = [   # excess over the larger recompilation rate of the two platforms (a TPU's is 0)
       ('1', 'v6e vs L4, protein-protein', rate(P, 'HW(V6,G)'), ex(P, 'HW(V6,G)', 'RC(G)')),
       ('3', 'L4 vs A100', rate(A, 'HW(G,A)'), ex(A, 'HW(G,A)', 'RC(A)')),
-      ('4', 'v5e vs CPU', rate(C, 'HW(V5,C)'), '= rate'),
-      ('4', 'v6e vs CPU', rate(C, 'HW(V6,C)'), '= rate'),
-      ('4', 'L4 vs CPU', rate(C, 'HW(G,C)'), ex(C, 'HW(G,C)', 'RC(G)')),
+      ('4', 'v5e vs Xeon', rate(C, 'HW(V5,C)'), '= rate'),
+      ('4', 'v6e vs Xeon', rate(C, 'HW(V6,C)'), '= rate'),
+      ('4', 'L4 vs Xeon', rate(C, 'HW(G,C)'), ex(C, 'HW(G,C)', 'RC(G)')),
       ('6', 'v6e vs L4, official inputs', rate(M, 'HW(V6o,Go)', targets='all 60'), ex(M, 'HW(V6o,Go)', 'RC(Go)', targets='all 60')),
       ('9', 'H100 vs A100', rate(H, 'HW(H,A)', targets='all 60'), ex(H, 'HW(H,A)', 'RC(A)', targets='all 60')),
       ('11', 'v5e vs v6e, new targets', rate(R, 'HW(V5,V6)', targets='all 72'), '= rate'),
@@ -3881,22 +5689,79 @@ def table_beyond(out, main_dir):
     if float(pick(hw(src), hardware=c, recompilation=rc, statistic='flip_top1', **kw).estimate) < \
        float(pick(hw(src), hardware=c, recompilation='RC(A)', statistic='flip_top1', **kw).estimate):
       raise SystemExit(f'Table of IV-D: for {c}, recompilation on the A100 is no longer the larger reference')
+  # ISC round 4 of 2026-12-09 (layout E, from layout B): the table moved into the body (Results IV-D) and replaces the
+  # follow-up narration there, so it gains the rows of Follow-up 10 (large inputs, 1025 to 1536 tokens), Follow-up 12
+  # (both arms at the highest matrix-product precision), and Follow-up 18 (Triton attention on the GPUs), each against
+  # the larger recompilation rate of the pair; the post hoc L4 vs CPU excess on seeds 1 and 2 (+14.2, the old note) is
+  # an indented row under Follow-up 4 (cpu_matched_20261114/matched.csv, guarded above)
+  L, P5 = f'{AN}/large_20261108', f'{AN}/prec5_20261107'
+  rcl = {c: pick(con(L), contrast=c, statistic='flip_top1', group='large', targets='all') for c in ('RC(V5)', 'RC(V6)', 'RC(G)')}
+  if float(rcl['RC(V5)'].estimate) != 0 or float(rcl['RC(V6)'].estimate) != 0:
+    raise SystemExit('Table of IV-D: TPU recompilation in Follow-up 10 is no longer 0')
+  rc12 = {c: pick(con(MAINV2), contrast=c, statistic='flip_top1') for c in ('RC(V6)', 'RC(G)')}
+  if float(rc12['RC(V6)'].estimate) >= float(rc12['RC(G)'].estimate):
+    raise SystemExit('Table of IV-D: for Follow-up 12, recompilation on the L4 is no longer the larger reference')
+  tcon, tet = read(main_dir, f'{TRI}/contrasts.csv'), read(main_dir, f'{TRI}/e_t.csv')
+  tdp = read(main_dir, f'{TRI}/default_pairs.csv')
+  t_ht = _one(tet, comparison='HW(HT,AT) minus the larger of RC(HT) and RC(AT)', statistic='flip_top1')
+  rc_t = {c: float(_one(tcon, contrast=c, statistic='flip_top1').estimate) for c in ('RC(HT)', 'RC(AT)')}
+  if rc_t['RC(AT)'] <= float(pick(rcx, contrast='RC(GT)', statistic='flip_top1').estimate):
+    raise SystemExit('Table of IV-D: for L4 Triton vs A100 Triton, recompilation on the A100 Triton is no longer the larger')
+  t_ga = _one(tdp, pair='HW(GT,AT)', statistic='flip_top1')
+  if t_ga.reference != 'RC(AT)':
+    raise SystemExit(f'Table of IV-D: the L4 Triton vs A100 Triton reference is {t_ga.reference}')
+  extra = [
+      ('10', 'v5e vs v6e, large inputs', rate(L, 'HW(V5,V6)', group='large', targets='all'), '= rate'),
+      ('10', 'v6e vs L4, large inputs', rate(L, 'HW(V6,G)', group='large', targets='all'),
+       ex(L, 'HW(V6,G)', 'RC(G)', group='large', targets='all')),
+      ('12', 'v6e highest vs L4 highest', rate(P5, 'HWh(V6,G)', targets='all 60', seeds='1 to 5'),
+       ex(P5, 'HWh(V6,G)', 'RC(G)', targets='all 60', seeds='1 to 5')),
+      ('18', 'H100 Triton vs A100 Triton', rate_ci(_one(tcon, contrast='HW(HT,AT)', statistic='flip_top1')), diff_ci(t_ht)),
+      ('18', 'L4 Triton vs A100 Triton', rate_ci(_one(tcon, contrast='HW(GT,AT)', statistic='flip_top1')),
+       f'{spc(t_ga.estimate)} [{pc(t_ga.ci_low)}, {pc(t_ga.ci_high)}]'),
+  ]
+  # ISC round 7 of 2026-12-12: part B of Follow-up 22 gives the same GPU pair with the deterministic flag; recompilation
+  # with the flag was 0 of 300 on both arms (rule 1 on the L4 and on the A100), so the row is "= rate" by the note's rule
+  tdc = read(main_dir, f'{TDT}/contrasts.csv')
+  if any(float(_one(tdc, contrast=c, statistic='flip_top1').estimate) != 0.0 for c in ('RC(GTd)', 'RC(ATd)')):
+    raise SystemExit(f'{TDT}: recompilation with the flag is not 0 on both GPUs; the row of Follow-up 22 prints "= rate"')
+  extra.append(('22', 'L4 Triton vs A100 Triton, flag', rate_ci(_one(tdc, contrast='HW(GTd,ATd)', statistic='flip_top1')),
+                '= rate'))
+  cpu_row = [r for r in rows if r[0] == '4' and r[1] == 'L4 vs Xeon'][0]
+  rows = sorted(rows + extra, key=lambda r: int(r[0]))     # stable: the order within a follow-up stays
+  rows.insert(rows.index(cpu_row) + 1, ('', '\\INDENT reference seeds 1, 2 (post hoc)', cpu_row[2], diff_ci(cm)))
+  # ISC round 4 of 2026-12-09 (P1, finding FLOW F19 on layout E): the indented row differs from its parent row by the seeds of the
+  # reference (L4 recompilation on seeds 1 and 2), not by the seeds of the CPU, which ran seeds 1 and 2 in both rows
+  rows = [(f, 'Recompile, L4 Triton' if f == '15' else lab, a, b) for f, lab, a, b in rows]
+  order = [int(f) for f, *_ in rows if f]
+  if order != sorted(order):
+    raise SystemExit(f'Table of IV-D: follow-ups out of order {order}')
   # headers and labels of 2026-11-17, in words; Style round of 2026-11-19: FU and two-line headers, so the table
   # fits the column at \footnotesize without scaling (it printed at 80% before)
   df = pd.DataFrame(rows, columns=['Follow-up', 'Pair', 'Top-1 flip (%)', 'Beyond recompilation (points)'])
-  write_table(out, 'T_beyond', df, 'The Difference Beyond the Main Study', ROLE_FU,
-              # 'Beyond recompilation' on one line and '(points)' below it was 262 pt wide, 10 pt over the column:
-              # the header takes three lines
-              head=['FU & Pair & Top-1 flip & Beyond \\\\', ' &  & (\\%) & recompilation \\\\', ' &  &  & (points) \\\\'],
+  # ISC round 4 of 2026-12-09 (layout E): the title of layout B, which says what the cells hold
+  # ISC round 8 of 2026-12-17: title, header of the last column, and note say which rate is subtracted
+  write_table(out, 'T_beyond', df, 'Top-1 Flips and Recompilation in the Follow-Ups', ROLE_FU,
+              head=['FU & pair & top-1 flip & minus recompile \\\\', ' &  & (\\%) & (points) \\\\'],
               # options round of 2026-11-19 (Table III B): official inputs and FU15 are defined in Methods (III-D),
               # and the text below the table cites the supplementary table of every reading
               # reading notes of 2026-11-20 (43 words)
-              notes=['The table gives the top-1 flip and its excess over the larger recompilation rate of the pair, with '
-                     '95% intervals over targets. FU is the follow-up. "= rate" means a recompilation rate of 0. A CPU pair uses the '
-                     'other platform\'s rate, because the CPU ran once. '
-                     # v2c of 2026-11-26 (T9/C17 and B2): the FU15 sentence of R121 (dropped with N24) and the seeds of FU4
-                     'FU15 compares recompilation of the L4 Triton arm with recompilation of the L4 arm. FU4 subtracts L4 recompilation '   # v2g: Lorenzo's reading 26
-                     f'on seeds 1 to 5. On seeds 1 and 2, the excess over L4 recompilation is {diff_ci(cm)} (post hoc).'],   # v2f: no semicolon
+              # ISC round 4 of 2026-12-09: FU is defined in Methods (III-D); the FU15 sentence went into the row label;
+              # the +14.2 of the post hoc matched seeds is the indented row
+              # the decided sentences of the base note stay (FU, "= rate", the CPU pair, FU15)
+              # layout E: the note is a legend of at most 40 words; FU is defined in Methods (III-D), the FU15 sentence
+              # went into the row label ("Recompile, L4 Triton", after the rename of ISC round 7), and the CPU sentence keeps its reason
+              # ISC round 4 of 2026-12-09 (P1, findings FLOW F05 and STY S5 on layout E): the reference of the CPU pairs and FU12, which
+              # Results IV-D explained, is in the note, and the reason ``because the CPU ran once'' left (Method III-A says it)
+              # second reading of round 4 (STY-01, NU2-3): ``a recompilation rate of 0'', and 43 words
+              # ISC round 5 of 2026-12-09 (NU1-02): the FU15 row subtracts RC(G) of the main study (7.3 on seeds 1 to 5,
+              # rcx_20261115/rc_gt_vs_g.csv), the smaller rate of its two arms, so FU15 joins the sentence of the CPU pairs
+              # and FU12; the headers give the units, so the first sentence reads as in the appendix's Table VI (42 words)
+              # ISC round 8 of 2026-12-17: ``measured'', because Follow-up 27 measured TPU recompilation with the
+              # inputs of Follow-up 6 later (43 words)
+              notes=['Brackets give 95% intervals over targets. The last column subtracts the pair\'s larger measured '
+                     'recompilation rate, and "= rate" marks a rate of 0%. Xeon pairs, FU12, and FU15 subtract '
+                     'main-study recompilation on seeds 1 to 5, unless a row names its seeds.'],
               colspec='rlll')
 
 
@@ -3905,13 +5770,15 @@ def table_e_summary(out, main_dir):
   e = read(main_dir, f'{EXPL}/e_summary.csv')
   rows = [{'Contrast': clab(r.contrast), 'Separated by PoseBusters': int(r.PoseBusters), 'Separated by RMSD': int(r.RMSD),
            'Flips that matter': int(r.flips_that_matter),
-           'Median RMSD difference (\u00c5)': '' if pd.isna(r.median_rmsd_difference) else f'{float(r.median_rmsd_difference):.3f}'}
+                      # ISC round 20 of 2026-12-20: the column is the median of abs(RMSD A - RMSD B) (analysis/exploratory.py)
+           'Median absolute RMSD difference (\u00c5)':
+               '' if pd.isna(r.median_rmsd_difference) else f'{float(r.median_rmsd_difference):.3f}'}
           for r in e.itertuples()]
   write_table(out, 'TS_e_summary', pd.DataFrame(rows), 'Exploratory (e): flips that matter, by the criterion that '
-              'separates the two top-ranked structures', ROLE_EXPL, colspec='lrrrr',
-              notes=['PoseBusters: both top-ranked ligands lie within 2 \u00c5 of the experimental pose, and only one '
-                     'passes the PoseBusters checks. RMSD: the ligand crosses the 2 \u00c5 threshold. The last column is '
-                     'the median difference between the two ligand RMSDs to the experimental pose.'])
+              'separates the two top-ranked samples', ROLE_EXPL, colspec='lrrrr',
+              notes=['Separated by PoseBusters means that both top-ranked ligands lie within 2 \u00c5 of the '
+                     'experimental pose and one fails PoseBusters. Separated by RMSD means that the two top-ranked '
+                     'ligands lie on opposite sides of the 2 \u00c5 threshold. ' + EMPTY_NOTE])   # ISC round 13 of 2026-12-19 (note 15)
 
 
 def table_repro(out, main_dir):
@@ -3952,22 +5819,40 @@ def table_repro(out, main_dir):
     m = cost14[(cost14.new == c) & (cost14.bucket.astype(str) == 'all')]
     if abs(float(m.iloc[0].compiled_memory_ratio) - 1.0) > 0.005:
       raise SystemExit(f'Table III (reproducibility): the flag changed the compiled memory on {c}')
+  # ISC version of 2026-12-08 (item M53): the flag's time ratio over the GPUs and the buckets, as the note prints it
+  pb = cost14[cost14.new.isin(['Ad', 'Hd']) & (cost14.bucket.astype(str) != 'all')]
+  if (pb.compiled_memory_ratio.astype(float).sub(1.0).abs() > 0.005).any():
+    raise SystemExit('Table III (reproducibility): the flag changed the compiled memory in a bucket')
+  det_r = list(rg.values) + [float(x) for x in pb.wall_ratio]
+  det_lo, det_hi = f'{min(det_r):.2f}', f'{max(det_r):.2f}'
   star = lambda r: pc(r.estimate) + '*'  # noqa: E731
+
+  # ISC round 4 of 2026-12-09 (layout E): the flag time of the A100 and the H100 as a range over the token buckets, as
+  # the L4 cell already is, so that the body's table shows the 1.03 to 1.27 that the text quotes (finding confirmed in the
+  # readings of layouts A, B, and C); the cells are the per-bucket rows of Supplementary Table S99 (TS_fu14_cost)
+  def bucket_range(c):
+    v = pb[pb.new == c].wall_ratio.astype(float)
+    if len(v) != 4:
+      raise SystemExit(f'Table of the cost of reproducibility: {c} has {len(v)} buckets')
+    return f'{v.min():.2f}--{v.max():.2f}'
+  # 2026-12-17: n/a only where the measure does not apply (the flag exists on GPUs only, so the 10 pairs have no range
+  # with the flag, and time and memory are ratios of one platform)
+  NA = 'n/a'
   rows = [
-      {'Platform': 'v5e', 'd_rc': pc(flip(mc, 'RC(V5)').estimate), 'x_rc': 'n/a', 'x_t': 'n/a',
+      {'Platform': 'v5e', 'd_rc': pc(flip(mc, 'RC(V5)').estimate), 'x_rc': NA, 'x_t': NA,
        'f_rc': star(flip(f14c, 'RC(V5f)')), 'f_t': ratio(cost14, 'V5f', 'wall_ratio'),
        'f_m': ratio(cost14, 'V5f', 'compiled_memory_ratio')},
-      {'Platform': 'v6e', 'd_rc': pc(flip(mc, 'RC(V6)').estimate), 'x_rc': 'n/a', 'x_t': 'n/a',
+      {'Platform': 'v6e', 'd_rc': pc(flip(mc, 'RC(V6)').estimate), 'x_rc': NA, 'x_t': NA,
        'f_rc': star(flip(f13c, 'RC(V6f)')), 'f_t': ratio(cost13, 'V6f', 'wall_ratio'),
        'f_m': ratio(cost13, 'V6f', 'compiled_memory_ratio')},
       {'Platform': 'L4', 'd_rc': pc(flip(mc, 'RC(G)').estimate), 'x_rc': pc(flip(mc, 'RC(Gd)').estimate),
        'x_t': f'{rg.min():.2f}--{rg.max():.2f}', 'f_rc': pc(flip(f13c, 'RC(Gf)').estimate),
        'f_t': ratio(cost13, 'Gf', 'wall_ratio'), 'f_m': ratio(cost13, 'Gf', 'compiled_memory_ratio')},
       {'Platform': 'A100', 'd_rc': f"{pc(flip(a100, 'RC(A)').estimate)} ({star(flip(f14c, 'RC(A) pilot'))})", 'x_rc': star(flip(f14c, 'RC(Ad)')),
-       'x_t': ratio(cost14, 'Ad', 'wall_ratio') + '*', 'f_rc': pc(flip(f'{RCF}/contrasts.csv', 'RC(Af)', n=300).estimate), 'f_t': ratio(cost14, 'Af', 'wall_ratio'),
+       'x_t': bucket_range('Ad') + '*', 'f_rc': pc(flip(f'{RCF}/contrasts.csv', 'RC(Af)', n=300).estimate), 'f_t': ratio(cost14, 'Af', 'wall_ratio'),
        'f_m': ratio(cost14, 'Af', 'compiled_memory_ratio')},
       {'Platform': 'H100', 'd_rc': f"{pc(flip(h100, 'RC(H)', n=300).estimate)} ({star(flip(f14c, 'RC(H) pilot'))})", 'x_rc': star(flip(f14c, 'RC(Hd)')),
-       'x_t': ratio(cost14, 'Hd', 'wall_ratio') + '*', 'f_rc': pc(flip(f'{RCF}/contrasts.csv', 'RC(Hf)', n=300).estimate), 'f_t': ratio(cost14, 'Hf', 'wall_ratio'),
+       'x_t': bucket_range('Hd') + '*', 'f_rc': pc(flip(f'{RCF}/contrasts.csv', 'RC(Hf)', n=300).estimate), 'f_t': ratio(cost14, 'Hf', 'wall_ratio'),
        'f_m': ratio(cost14, 'Hf', 'compiled_memory_ratio')},
   ]
   prim = [flip(mc, 'HW(V5,V6)'), flip(mc, 'HW(V6,G)'), flip(h100, 'HW(H,A)', n=300), flip(a100, 'HW(G,A)')]
@@ -3980,35 +5865,259 @@ def table_repro(out, main_dir):
   if len(b16) != len(ag) or any(min(abs(x - float(q.estimate)) for x in b16) > 1e-9 for q in prim):
     raise SystemExit('Table IV: the 10 bfloat16 pairs no longer include the four pairs of Fig. 2(b)')
   # 'Between platforms' until 2026-11-17
-  rows.append({'Platform': 'pairs', 'd_rc': f'{pc(min(b16))}--{pc(max(b16))}',
-               'x_rc': pc(flip(mc, 'HW(V6,Gd)').estimate), 'x_t': 'n/a',
-               'f_rc': f'{pc(ag.flip_top1.min())}--{pc(ag.flip_top1.max())}', 'f_t': 'n/a', 'f_m': 'n/a'})
+  # ISC round 4 of 2026-12-09: the change of platform in two rows that need no legend, the primary pair v6e vs L4
+  # (the flag column is the v6e against the L4 deterministic arm, the float32 column follow-up 13's pair) and the
+  # range over the 10 pairs of the five accelerators (as before); the note no longer explains the last row
+  v6g_f = flip(f13c, 'HW(V6f,Gf)')
+  # ISC round 7 of 2026-12-12: Fig. 3 (the four pairs of Follow-ups 13 and 14 with both trunks) left the
+  # body, because panel (b) of the appendix figure repeats it; its four pairs are rows of this table, in its order
+  # (v5e vs v6e, v6e vs L4, H100 vs A100, L4 vs A100), with the bfloat16 rate of the main study or of Follow-ups 3 and 9
+  # and the float32 rate of Follow-up 14 (Follow-up 13 for v6e vs L4)
+  def pair_row(name, b, f32, x_rc, pilot=''):
+    return {'Platform': name, 'd_rc': pc(b.estimate) + pilot, 'x_rc': x_rc, 'x_t': NA, 'f_rc': pc(f32.estimate),
+            'f_t': NA, 'f_m': NA}
+  # post hoc analysis detpairs (section 10 rows of 2026-12-17): both GPUs with the flag, and without it, on the 10 pilot
+  # targets with seeds 1 to 5. The double dagger marks these values (ISC round 10 of 2026-12-19: the dagger of Fig. 1
+  # marks an arm that ran once). Flips are symmetric, so HW(A,H) is the pair H100 vs A100
+  def post_hoc(contrast):
+    return pc(flip(f'{DETPAIRS}/rates.csv', contrast, n=50, n_targets=10).estimate) + '\u2021'
+  rows.append(pair_row('v5e vs v6e', prim[0], flip(f14c, 'HW(V5f,V6f)'), x_rc=NA))
+  rows.append(pair_row('v6e vs L4', prim[1], v6g_f, x_rc=pc(flip(mc, 'HW(V6,Gd)').estimate)))
+  rows.append(pair_row('H100 vs A100', prim[2], flip(f14c, 'HW(Hf,Af)'), x_rc=post_hoc('HW(Ad,Hd)'),
+                       pilot=f" ({post_hoc('HW(A,H)')})"))
+  rows.append(pair_row('L4 vs A100', prim[3], flip(f14c, 'HW(Gf,Af)'), x_rc=post_hoc('HW(Gd,Ad)'),
+                       pilot=f" ({post_hoc('HW(G,A)')})"))
+  rows.append({'Platform': f'All {len(ag)} pairs', 'd_rc': f'{pc(min(b16))}--{pc(max(b16))}',
+               'x_rc': NA, 'x_t': NA,
+               'f_rc': f'{pc(ag.flip_top1.min())}--{pc(ag.flip_top1.max())}', 'f_t': NA, 'f_m': NA})
   df = pd.DataFrame(rows)
   if (df.astype(str).apply(lambda col: col.str.strip()) == '').any().any():   # R121: n/a, never an empty cell
     raise SystemExit('Table IV (reproducibility): an empty cell; write n/a where the measure does not apply')
   # two italic group labels, as in Table II
-  tdf = pd.DataFrame([{'Platform': '\\GROUP Recompilation on one platform'}] + rows[:-1]
-                     + [{'Platform': '\\GROUP Change of platform'}, rows[-1]])
+  tdf = pd.DataFrame([{'Platform': '\\GROUP Recompilation on one platform'}] + rows[:-5]
+                     + [{'Platform': '\\GROUP Change of platform'}] + rows[-5:])
+  tdf = empty_cells(tdf)    # ISC round 13 of 2026-12-19 (notes 1 and 10 of Lorenzo): the CSV keeps n/a (check above)
   if len(ag) != 10:
     raise SystemExit(f'Table IV note: {len(ag)} float32 pairs, the text of IV-C says all 10')
-  write_table(out, 'TIII_repro', df, 'The Cost of Reproducibility per Platform', ROLE_FU14,
-              colspec='lrrrrrr', tex_df=tdf,
-              head=[' & default & \\multicolumn{2}{c}{deterministic flag} & \\multicolumn{3}{c}{float32 trunk} \\\\',
-                    '\\cmidrule(lr){2-2}\\cmidrule(lr){3-4}\\cmidrule(l){5-7}',
-                    'platform & flip & flip & time & flip & time & memory \\\\'],
+  # ISC round 31 of 2026-12-22 (reading notes, Table IV): "base" in two columns with no space between them. The first
+  # holds the number, and the second holds the value in parentheses or the end of the range. The CSV keeps one column
+  base_cells = tdf.d_rc.fillna('').str.extract(r'^([\d.]*)(?: (?=\())?(\(.+\)|--[\d.]+|)$')
+  if base_cells.isna().any().any():
+    raise SystemExit('Table IV: a cell of the column "base" is not a number, a number with parentheses, or a range')
+  tdf['d_rc'] = base_cells[0]
+  tdf.insert(tdf.columns.get_loc('d_rc') + 1, 'd_more', base_cells[1])
+  write_table(out, 'TIII_repro', df, 'Flips, Time, and Memory With Each Mitigation', ROLE_FU14,
+              # ISC round 31 of 2026-12-22 (reading notes, Table IV): numbers in line, heads centered over their
+              # columns, and 9.6 pt before the float32 columns, where the asterisks of the flag times hang. The table
+              # stays within the 252 pt column at 2.8 pt between columns (natural width 249.8 pt)
+              colspec='lr@{}lcc@{\\hspace{9.6pt}}ccr', tex_df=tdf,
+              align={'d_more': [pad_integers, lambda cells: [f'\\ {c}' if '(' in c else c for c in cells]],
+                     'x_rc': [pad_integers, hang_marks], 'x_t': [hang_marks], 'f_rc': [hang_marks, hang_ranges]},
+              # ISC round 19 of 2026-12-20: "base" as in Table I (the default attention on GPUs is Triton), and the
+              # float32 trunk runs at the highest matrix-product precision
+              head=[' & \\multicolumn{2}{c}{base} & \\multicolumn{2}{c}{deterministic flag} & '
+                    '\\multicolumn{3}{c}{float32 trunk, highest} \\\\',
+                    '\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(l){6-8}',
+                    'platform & \\multicolumn{2}{c}{flip (\\%)} & flip (\\%) & time & flip (\\%) & time & memory \\\\'],   # ISC round 4 of 2026-12-09: units in the heads
               # options round of 2026-11-19 (Table IV B): the flag's pair (21.0) is in Results (IV-D), the float32
               # range in IV-C, Follow-up 15 in IV-E
               # reading notes of 2026-11-20: five short sentences instead of the parenthesis with a semicolon
               # reading notes of 2026-11-23: the asterisk has its own sentence that names the symbol
-              notes=['Top-1 flips are in % of predictions on 60 targets with seeds 1 to 5. An asterisk (*) marks values measured '
-                     # v2c of 2026-11-26 (C5): the seeds of the pilot values (V5f r2 and V6f r2 seed 1; Ad, Hd, A and H
-                     # r2 seeds 1 to 5)
-                     'on 10 pilot targets, with seed 1 on the TPUs and with seeds 1 to 5 on the GPUs. Parentheses give the default on those 10 targets. Time and compiled memory are ratios of medians '
-                     'to the default arm. The L4 flag time is a range over buckets. In the last row, the flag column gives the v6e '
-                     'against the L4 deterministic arm. The last row gives ranges over the same '
-                     f'{len(ag)} pairs of the five accelerators, with the bfloat16 trunk and with the float32 trunk. '
-                     'Compiled memory is the median of the bytes that the compiled program needs, as reported by XLA.'])
+              # ISC round 4 of 2026-12-09: the table is in the body (Table II); a note of four sentences that
+              # describe the cells. Compiled memory is defined in Methods (III-B), the bound of 25.9% for 0 of 10
+              # targets is in Methods (III-C), the flag's range of 1.03 to 1.27 over the GPUs and the input sizes and
+              # the follow-ups of each row are in Results (IV-D and IV-E); the seeds of the pilot values (seed 1 on the
+              # TPUs, seeds 1 to 5 on the GPUs) are in Supplementary Sections VII-M to VII-O
+              # second pass of the same round: two lines; the ratios, the ranges, and the follow-ups of the rows and
+              # columns moved into Results (IV-D and IV-E)
+              # the asterisk keeps a sentence of its own, and the note explains n/a (decided)
+              # ISC round 4 of 2026-12-09 (layout E): the note says what time and memory are (ratios to the default
+              # arm) and that every flag time is a range over input sizes; the asterisk keeps its own sentence
+              # second pass of layout E: 40 words, with the decided asterisk sentence and the n/a legend
+              # second reading of round 4 (NU1-05, WR22): the TPU cells with an asterisk use seed 1, and the value in
+              # parentheses is the default rate on the pilot targets; 42 words, so the n/a legend and the ``(*)'' left
+              # ISC round 8 of 2026-12-17: the ranges of the flag times and of the last row are named apart
+              # 2026-12-17: ``per-platform'' and ``GPU-only'' say why cells print n/a; the dagger marks the post hoc
+              # analysis detpairs; 37 words
+              # ISC round 10 of 2026-12-19: double daggers, because the dagger of Fig. 1 marks an arm that ran once; 38 words
+              # 2026-12-21: "per-platform" again, and the double dagger as the sign itself, one word less; 43 words
+              notes=['Top-1 flips cover 5 seeds of 60 targets. Asterisks (TPU seed 1) and ‡ (post hoc) mark 10 pilot '
+                     'targets. Parentheses give pilot rates. Time and compiled memory are per-platform ratios to base medians. The '
+                     # ISC round 13 of 2026-12-19 (notes 1 and 10 of Lorenzo): 41 words, 43 in the n/a version
+                     'flag is GPU-only. ' + empty_note()])
   return df
+
+
+DETPAIRS = f'{AN}/detpairs_20261217'
+ROLE_DETPAIRS = ('post hoc analysis of frozen outputs (section 10, rows of 2026-12-17, label detpairs), outside the '
+                 'pre-registered study; descriptive, without a reading rule')
+
+
+def table_detpairs(out, main_dir):
+  """Supplementary table: the three GPU pairs with the deterministic flag on both sides, and without it, on the 10 pilot
+  targets with seeds 1 to 5 (label detpairs). A rate with no event prints its count and the bound over targets."""
+  d = read(main_dir, f'{DETPAIRS}/rates.csv')
+  if len(d) != 18 or set(d.n) != {50} or set(d.n_targets) != {10}:
+    raise SystemExit(f'{DETPAIRS}: expected 6 contrasts, 3 statistics, 50 predictions, and 10 targets')
+  def cell(r):
+    if int(r.events) == 0:
+      return f'0 of {int(r.n)} (bound {100 * float(r.upper_bound_95_one_sided_targets):.1f}%)'
+    return rate_ci(r)
+  rows, plain = [], []
+  for flag, head, names in (
+      ('with the flag', 'With the deterministic flag', {'HW(Ad,Hd)': 'H100 deterministic vs A100 deterministic',
+       'HW(Gd,Ad)': 'L4 deterministic vs A100 deterministic', 'HW(Gd,Hd)': 'L4 deterministic vs H100 deterministic'}),
+      ('default', 'Without the flag, same targets and seeds', {'HW(A,H)': 'H100 vs A100', 'HW(G,A)': 'L4 vs A100',
+       'HW(G,H)': 'L4 vs H100'})):
+    rows.append({'Contrast': f'\\GROUP {head}'})
+    for c, lab in names.items():
+      g = d[(d.flag == flag) & (d.contrast == c)].set_index('statistic')
+      ev = {l: f'{int(g.loc[k, "events"])} ({int(g.loc[k, "targets_with_event"])})' for k, l in STAT3}
+      rows += [{'Contrast': lab, **{l: cell(g.loc[k]) for k, l in STAT3}},
+               {'Contrast': '\\INDENT events (targets)', **ev}]
+      plain += [{'Flag': flag, 'Contrast': lab, 'Line': 'rate (%)', **{l: cell(g.loc[k]) for k, l in STAT3}},
+                {'Flag': flag, 'Contrast': lab, 'Line': 'events (targets)', **ev}]
+  write_table(out, 'TS_detpairs', pd.DataFrame(plain), 'GPU pairs with and without the deterministic flag (post hoc)',
+              ROLE_DETPAIRS, colspec='llll', tex_df=pd.DataFrame(rows, columns=['Contrast'] + [l for _, l in STAT3]),
+              notes=['Rates are in % of 50 predictions on 10 targets, with 95% intervals. Events gives the flips and, in '
+                     'parentheses, the targets with a flip. The bound is the exact one-sided 95% bound on the '
+                     'share of targets with a flip.'])
+
+# ISC round 20 of 2026-12-20: the decision inputs of the repeated pilot. The row of the pilot decision
+# (notes/analysis_plan.md, 2026-10-12) says that the supplementary material reports them as pilot figures; the
+# supplement gives them as these tables. The tables copy the values of the decision folder, formatted, with no new
+# analysis. ISC round 21 of 2026-12-21: every contrast of the folder (the secondary pairs, the
+# highest-precision pairs, the settings, the warm reruns, and the seeds too), each pair also minus recompilation on its
+# second arm where that arm has a second repetition (RC(Q), secondary), the M3 margins of all 7 arms, and a third table
+# with the M3 margins of the comparisons with and without a top-1 flip (m3_at_flips.csv).
+PILOT_DECISION = f'{AN}/pilot2_20261012/step2/decision'
+ROLE_PILOT = ('repeated pilot (pre-registered, section 6 of the plan): decision inputs of the row of 2026-10-12, '
+              'not findings')
+# group heading, role of its rows in flip_rates.csv, contrasts (primary pairs in the order of Table II)
+PILOT_GROUPS = (
+    ('Recompilation alone', ('recompilation', 'recompilation, secondary arm'), ('RC(V5)', 'RC(V6)', 'RC(G)', 'RC(Gd)')),
+    ('Primary pairs', ('primary pair',), ('HW(V5,V6)', 'HW(V6,G)', 'HW(G,C)')),
+    ('Secondary pairs', ('secondary pair',), ('HW(V5,G)', 'HW(V5,C)', 'HW(V6,C)', 'HW(V6,Gd)', 'HW(Gd,C)')),
+    ('Highest-precision contrasts', ('matched hardware (section 11)',), ('HWh(V6,G)', 'HWh(G,C)')),
+    ('Precision and deterministic flag', ('precision (section 11)', 'deterministic ops (2026-10-11)'),
+     ('PR(V6)', 'PR(G)', 'DET')),
+    ('Warm reruns, seed 1 only', ('warm-cache check', 'warm-cache check, secondary arm'),
+     ('W(V5)', 'W(V6)', 'W(G)', 'W(Gd)')),
+    ('Seed 1 against seed 2', ('seed yardstick',), ('SD(V5)', 'SD(V6)', 'SD(G)', 'SD(C)')))
+PILOT_SECOND_RUN = ('V5', 'V6', 'G', 'Gd')     # the pilot arms that ran r2
+PILOT_ARMS = ('V5', 'V6', 'G', 'C', 'Gd', 'V6h', 'Gh')
+# the Xeon has one precision, so the highest-precision pair of the L4 and the Xeon names it without "highest" (as T04)
+PILOT_LABEL = {'HWh(G,C)': 'L4 highest vs Xeon'}
+
+
+def m3_cell(x):
+  """A ranking margin with three significant digits and without an exponent, as the relabeled margin tables print it."""
+  x = float(x)
+  if not x > 0:
+    raise SystemExit(f'{PILOT_DECISION}: margin {x} is not positive')
+  return f'{x:.{max(0, 2 - math.floor(math.log10(x)))}f}'
+
+
+def table_pilot_decision(out, main_dir):
+  """Supplementary tables TS_pilot_decision, TS_pilot_margins, and TS_pilot_flip_margins: the inputs of the pilot
+  decision (Outcome A, row of 2026-10-12). The first gives the flip rates of every pilot contrast and, for each pair,
+  the difference from recompilation on its first platform and, where the second arm has a second repetition, on that
+  arm; the second gives the M3 margins of the first run of every arm; the third gives the smaller M3 margin of the two
+  sides of each comparison, without and with a top-1 flip."""
+  fl = read(main_dir, f'{PILOT_DECISION}/flip_rates.csv')
+  hr = read(main_dir, f'{PILOT_DECISION}/hw_vs_rc.csv')
+  m3 = read(main_dir, f'{PILOT_DECISION}/m3_summary.csv')
+  mf = read(main_dir, f'{PILOT_DECISION}/m3_at_flips.csv')
+  stats = sorted(k for k, _ in STAT3)
+  heads = [l for _, l in STAT3]
+  listed = [c for _, _, cs in PILOT_GROUPS for c in cs]
+  for name, col in (('flip_rates.csv', fl.contrast), ('m3_at_flips.csv', mf.contrast)):
+    if len(set(listed)) != len(listed) or set(col) != set(listed):
+      raise SystemExit(f'{PILOT_DECISION}/{name}: contrasts {sorted(set(col) ^ set(listed))} are not in both lists')
+
+  def plab(c):
+    return PILOT_LABEL.get(c) or clab(c)
+
+  rows, plain, count, used = [], [], {}, 0
+  for head, roles, cs in PILOT_GROUPS:
+    rows.append({'Contrast': f'\\GROUP {head}'})
+    for c in cs:
+      g = fl[fl.contrast == c].set_index('statistic')
+      if sorted(g.index) != stats or g.n.nunique() != 1 or g.role.nunique() != 1 or g.role.iloc[0] not in roles:
+        raise SystemExit(f'{PILOT_DECISION}/flip_rates.csv: {c} is not one {roles} row per statistic')
+      n, nt = int(g.n.iloc[0]), int(g.n_targets.iloc[0])
+      count[c] = n, round(float(g.loc['flip_top1'].estimate) * n)
+      cells = {l: rate_ci(g.loc[k]) for k, l in STAT3}
+      rows.append({'Contrast': plab(c), 'Comparisons': n, **cells})
+      plain.append({'Group': head, 'Contrast': plab(c), 'Targets': nt, 'Comparisons': n, **cells})
+      m = re.fullmatch(r'(HWh?)\((\w+),(\w+)\)', c)
+      if not m:
+        continue
+      refs = [(m.group(2), 'RC(P)')]
+      # the highest-precision arms ran r1 only: the folder subtracts recompilation at the default precision
+      if m.group(3) in PILOT_SECOND_RUN:
+        refs.append((m.group(3), 'RC(Q), secondary'))
+      got = hr[hr.hardware == c]
+      if len(got) != len(refs) * len(stats):
+        raise SystemExit(f'{PILOT_DECISION}/hw_vs_rc.csv: {c} has {len(got)} rows, not {len(refs) * len(stats)}')
+      for p, ref in refs:
+        g = got[(got.recompilation == f'RC({p})') & (got.reference == ref)].set_index('statistic')
+        if sorted(g.index) != stats or set(g.n_targets) != {nt} or not set(g.role) <= set(roles):
+          raise SystemExit(f'{PILOT_DECISION}/hw_vs_rc.csv: {c} minus RC({p}) is not one row per statistic, {nt} targets')
+        used += len(g)
+        diff = {l: diff_ci(g.loc[k]) for k, l in STAT3}
+        lab = f'minus recompile {ARM_NAME[p]} (points)'
+        rows.append({'Contrast': f'\\INDENT {lab}', 'Comparisons': n, **diff})
+        plain.append({'Group': head, 'Contrast': f'{plab(c)} {lab}', 'Targets': nt, 'Comparisons': n, **diff})
+  if used != len(hr):
+    raise SystemExit(f'{PILOT_DECISION}/hw_vs_rc.csv: {used} of {len(hr)} rows printed')
+  write_table(out, 'TS_pilot_decision', pd.DataFrame(plain), 'Pilot decision inputs: flip rates of the repeated pilot',
+              ROLE_PILOT, colspec='lrlll', tex_df=pd.DataFrame(rows, columns=['Contrast', 'Comparisons'] + heads),
+              notes=['Rates are in %, with 95% intervals over targets. Indented rows subtract recompilation on the named '
+                     'arm, over the targets of the pair. The second indented row of a pair uses a secondary '
+                     'reference. The Xeon ran 6 of the 10 pilot targets.'])
+  # each arm's margins cover the predictions of a contrast with that arm's first run at every target and seed
+  expect = {a: count[c][0] for a, c in (('V5', 'RC(V5)'), ('V6', 'RC(V6)'), ('G', 'RC(G)'), ('Gd', 'RC(Gd)'),
+                                        ('V6h', 'HWh(V6,G)'), ('Gh', 'HWh(V6,G)'), ('C', 'HW(G,C)'))}
+  m = m3.set_index('condition')
+  if sorted(m.index) != sorted(PILOT_ARMS):
+    raise SystemExit(f'{PILOT_DECISION}/m3_summary.csv: arms {sorted(m.index)}')
+  mrows = []
+  for a in PILOT_ARMS:
+    r = m.loc[a]
+    if int(r['n']) != expect[a]:
+      raise SystemExit(f'{PILOT_DECISION}/m3_summary.csv: {a} has {int(r["n"])} predictions, not {expect[a]}')
+    mrows.append({'Arm': ARM_NAME[a], 'Predictions': int(r['n']), 'Median': m3_cell(r['median']),
+                  '10th percentile': m3_cell(r['p10']), 'Minimum': m3_cell(r['minimum'])})
+  write_table(out, 'TS_pilot_margins', pd.DataFrame(mrows),
+              'Pilot decision inputs: ranking margins of the repeated pilot', ROLE_PILOT, colspec='lrlll',
+              notes=['M3 is the ranking margin, on the first run of each '
+                     'arm. Every arm ran seeds 1 and 2, and the Xeon ran 6 of the 10 pilot targets.'])
+  # M3 at flips: a contrast without a top-1 flip (or with a flip in every comparison) has no row for the other side; the
+  # cells of that side stay empty after its count, 0
+  frows, fplain = [], []
+  for head, _, cs in PILOT_GROUPS:
+    frows.append({'Contrast': f'\\GROUP {head}'})
+    for c in cs:
+      g = mf[mf.contrast == c].set_index('top1_flipped')
+      sides = {f: (int(g.loc[f].pairs) if f in g.index else 0) for f in (False, True)}
+      if not g.index.is_unique or (sides[False] + sides[True], sides[True]) != count[c]:
+        raise SystemExit(f'{PILOT_DECISION}/m3_at_flips.csv: {c} has {sides}, flip_rates.csv has {count[c]}')
+      r = {'Contrast': plab(c)}
+      for f, side in ((False, 'no top-1 flip'), (True, 'top-1 flip')):
+        r[f'Comparisons, {side}'] = sides[f]
+        for k in ('median', 'minimum', 'maximum'):
+          r[f'{k.capitalize()}, {side}'] = m3_cell(g.loc[f][k]) if sides[f] else ''
+      frows.append(r)
+      fplain.append({'Group': head, **r})
+  write_table(out, 'TS_pilot_flip_margins', pd.DataFrame(fplain),
+              'Pilot decision inputs: ranking margins with and without a top-1 flip', ROLE_PILOT, colspec='lrlllrlll',
+              tex_df=pd.DataFrame(frows, columns=[k for k in fplain[0] if k != 'Group']),
+              head=[' & \\multicolumn{4}{c}{No top-1 flip} & \\multicolumn{4}{c}{Top-1 flip} \\\\',
+                    '\\cmidrule(lr){2-5}\\cmidrule(l){6-9}',
+                    'Contrast' + ' & Comparisons & Median & Minimum & Maximum' * 2 + ' \\\\'],
+              notes=['The margin of a comparison is the smaller M3 of its two predictions. M3 is the ranking margin of '
+                     'one prediction. Where a count is 0, the margin cells are empty.'])
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -4019,7 +6128,7 @@ RANKING = f'{AN}/ranking_20261110'
 CAMPAIGN = f'{AN}/campaign_20261110'
 ROLE_RULES = ('follow-up analysis of frozen outputs (section 10, row of 2026-11-10, ranking rules), outside the '
               'pre-registered study, descriptive; the resampling model is exploratory')
-PRIMARY_NOTE = 'The primary pairs are v5e vs v6e, v6e vs L4, and L4 vs CPU.'
+PRIMARY_NOTE = 'The primary pairs are v5e vs v6e, v6e vs L4, and L4 vs Xeon.'
 ARMS_NOTE = 'Each variant arm differs from its device\'s base arm in one setting. USD/h is the on-demand list price.'
 MEMORY_NOTE = 'The A100 and the H100 have 80 GB of memory.'   # Table I lost its device column (2026-11-19); v2d space pass: "of memory" dropped
 ROLE_CAMP = ('follow-up analysis of frozen outputs (section 10, row of 2026-11-10, campaign simulation), outside the '
@@ -4027,7 +6136,7 @@ ROLE_CAMP = ('follow-up analysis of frozen outputs (section 10, row of 2026-11-1
 RULE_PAIRS = ['HW(V5,V6)', 'HW(V6,G)', 'HW(H,A)', 'RC(G)']          # columns of the main-text table
 RULE_ALL = ['HW(V5,V6)', 'HW(V6,G)', 'HW(H,A)', 'RC(G)', 'RC(A)', 'RC(H)']
 RULE_T_MAIN = [0.0005, 0.001]
-POLICY_SHORT = {1: '(1) A100 → L4', 2: '(2) A100 → H100', 3: '(3) L4 → CPU', 4: '(4) v6e → L4', 5: '(5) v5e → v6e'}
+POLICY_SHORT = {1: '(1) A100 → L4', 2: '(2) A100 → H100', 3: '(3) L4 → Xeon', 4: '(4) v6e → L4', 5: '(5) v5e → v6e'}
 SOURCE_SHORT = {f'{AN}/a100_20261018': 'FU3', f'{AN}/h100_20261104': 'FU9', f'{AN}/cpu60_20261018': 'FU4',
                 MAINV2: 'main', f'{AN}/repl_20261106': 'FU11'}
 
@@ -4054,7 +6163,7 @@ def table_rules(out, sc, tt, rd, model, cost):
     if set(want) - have:
       raise SystemExit(f'ranking: pairs {sorted(set(want) - have)} missing')
   rows, tex_rows = [], []
-  for n, label in ((1, 'One seed, one process per prediction'), (5, 'Five seeds, five processes per prediction')):
+  for n, label in ((1, 'One seed, one process per prediction'), (5, 'Five seeds, five processes per target')):
     tex_rows.append({'Rule': f'\\GROUP {label}'})
     rules = [('Full-precision score', lambda p: pick(rd, pair=p, n=n, ranking='ranking_score',
                                                                      metric='flip_top1'), None),
@@ -4084,11 +6193,7 @@ def table_rules(out, sc, tt, rd, model, cost):
         raise SystemExit(f'ranking cost: processes for {pl}, n = {n}')
   tdf = pd.DataFrame(tex_rows, columns=['Rule'] + RULE_PAIRS + ['Tie'])
   head = [' & '.join(['Rule'] + [tex(clab(p)) for p in RULE_PAIRS] + ['Tie (\\%)']) + ' \\\\']
-  notes = [f'Top-1 flip of the reported prediction, in %, on 60 targets. Rates are per prediction at one seed and '
-           f'per target at five seeds. Full-precision score: AlphaFold 3\'s rule. Two-decimal: ties to the lowest seed and sample. '
-           f'Tie within t: a tie is declared when the top two '
-           f'scores differ by at most t, and a flip needs one sample on each side. Tie: units with a tie on either side. The Tie '
-           f'range covers the four columns; over the three pairs of platforms, the share is 53.7% to 54.0% at one seed.']
+  notes = []
   write_table(out, 'T_rules', pd.DataFrame(rows),
               'Reporting rules: how often the reported prediction differs between two platforms, by rule and number '
               'of seeds (follow-up analysis of frozen outputs, descriptive)', ROLE_RULES, notes=notes,
@@ -4110,12 +6215,11 @@ def table_rules(out, sc, tt, rd, model, cost):
                   'USD L4': f'{usd3(c["G"]["usd_on_demand_per_prediction"])} / {usd3(c["G"]["usd_spot_per_prediction"])}'})
   write_table(out, 'TS_rules_seeds', pd.DataFrame(srows),
               'Ranking rules, seed consensus: top-1 flip of the top-ranked sample across n consecutive seeds (disjoint '
-              'blocks of seeds 1 to 20; recompilation on the L4 on seeds 1 to 5), and the cost per reported prediction',
+              'blocks of seeds 1 to 20; recompilation on the L4 on seeds 1 to 5), and the cost per reported sample',
               ROLE_RULES,
-              notes=['Flips in %, 95% intervals over targets. Cost: n processes; wall time, n times the median wall per '
-                     'structure of the target\'s bucket (fresh cache), mean over the 60 targets; USD on demand / Spot, '
-                     'fresh cache (amortized values in the CSV of the analysis, cost.csv).'],
-              colspec='lrrllllrrrr')
+              notes=['Costs per reported sample depend only on $n$ and the platform (USD on demand / Spot).'],
+              # ISC round 31 of 2026-12-22 (reading notes, Table S128): the processes right-aligned with their heading
+              colspec='lrrlllrrrrr', tex_df=italic_symbols(pd.DataFrame(srows)))
 
   # supplementary: tie tolerance (flip with interval; tie share and conflict)
   ts = sorted(tt.t.unique())
@@ -4133,12 +6237,13 @@ def table_rules(out, sc, tt, rd, model, cost):
       srows2.append(sr_)
   write_table(out, 'TS_rules_ties', pd.DataFrame(frows),
               'Ranking rules, tie tolerance: top-1 flip of the reported prediction, %, when a tie is declared within t',
-              ROLE_RULES, notes=['A unit counts as a flip when both sides report one sample and the two samples differ. The 95% intervals '
-                                 'are over targets. n = 5: per target, seeds 1 to 5.'],
-              colspec='lr' + 'l' * len(ts))
+              ROLE_RULES, notes=['A unit with a tie on either side counts as no top-1 flip. With $n = 5$ seeds, a unit is a target with '
+                                 'seeds 1 to 5.'],
+              colspec='lr' + 'l' * len(ts), tex_df=italic_symbols(pd.DataFrame(frows)))
   write_table(out, 'TS_rules_tieshare', pd.DataFrame(srows2),
               'Ranking rules, tie tolerance: % of units with a tie declared on either side / % of units whose reported '
-              'sets are disjoint (conflict)', ROLE_RULES, colspec='lr' + 'r' * len(ts))
+              'sets are disjoint (conflict)', ROLE_RULES, colspec='lr' + 'r' * len(ts),
+              tex_df=italic_symbols(pd.DataFrame(srows2)))
 
   # supplementary: rounded score
   rrows = []
@@ -4154,7 +6259,7 @@ def table_rules(out, sc, tt, rd, model, cost):
                                                                metric='flip_success'))})
   write_table(out, 'TS_rules_rounded', pd.DataFrame(rrows),
               'Ranking rules: top-1 flip, %, ranking by the full-precision score and by the two-decimal score (ties to '
-              'the lowest seed and sample)', ROLE_RULES, colspec='lrlllll')
+              'the lowest seed and sample)', ROLE_RULES, colspec='lrlllll', tex_df=italic_symbols(pd.DataFrame(rrows)))
 
   # supplementary: models (exploratory)
   mrows = []
@@ -4165,11 +6270,12 @@ def table_rules(out, sc, tt, rd, model, cost):
     mrows.append({'Contrast': r.contrast, 'n': int(r.n), 'Units': int(r.units),
                   'Observed': f'{pc(r.observed_flip_rate)} [{pc(r.observed_ci_low)}, {pc(r.observed_ci_high)}]',
                   'Resampling model': f'{pc(r.resampling_model)} [{pc(r.resampling_ci_low)}, {pc(r.resampling_ci_high)}]',
-                  'Two-sample model': f'{pc(r.two_sample_model)} [{pc(r.two_sample_ci_low)}, {pc(r.two_sample_ci_high)}]'})
+                  'Simple model': f'{pc(r.two_sample_model)} [{pc(r.two_sample_ci_low)}, {pc(r.two_sample_ci_high)}]'})
   write_table(out, 'TS_rules_model', pd.DataFrame(mrows),
-              'Exploratory: observed top-1 flip rate, %, against the resampling model, which adds the five score '
-              'shifts of another target\'s seed together, and the two-sample model of the supplement\'s perturbation figure', ROLE_RULES,
-              colspec='lrrlll')
+              'Exploratory: observed top-1 flip rate, %, against the resampling model (another target\'s score '
+              'shifts added to the scores sample by sample and averaged over the other targets) and the two-sample '
+              'model of the supplement\'s perturbation figure', ROLE_RULES,
+              colspec='lrrlll', tex_df=italic_symbols(pd.DataFrame(mrows)))
   NOTES.append(f'Ranking rules, models: two-sample model at or below the observed rate in {below} of {len(model)} '
                f'rows; resampling model at or above it in {above} of {len(model)}.')
   return {'w': w, 'below': int(below), 'above': int(above), 'rows': len(model)}
@@ -4226,21 +6332,16 @@ def table_campaign_sim(out, camp, refs, main_dir=None):
         rr = rr[rr.source == src]
       if stat == 'changed' and unit == 'a' and main_dir is not None:
         cells = [same_or_registered(x, registered_top1(main_dir, x.source, x.contrast)) for x in rr.itertuples()]
-        row['Rerun'] = '; '.join(f'{rerun_name(x.contrast)} {fmt(y)}' for x, y in zip(rr.itertuples(), cells))
+        row['Recompile'] = '; '.join(f'{rerun_name(x.contrast)} {fmt(y)}' for x, y in zip(rr.itertuples(), cells))
       else:
-        row['Rerun'] = '; '.join(f'{rerun_name(x.contrast)} {fmt(x)}' for x in rr.itertuples())
+        row['Recompile'] = '; '.join(f'{rerun_name(x.contrast)} {fmt(x)}' for x in rr.itertuples())
       rows.append(row)
     write_table(out, name, pd.DataFrame(rows),
                 f'Campaign simulation: {title}, when a share s of jobs runs on the other device', ROLE_CAMP,
-                notes=['Policy: home device → other device. s: share of jobs sent to the other device (an assumption). Job: a prediction, or a target with all its seeds. Study: the '
-                       'study whose predictions are used (main study 60 targets; FU11 72 targets). Rerun: the same campaign '
-                       'rerun on the home device, named in the cell, in a second compilation (for policy 4 also on the L4). '
-                       'Point estimates: '
-                       'the expectation over assignments. The 95% intervals are over 10000 replicates resampling targets and '
-                       'assignments. The CPU ran seeds 1 and 2 once, so policy 3 uses those seeds and has no CPU rerun.'
-                       + (' For a prediction job, a cell at s = 1 or a rerun that equals a registered flip rate gives '
-                          'the registered interval of that rate.' if stat == 'changed' else '')],
-                colspec='llllllll')
+                # ISC round 10 of 2026-12-19: the Rerun cell of policy 4 names two devices (campaign_20261110,
+                # references.csv), so the note says that each rerun is on the device the cell names
+                notes=['A job is a prediction or a whole target. Recompile gives the campaign recompiled on the device it names.'],
+                colspec='llllllll', tex_df=italic_symbols(pd.DataFrame(rows)))
 
 
 @functools.lru_cache(maxsize=400000)
@@ -4442,9 +6543,11 @@ ESTIMATED = [('main', lambda v: v.kind == 'main'), ('pilot2', lambda v: v.kind =
              ('cpu60 preempted', lambda v: (v.kind == 'outside') & v.session.str.contains('_cpu_cpu60_')),
              ('feat (FU5)', lambda v: v.kind == 'feat'), ('failed setup with a VM', lambda v: v.kind == 'attempt')]
 LEDGER_COST = {'recorded total': 685.82, 'estimated total': 653.79, 'campaign total': 1339.61}
+# ISC version of 2026-12-08 (item S106; verification of R8-02): the H100's VM hours are 16.2506 h, so 16.3 (16.2 was
+# a double rounding); paper/research/ledger/campaign_scale.md still prints 16.2
 LEDGER_DEVICE = {'TPU v5 lite': (3193, 15960, 128.4, 137.8, 198.94), 'TPU v6 lite': (3064, 15315, 108.8, 113.2, 229.32),
                  'NVIDIA L4': (5480, 27390, 532.8, 587.2, 424.30), 'NVIDIA A100-SXM4-80GB': (1030, 5150, 39.6, 44.1, 225.14),
-                 'NVIDIA H100 80GB HBM3': (600, 3000, 14.3, 16.2, 106.25), 'cpu': (132, 660, 202.9, 214.8, 90.79)}
+                 'NVIDIA H100 80GB HBM3': (600, 3000, 14.3, 16.3, 106.25), 'cpu': (132, 660, 202.9, 214.8, 90.79)}
 
 
 def campaign_counts(out, main, procs, vm, fz, plan_lines, later=None, fz_all=None):
@@ -4513,7 +6616,9 @@ def campaign_counts(out, main, procs, vm, fz, plan_lines, later=None, fz_all=Non
     add('device', dvc, 'processes', len(p), 'runs.jsonl', led[0])
     add('device', dvc, 'samples', int(p.n_samples.sum()), 'runs.jsonl', led[1])
     add('device', dvc, 'process wall h', round(p.wall_s.sum() / 3600, 1), 'runs.jsonl', led[2])
-    add('device', dvc, 'VM h, included sessions', round(vv.vm_hours.sum(), 1), 'launcher_events.txt (with feat on cpu)',
+    # ISC version of 2026-12-08 (reading of 2026-12-06, items S106, R14-23 and R8-02): rounded half up once, as the
+    # label rows (h1): the six H100 sessions hold 16.2506 h, which round() printed as 16.2 against 16.3 by label
+    add('device', dvc, 'VM h, included sessions', float(h1(vv.vm_hours.sum())), 'launcher_events.txt (with feat on cpu)',
         led[3])
     add('device', dvc, 'list USD, estimate', round(vv.usd.sum(), 2), 'VM h x cloud/prices.csv', led[4])
     tot_vm += vv.vm_hours.sum()
@@ -4598,7 +6703,7 @@ CAMPAIGN_ORDER = ['pilot2', 'main', 'memlimit', 'ppi', 'embed', 'a100', 'cpu60',
                   'large', 'repl', 'prec5', 'pilot2, excluded']
 LABEL_STUDY = {'pilot2': 'repeated pilot (pilot decision and cross-session check)', 'main': 'main study (pre-registered)',
                'memlimit': 'memory limit (M7)', 'ppi': 'FU1', 'embed': 'FU2', 'a100': 'FU3', 'cpu60': 'FU4',
-               'feat': 'FU5 (featurization only)', 'msa': 'FU6', 'sw': 'FU7', 'seeds': 'FU8', 'h100': 'FU9',
+               'feat': 'FU5 (input preparation only)', 'msa': 'FU6', 'sw': 'FU7', 'seeds': 'FU8', 'h100': 'FU9',
                'large': 'FU10', 'repl': 'FU11', 'prec5': 'FU12'}
 PROV_NAME = {'standard': 'on demand', 'spot': 'Spot', 'flex_start': 'Flex-start'}
 # Arm of a process: (device kind, harness config) gives the base arm; follow-ups 6 to 12 add their suffix (Go, V6s, V5x,
@@ -4661,7 +6766,7 @@ def table_campaign(out, cc, procs, fz, plan_lines):
   excl = fz[fz.kind.str.startswith('pilot2, excluded')].kind
   n_int = int(excl.str.contains('interrupted').sum())
   study = dict(LABEL_STUDY, **{'pilot2, excluded': f'pilot2 launches not used ({len(excl) - n_int} ran nothing, '
-                                                   f'{n_int} interrupted)'})
+                                                   f'{n_int} interrupted, its processes and VM h not counted)'})
   vm_sum = 0.0
   for k in CAMPAIGN_ORDER:
     q = lambda name: v['label', k, name]   # noqa: E731
@@ -4705,7 +6810,7 @@ def table_campaign(out, cc, procs, fz, plan_lines):
       usd=f'{float(v["cost", "all", "campaign total through Follow-up 12, recorded plus estimated"]):.2f}')
   df = pd.DataFrame(rows)
   heads = {'by label': 'By label', 'by device': 'By device (study processes)', 'total': 'Total',
-           'cost': 'Cost: list prices, not a bill; disks, storage and network excluded'}
+           'cost': 'Cost: list prices, not a bill, with disks, storage, and network excluded'}
   trows = []
   for g, d in df.groupby('group', sort=False):
     trows.append({'scope': '\\GROUP ' + heads[g]})
@@ -4713,18 +6818,17 @@ def table_campaign(out, cc, procs, fz, plan_lines):
   tdf = pd.DataFrame(trows).fillna('')
   write_table(out, 'TS_campaign', df, 'The campaign by label and by device: sessions, processes, samples, exit codes, '
               'process and VM hours; and its cost at list prices (recorded items with the dates of their plan rows, '
-              'estimated items, total)', ROLE_CAMPAIGN, colspec='lp{5.0cm}rrrrrrrr', tex_df=tdf,
-              notes=['Sessions by label: sessions of the final freeze, for the main study and for FU1 to FU12 (the processes of FU13 to '
-                     'FU21 and the 58 processes of the memory-limit and warm-cost measurements on the A100, on the H100, and on the L4 '
-                     'Triton are given in the text); by device: sessions with a process on that '
-                     'device. Process wall h: wall_seconds of runs.jsonl, including featurization and compilation. VM h: '
-                     'launcher records, VM running to deleted; device rows include FU5 on the CPU row. OOM stops: the '
-                     'planned stops of the memory-limit measurement. Recorded: spend written in the plan rows from the '
-                     'session records (VM running to deleted, list prices, interrupted VMs included). Estimated, not '
-                     'recorded as spend: VM h times cloud/prices.csv for the session\'s platform, machine type, '
-                     'provisioning and region (europe-west4 where a region has no price). List prices, not a bill; '
-                     'disks, storage and network excluded, as are sessions without a launcher record (pilot 1, '
-                     'engineering), the release VM and the on-premise hosts.'])
+              # ISC round 10 of 2026-12-19: the description column is ragged right, as in TS_fu23 and
+              # TS_provisioning, and the note spells out the OOM stops of the header
+              'estimated items, total)', ROLE_CAMPAIGN, colspec='l>{\\raggedright\\arraybackslash}p{5.0cm}rrrrrrrr',
+              tex_df=tdf,
+              notes=['VM h covers VM start to deletion, and estimated cost prices VM h at list price. '
+                     'Process wall h includes input preparation and compilation. OOM means out-of-memory. '
+                     # ISC round 13 of 2026-12-19 (note 15 of Lorenzo): the list USD cells of the count rows and the
+                     # count cells of the cost rows are empty because the other block gives them, so the sentence
+                     # names the block and not "do not apply"; these cells are empty in both versions of EMPTY_CELL;
+                     # the note has 43 words
+                     + "Empty cells lie outside their block's scope."])
   return df
 
 
@@ -4803,10 +6907,7 @@ def table_provisioning(out, procs, vm, fz):
   tdf = pd.DataFrame(trows).fillna('')
   write_table(out, 'TS_provisioning', df, 'Provisioning by arm and follow-up: sessions, processes, machine type, zones '
               'or regions, and provisioning model', ROLE_CAMPAIGN,
-              colspec='lrrp{3.0cm}p{5.5cm}l', tex_df=tdf,
-              notes=['Session records of the final freeze: machine type and zone per process (session.json), '
-                     'provisioning model per session (launch_record.txt). Regions with the zone count where an arm used '
-                     'more than one region; several models: sessions per model in launch order.'])
+              colspec='lrrp{3.0cm}p{5.5cm}l', tex_df=tdf)
   return df
 
 
@@ -5045,12 +7146,18 @@ def captions(out, d):
   # Options round of 2026-11-19 (Fig. 1 B): the legend and the axes give the markers, the band and the unit; the
   # token ranges of FU10 are in Supplementary Table S8 (the follow-ups), and a row without a band is a rate of 0
   # (Table II) or an arm that ran once (the dagger of the legend)
+  # ISC round 4 of 2026-12-09: description only, with a verb in each sentence (44 words); the band of FU4 and FU12
+  # (recompilation on the L4 in the main study, seeds 1 to 5, default precision) is stated in Results IV-D
+  # ISC round 4 of 2026-12-09 (layout E): the legend names the band (larger recompilation rate of the pair), and
+  # Results IV-D says which recompilation the FU4 and FU12 bands show, so the caption no longer describes the band
   cap['capFigForest'] = (
-      'Top-1 flips (a) and success flips (b) between pairs of platforms, with 95\\% bootstrap intervals over '
-      'targets. Bands give recompilation alone on the platform with the larger rate. For FU4 and FU12, the band is '
-      'recompilation on the L4 in the main study, which used seeds 1 to 5 and the default precision. FU is the '
-      'follow-up. In FU1, '
-      'success is a DockQ score of interface quality~\\cite{basu2016dockq,mirabello2024dockq2} of at least 0.23.')   # v2c (T6/C25)
+      # ISC round 8 of 2026-12-17: rows without a band are explained; "between platforms" is in the axis labels
+      'Panels plot top-1 flips (a) and success flips (b), with 95\\% intervals over targets. FU denotes a follow-up. '
+      'Bands at 0 are omitted. FU1 success is a DockQ score~\\cite{basu2016dockq,mirabello2024dockq2} of at least 0.23. '
+      'FU4 and FU12 bands use main-study L4 recompilation.')
+  # ISC round 4 of 2026-12-09 (P1, finding FLOW F05 on layout E): the band of FU4 and FU12 is said here again (forest_rows: their reference
+  # rows are RC(G) of the main study, seeds 1 to 5, default precision), because Results IV-D no longer explains how to
+  # read the floats; 42 words without the citation (at most 43)
   FOREST_RANGES[:] = [pc(t1.estimate.min()), pc(t1.estimate.max()), pc(sf.estimate.min()), pc(sf.estimate.max())]
   if e.pair != 'HW(G,A)':
     raise SystemExit(f'Fig. 2 caption: the supplementary table cited is follow-up 3\'s, but the exception is {e.pair}')
@@ -5064,11 +7171,8 @@ def captions(out, d):
   assert rc5 == [1.0, 1.0]
   ntg = d['ligand_targets']
   cap['capFigEcdf'] = (
-      'Cumulative distribution of the ligand RMSD between paired samples, for two pairs of platforms, for recompilation '
-      'on the L4, and for a change of seed on the v6e. Recompilation on the v5e and on the v6e is bit-identical and not '
-      'drawn. Values of 0 are drawn at $10^{-4}$~\\AA{}. The curves use '
-      f'{fint(qq.loc["HW(V5,V6)", "n"], True)} sample pairs on {ntg} targets, and '
-      f'{fint(qq.loc["SD(V6)", "n"], True)} sample pairs for the change of seed. The three glycan targets have no ligand RMSD.')
+      'The figure plots the cumulative distribution of the ligand RMSD between paired samples for two platform '
+      'pairs, recompilation on the L4, and a change of seed on the v6e. Zeros are drawn at 0.0001~\\AA{}.')
   lo = {c: pick(logit, contrast=c) for c in ('HW(V5,V6)', 'HW(V6,G)')}
   pe = {c: pick(pert, contrast=c) for c in ('HW(V5,V6)', 'HW(V6,G)')}
   top = {c: quint[(quint.contrast == c) & (quint.quintile == quint.quintile.max())].iloc[0] for c in ('HW(V5,V6)', 'HW(V6,G)')}
@@ -5080,10 +7184,12 @@ def captions(out, d):
 
   def dm(r):
     return f'{r.delta_over_mu:.2f} [{r.ratio_ci_low:.2f}, {r.ratio_ci_high:.2f}]'
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items AP19 and M55): full sentences, and "post hoc" as in the
+  # assets' role (README: exploratory, post hoc, specified after the main results were read)
   cap['capFigMargin'] = (
-      'Exploratory, specified after the main results were read. Per-seed top-1 flip rate by quintile of the first '
-      f'condition\'s ranking margin, with 95\\% bootstrap intervals over targets. Each quintile holds {nq[0]} pairs of '
-      'predictions.')
+      'This analysis is exploratory and post hoc. The figure plots the top-1 flip rate per prediction by quintile of the '
+      f'first condition\'s ranking margin, with 95\\% intervals over targets. Each quintile holds {nq[0]} pairs '
+      'of predictions. Points are offset sideways to avoid overlap.')
   pp = pert.set_index('contrast')
 
   def po(c):
@@ -5109,11 +7215,32 @@ def captions(out, d):
   five = sorted(int(n) for n in key[key.contrast.isin(['PR(V6)', 'PR(G)', 'HWh(V6,G)'])].number)
   if len(five) != 3 or set(key.n_seed_pairs) != {300}:
     raise SystemExit('Fig. 3 caption: not every point uses seeds 1 to 5 any more')
-  cap['capFigPerturbation'] = (
-      'Exploratory. Top-1 flip rate of nine contrasts against the median shift in ranking score, divided by the median '
-      f'top-two margin. The dashed line is a two-sample model. All points use seeds 1 to 5, and points {five[0]}, {five[1]}, '
-      f'and {five[2]} take seeds 3 to 5 from Follow-up 12. Bars are 95\\% bootstrap intervals over targets.')
-  cap['capFigPerturbationApp'] = cap['capFigPerturbation']
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items AP19, M55, and AP10): full sentences, "post hoc", and the
+  # model named as each document names it: the main text's "simple model" (Section IV-C) in the appendix, the
+  # supplement's two-sample model of Analysis (c) in the supplement; the legend says "Simple model"
+  pert_text = ('The figure plots the top-1 flip rate of nine contrasts against the median difference in ranking score, '
+               'divided by the median ranking margin. ')
+  pert_end = (f'All points use seeds 1 to 5, and points {five[0]}, {five[1]}, and {five[2]} take seeds 3 to 5 from '
+              'Follow-up 12. Bars are 95\\% bootstrap intervals over targets.')
+  pert_open = 'This analysis is exploratory and post hoc, and we specified it after we had read the main results. '
+  # round 4 of 2026-12-09 (CAPS1, with CAPB Fig2): what is drawn only; the axes, the model, and the seeds are in
+  # the axis labels, the legend, and Analysis (c)
+  cap['capFigPerturbation'] = ('This analysis is exploratory and post hoc. Each point gives one of nine contrasts, '
+                               f'and points {five[0]}, {five[1]}, and {five[2]} take seeds 3 to 5 from Follow-up 12. '
+                               'Bars are 95\\% intervals over targets.')
+  # ISC round 4 of 2026-12-09: the figure is in the body (Fig. 2); description and status only (41 words). The axes
+  # name the two quantities, the legend names the model, and Section IV-C describes the model
+  # second pass of the same round (35 words, the proposal of the caption reading of 2026-12-09)
+  # the decided sentence on the x axis stays while the figure is printed (45 words)
+  # ISC round 4 of 2026-12-09 (layout E): at most 43 words; the seeds of points 4, 6, and 7 (seeds 3 to 5 from
+  # Follow-up 12) stay in the supplement's caption of the same figure (capFigPerturbation)
+  # ISC round 4 of 2026-12-09 (P1, finding BEN F13 on layout E): the caption says the seeds of the nine points (all use seeds 1 to 5;
+  # assets/isc/tables/fig4_perturbation.csv, n_seed_pairs 300 each), 42 words
+  # ISC round 8 of 2026-12-17: the source of seeds 3 to 5 of three points instead of the seeds of all nine
+  # ISC round 19 of 2026-12-20: the axis is the median of the absolute score differences; "x-axis" as in the supplement
+  cap['capFigPerturbationApp'] = ('This analysis is exploratory and post hoc. The x-axis is the median absolute ranking-score '
+                                  f'difference divided by the median ranking margin. Points {five[0]}, {five[1]}, and {five[2]} '
+                                  'take seeds 3 to 5 from Follow-up 12. Bars are 95\\% intervals over targets.')
   inside = sc[(sc.ci_low >= -0.02) & (sc.ci_high <= 0.02)]
   if list(inside.n_seeds) != [2]:
     raise SystemExit(f'Fig. 5: criterion met at n = {list(inside.n_seeds)}')
@@ -5124,10 +7251,14 @@ def captions(out, d):
   # Style round of 2026-11-19: what is drawn only; the range of the estimate, the answer 2 and its instability, and
   # the resolution of one target (1.67 points) are in the text
   # Options round of 2026-11-19 (Fig. 4 B): the diamond at n = 2 and its interval are written in the figure
+  # ISC version of 2026-12-08 (reading of 2026-12-06, items AP14 and M55; R15-15, R13-19): full sentences, italic n,
+  # and the hyphen of the compound adjective
   cap['capFigSeeds'] = (
-      'Follow-up 8, outside the pre-registered study. Difference in the success rate of the overall top-ranked sample '
-      'over the first n seeds, v5e minus L4, in points, with 95\\% bootstrap intervals over '
-      f'{int(sc.n_targets.iloc[0])} targets. The band is the $\\pm$2 point criterion of Q3.')
+      # ISC round 4 of 2026-12-09 (35 words): the unit is on the y axis, and the band is labeled in the figure and
+      # defined in Methods (III-C)
+      'Follow-up 8 lies outside the pre-registered study. The figure plots the v5e minus L4 difference in the success '
+      'rate of the main output over the first $n$ seeds, with 95\\% intervals over '
+      f'{int(sc.n_targets.iloc[0])} targets.')
   SEEDS_FACTS[:] = [spc(sc.estimate.min()), spc(sc.estimate.max()), f'{one:.2f}']
   if d.get('reserve'):
     c = d['cost']
@@ -5147,8 +7278,8 @@ def captions(out, d):
     cap['capFigSize'] = (
         'Follow-up 10, outside the pre-registered study: for both primary pairs, top-1 flip minus recompilation showed no '
         'size difference detected at this sample size: large minus control, '
-        f'{tex(diff_ci(rr.loc["HW(V5,V6)"]))} points for the v5e-v6e difference beyond recompilation on the v5e and '
-        f'{tex(diff_ci(rr.loc["HW(V6,G)"]))} points for the v6e-L4 difference beyond recompilation on the v6e '
+        f'{tex(diff_ci(rr.loc["HW(V5,V6)"]))} points for the v5e-v6e rate minus recompilation on the v5e and '
+        f'{tex(diff_ci(rr.loc["HW(V6,G)"]))} points for the v6e-L4 rate minus recompilation on the v6e '
         f'(interval widths {pc(rr.loc["HW(V5,V6)"].interval_width)} and {pc(rr.loc["HW(V6,G)"].interval_width)}).')
   # numbers that left the captions on 2026-11-19 (style round) and that the text now prints; the text's % src cites
   # this file
@@ -5180,7 +7311,11 @@ def main():
   ap.add_argument('--main', default=str(base.main_checkout()))
   ap.add_argument('--out')
   ap.add_argument('--reserve', action='store_true', help='also write reserve figures R1 (cost) and R2 (size)')
+  # ISC round 13 of 2026-12-19 (note 10 of Lorenzo): the sign of the cells that do not apply, empty by default
+  ap.add_argument('--empty-cell', choices=('', 'n/a'), default=EMPTY_CELL,
+                  help='sign of a cell where the measure does not apply: empty (default) or n/a')
   args = ap.parse_args()
+  globals()['EMPTY_CELL'] = args.empty_cell
   main_dir = pathlib.Path(args.main).expanduser().resolve()
   out = pathlib.Path(args.out).expanduser() if args.out else main_dir / 'results' / 'paper_assets_isc'
   out.mkdir(parents=True, exist_ok=True)
@@ -5194,8 +7329,10 @@ def main():
            'h100': f'{AN}/h100_20261104', 'repl': f'{AN}/repl_20261106', 'prec5': f'{AN}/prec5_20261107',
            'large': f'{AN}/large_20261108'}
   samples = {k: read(main_dir, f'{v}/samples.csv') for k, v in sfold.items()}
-  has_r2 = {(k, p): bool((s[s.platform == p].repetition == 'r2').any()) for k, s in samples.items()
-            for p in s.platform.unique()}
+  # an arm has r2 when every target that it ran as r1 also ran as r2 (FU10: r2 on 20 of 68 targets on each TPU)
+  has_r2 = {(k, p): set(s[(s.platform == p) & (s.repetition == 'r1')].target)
+            <= set(s[(s.platform == p) & (s.repetition == 'r2')].target)
+            for k, s in samples.items() for p in s.platform.unique()}
   other = {'memlimit': read(main_dir, f'{AN}/memlimit_20261014/processes.csv'),
            'embed': read(main_dir, f'{AN}/embed_20261015/versus_main.csv'),
            'feat_decision': json.loads(text(main_dir, f'{AN}/feat_20261018/decision.json')),
@@ -5257,7 +7394,7 @@ def main():
     raise SystemExit('seeds answer.json changed')
   t4 = {'ppi_con': con['ppi'], 'ppi_hw': hwrc['ppi'], 'embed': read(main_dir, f'{AN}/embed_20261015/embeddings.csv'),
         'a100_hw': hwrc['a100'], 'cpu_hw': hwrc['cpu'], 'fu03_a6': read(main_dir, f'{FU03_A6}/results.csv'), 'cpu_con': con['cpu'],
-        'main_con': con['main'], 'cross_line': cross[-1],
+        'main_con': con['main'], 'main_hw': hwrc['main'], 'cross_line': cross[-1],
         'feat_decision': other['feat_decision'], 'msa_hw': hwrc['msa'],
         'msa_rule': read(main_dir, f'{AN}/msa_20261102/reading_rule.csv'),
         'sw_con': read(main_dir, f'{AN}/sw_20261102/contrasts.csv'),
@@ -5273,6 +7410,19 @@ def main():
   fu19_table(out, main_dir)
   fu20_table(out, main_dir)
   fu21_table(out, main_dir)
+  fu22_table(out, main_dir)   # paper v3: follow-ups 22 to 27, before table_followups reads their rows
+  fu23_table(out, main_dir)
+  fu24_table(out, main_dir)
+  fu25_table(out, main_dir)
+  fu26_table(out, main_dir)
+  fu27_table(out, main_dir)
+  fu28_table(out, main_dir)   # paper v3 of 2026-12-06: follow-up 28, before table_followups reads its row
+  fu29_table(out, main_dir)   # ISC round 9 of 2026-12-19: follow-ups 29 to 33, before table_followups reads their rows
+  fu30_table(out, main_dir)
+  fu31_table(out, main_dir)
+  fu32_table(out, main_dir)
+  fu33_table(out, main_dir)
+  fu22_27_runs(out, main_dir)
   table_followups(out, t4, fu12)
   table_fu03_q3_memory(out, read(main_dir, f'{AN}/a100_20261018/q3.csv'),
                       read(main_dir, f'{AN}/a100_20261018/memory.csv'))
@@ -5287,6 +7437,7 @@ def main():
   table_beyond(out, main_dir)
   table_repro(out, main_dir)
   table_e_summary(out, main_dir)
+  table_m4_m5(out, con['main'])
   table_returned(out, main_dir)
   table_rare(out, main_dir)
   table_winners(out, main_dir)
@@ -5294,6 +7445,8 @@ def main():
   table_pb_flips(out, main_dir)
   table_best25(out, main_dir)
   table_gtat(out, main_dir)
+  table_detpairs(out, main_dir)
+  table_pilot_decision(out, main_dir)     # ISC round 20 of 2026-12-20: inputs of the pilot decision
   table_mainout(out, main_dir)
   table_ties11(out, main_dir)
   if fu13:

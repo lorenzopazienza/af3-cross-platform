@@ -245,7 +245,7 @@ device,NVIDIA A100-SXM4-80GB,regions,"europe-west4, us-central1",session.json ho
 device,NVIDIA H100 80GB HBM3,processes,600,runs.jsonl,600,yes
 device,NVIDIA H100 80GB HBM3,samples,3000,runs.jsonl,3000,yes
 device,NVIDIA H100 80GB HBM3,process wall h,14.3,runs.jsonl,14.3,yes
-device,NVIDIA H100 80GB HBM3,"VM h, included sessions",16.2,launcher_events.txt (with feat on cpu),16.2,yes
+device,NVIDIA H100 80GB HBM3,"VM h, included sessions",16.3,launcher_events.txt (with feat on cpu),16.3,yes
 device,NVIDIA H100 80GB HBM3,"list USD, estimate",106.25,VM h x cloud/prices.csv,106.25,yes
 device,NVIDIA H100 80GB HBM3,machine types,a3-highgpu-1g,session.json host,,
 device,NVIDIA H100 80GB HBM3,zones,2,session.json host,,

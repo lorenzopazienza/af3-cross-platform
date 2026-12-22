@@ -21,7 +21,7 @@ v6e highest & 1 & 20 & ct6e-standard-1t & europe-west4-a & Flex-start \\
 L4 & 2 & 50 & g2-standard-8 & europe-west3, us-central1 (2 zones) & on demand \\
 L4 deterministic & 2 & 50 & g2-standard-8 & europe-west1, us-east4 (2 zones) & on demand \\
 L4 highest & 2 & 20 & g2-standard-8 & europe-west1, us-central1 (2 zones) & on demand \\
-CPU & 4 & 12 & n2-highmem-16 & europe-west4-a & on demand \\
+Xeon & 4 & 12 & n2-highmem-16 & europe-west4-a & on demand \\
 \multicolumn{6}{@{}l}{\emph{main: main study (pre-registered)}} \\*
 v5e & 4 & 610 & n2d-48-24-v5lite-tpu & europe-west4-b & on demand \\
 v6e & 3 & 610 & ct6e-standard-1t & europe-west4-a & on demand \\
@@ -30,7 +30,7 @@ L4 & 14 & 610 & g2-standard-8 & europe-west2, europe-west6, us-central1, us-east
 L4 Triton & 7 & 300 & g2-standard-8 & europe-west6, us-central1, us-east4, us-west1, us-west4 (6 zones) & on demand \\
 L4 deterministic & 16 & 610 & g2-standard-8 & europe-west2, europe-west3, europe-west6, us-central1, us-east4, us-west1, us-west4 (10 zones) & on demand \\
 L4 highest & 3 & 120 & g2-standard-8 & us-central1, us-east4 (2 zones) & on demand \\
-CPU & 5 & 12 & n2-highmem-16 & europe-west4-a & on demand \\
+Xeon & 5 & 12 & n2-highmem-16 & europe-west4-a & on demand \\
 \multicolumn{6}{@{}l}{\emph{memlimit: memory limit (M7)}} \\*
 v5e & 1 & 3 & n2d-48-24-v5lite-tpu & europe-west4-b & on demand \\
 v6e & 1 & 4 & ct6e-standard-1t & europe-west4-a & on demand \\
@@ -50,8 +50,8 @@ A100 & 7 & 610 & a2-ultragpu-1g & europe-west4, us-central1 (3 zones) & on deman
 A100 Triton & 3 & 300 & a2-ultragpu-1g & us-central1-c & on demand \\
 A100 highest & 2 & 120 & a2-ultragpu-1g & us-central1-c & on demand \\
 \multicolumn{6}{@{}l}{\emph{cpu60: FU4}} \\*
-CPU & 54 & 108 & n2-highmem-16 & europe-west4-a & Spot \\
-\multicolumn{6}{@{}l}{\emph{feat: FU5 (featurization only)}} \\*
+Xeon & 54 & 108 & n2-highmem-16 & europe-west4-a & Spot \\
+\multicolumn{6}{@{}l}{\emph{feat: FU5 (input preparation only)}} \\*
 hosts & 4 & 0 & c2-standard-8, c3d-standard-30, n2-highmem-16, n2d-standard-32 & europe-west4-a & Spot \\
 \multicolumn{6}{@{}l}{\emph{msa: FU6}} \\*
 v5e official & 3 & 310 & n2d-48-24-v5lite-tpu & europe-west4-b & on demand \\

@@ -1,0 +1,7 @@
+Arm,Largest completed (tokens),Stopping size (tokens),Memory in the error (GiB),Compiled peak + arguments at largest completed (GiB),Device limit (GiB),Wall at largest completed (s),USD per structure at largest completed,bfloat16 largest completed (tokens),bfloat16 stopping size (tokens)
+v5e float32,1536,2048,24.24 required,15.35,15.75,797,0.345,1536,2048
+v6e float32,2048,2560,36.21 required,25.34,31.24,893,0.736,2048,2560
+L4 float32,2048,2560,allocation of 25.15 failed,18.89,20.93,6133,1.449,2560,3072
+L4 Triton float32,2048,2560,allocation of 22.70 failed,18.79,20.93,4162,0.987,2560,3072
+A100 float32,4096,4608,allocation of 83.33 failed,61.21,75.29,11284,17.351,5120,not reached
+H100 float32,4096,4608,allocation of 83.33 failed,61.21,75.22,5784,17.639,5120,not reached

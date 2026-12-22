@@ -1,0 +1,9 @@
+Contrast,Top-1 flip,Reading
+v6e float32 vs L4 Triton float32 (primary),"1.0 [0.0, 2.3]",agree
+L4 Triton float32 vs A100 float32 (secondary),"0.3 [0.0, 1.0]",agree
+L4 Triton float32 vs H100 float32 (secondary),"0.7 [0.0, 1.7]",agree
+v5e float32 vs L4 Triton float32 (secondary),"1.7 [0.3, 3.3]",agree
+L4 float32 vs L4 Triton float32 (Triton vs xla attention),"0.7 [0.0, 1.7]",agree
+v6e float32 vs L4 Triton float32 minus v6e vs L4 Triton (points),"-21.3 [-26.0, -16.7]",descriptive
+L4 Triton vs L4 Triton float32,"18.0 [13.7, 22.3]",descriptive
+"Recompile, L4 Triton float32, 10 pilot targets (new VM)",0 of 50 (bound 25.9%),descriptive

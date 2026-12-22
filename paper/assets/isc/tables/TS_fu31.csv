@@ -1,0 +1,7 @@
+Arm and cache,First run compiled (2a),Warm rerun loaded (2b),Identical to the first run,"Compile, warm / first (s)","Wall, warm / first (s)",Reading
+"L4, option alone",10 of 10,0 of 10,not read,59.0 / 63.1,220.4 / 224.2,the option alone does not load the executable the fresh run saved
+"L4 deterministic, option alone",10 of 10,0 of 10,not read,77.0 / 76.8,241.7 / 241.3,the option alone does not load the executable the fresh run saved
+"L4, writing VM",10 of 10,10 of 10,10 of 10,7.1 / 63.6,167.7 / 224.0,none (main-study design)
+"L4, reading VM",10 of 10 (writing VM),10 of 10,10 of 10,7.1 / 63.6,167.5 / 224.0,a cache shared between VMs loads
+"L4 deterministic, writing VM",10 of 10,10 of 10,10 of 10,7.1 / 76.7,172.1 / 242.4,none (main-study design)
+"L4 deterministic, reading VM",10 of 10 (writing VM),10 of 10,10 of 10,7.1 / 76.7,172.7 / 242.4,a cache shared between VMs loads

@@ -1,0 +1,13 @@
+Flag,Contrast,Line,Top-1 flip,Success flip,Flips that matter
+with the flag,H100 deterministic vs A100 deterministic,rate (%),"20.0 [8.0, 32.0]","6.0 [0.0, 14.0]","4.0 [0.0, 12.0]"
+with the flag,H100 deterministic vs A100 deterministic,events (targets),10 (6),3 (2),2 (1)
+with the flag,L4 deterministic vs A100 deterministic,rate (%),"6.0 [0.0, 12.0]",0 of 50 (bound 25.9%),0 of 50 (bound 25.9%)
+with the flag,L4 deterministic vs A100 deterministic,events (targets),3 (3),0 (0),0 (0)
+with the flag,L4 deterministic vs H100 deterministic,rate (%),"22.0 [10.0, 36.0]","6.0 [0.0, 14.0]","4.0 [0.0, 12.0]"
+with the flag,L4 deterministic vs H100 deterministic,events (targets),11 (6),3 (2),2 (1)
+default,H100 vs A100,rate (%),"16.0 [6.0, 26.0]","2.0 [0.0, 6.0]","2.0 [0.0, 6.0]"
+default,H100 vs A100,events (targets),8 (6),1 (1),1 (1)
+default,L4 vs A100,rate (%),"14.0 [4.0, 26.0]","2.0 [0.0, 6.0]",0 of 50 (bound 25.9%)
+default,L4 vs A100,events (targets),7 (5),1 (1),0 (0)
+default,L4 vs H100,rate (%),"16.0 [6.0, 26.0]","4.0 [0.0, 10.0]","2.0 [0.0, 6.0]"
+default,L4 vs H100,events (targets),8 (6),2 (2),1 (1)
