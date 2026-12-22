@@ -952,9 +952,12 @@ def test_fu28_tables(run):
   # 8 December 2026 and the placeholders of part B stay in the text of the two supplement sections
   n22 = (run / 'tables' / 'TS_fu22_note.tex').read_text()
   assert 'placeholder' not in note and 'placeholder' not in n22 and 'December' not in note + n22
-  sup = (REPO / 'paper' / 'sections' / 'supplement_body.tex').read_text()
-  # ISC round 7 of 2026-12-12: no placeholder of part B is left, and the A100 results are in the text
-  assert '\\placeholder{' not in sup and 'Python install of the day' in sup
+  # ISC round 7 of 2026-12-12: no placeholder of part B is left, and the A100 results are in the text. The text of the
+  # supplement is on arXiv and not in the public repository: without it, only the tables are checked
+  body = REPO / 'paper' / 'sections' / 'supplement_body.tex'
+  if body.exists():
+    sup = body.read_text()
+    assert '\\placeholder{' not in sup and 'Python install of the day' in sup
   row22 = iv[iv.iloc[:, 0] == '22'].iloc[0]
   assert row22.iloc[1] == "XLA's deterministic flag with Triton attention on the L4 and on the A100"
   assert row22.iloc[-1].endswith('; A100: recompilation bit-identical with the deterministic flag and Triton attention; '
