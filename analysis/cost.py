@@ -29,9 +29,10 @@ M6, per process:
 M7, per (platform, bucket): the compiled peak plus arguments and the
 allocator peak reservation (TPU and GPU) against the device limit, max RSS
 (all platforms, the only figure for CPU), and the largest bucket with a
-successful run per platform. Also shown: the compiled peak alone (XLA's GPU
-peak already includes the arguments, its TPU peak does not) and, for GPU,
-the allocator peak in use (the CUDA allocator reports no reservation).
+successful run per platform. Also shown: the compiled peak alone (XLA's peak
+already includes the arguments on every platform, see the row of 2026-12-22 in
+section 10 of the plan) and, for GPU, the allocator peak in use (the CUDA
+allocator reports no reservation).
 
 Outputs in --out: cost_per_process.csv, cost_summary.csv, memory.csv, prices_used.csv and report.md.
 """
@@ -210,6 +211,8 @@ def report(c, s, m, args, out):
                  f'{fmt(r.compiled_peak_gib)} | {fmt(r.compiled_peak_plus_args_gib)} | {fmt(r.alloc_peak_reserved_gib)} | '
                  f'{fmt(r.alloc_peak_in_use_gib)} | '
                  f'{fmt(r.device_limit_gib)} | {fmt(r.max_rss_gib)} | {fmt(r.largest_bucket_run_on_platform)} |')
+  # The sentence on the TPU peak below is wrong (row of 2026-12-22 in section 10 of the plan: the TPU peak includes the
+  # arguments too). It is kept so that the reports already written are reproduced byte for byte.
   lines += ['', 'Compiled peak + args is the plan\'s M7 figure. XLA reports the compiled peak differently per '
             'backend: on TPU it excludes the arguments (it is below the temporaries), on GPU it already includes '
             'them (peak = temporaries + arguments + output), so on GPU the plan\'s sum counts the arguments twice; '
