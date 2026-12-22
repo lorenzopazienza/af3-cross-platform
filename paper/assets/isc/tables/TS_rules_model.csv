@@ -1,4 +1,4 @@
-Contrast,n,Units,Observed,Resampling model,Two-sample model
+Contrast,n,Units,Observed,Resampling model,Simple model
 "HW(V5,V6)",1,300,"18.0 [14.3, 21.7]","23.2 [20.3, 26.0]","12.3 [9.7, 15.3]"
 "HW(V6,G)",1,300,"20.7 [16.3, 25.3]","27.5 [25.2, 29.6]","20.5 [17.2, 24.6]"
 "HW(V6,GT)",1,300,"22.3 [18.0, 26.7]","27.5 [25.0, 29.8]","20.9 [17.6, 24.9]"

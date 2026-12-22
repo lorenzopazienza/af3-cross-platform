@@ -55,22 +55,22 @@ H100,60,5,"HW(H,A)",,flip_top1,HW minus RC,RC(A),0.1066666666666666,0.0633333333
 H100,60,5,"HW(H,A)",,flip_success,HW,,0.02,0.0033333333333333,0.04,results/analysis/h100_20261104/contrasts.csv
 H100,60,5,"HW(H,A)",,flip_success,RC,RC(H),0.0166666666666666,0.0033333333333333,0.03,results/analysis/h100_20261104/contrasts.csv
 H100,60,5,"HW(H,A)",,flip_success,HW minus RC,RC(H),0.0033333333333333,-0.0133333333333333,0.02,results/analysis/h100_20261104/hw_minus_rc.csv
-Large,34,5,"HW(V5,V6)",,flip_top1,HW,,0.2058823529411764,0.1470588235294117,0.2647058823529412,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V5,V6)",,flip_success,HW,,0.0294117647058823,0.0058823529411764,0.0588235294117647,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V6,G)",,flip_top1,HW,,0.2529411764705882,0.1764705882352941,0.3352941176470588,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V6,G)",,flip_top1,RC,RC(G),0.1294117647058823,0.0705882352941176,0.2,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V6,G)",,flip_top1,HW minus RC,RC(G),0.1235294117647058,0.0705882352941176,0.1823529411764705,results/analysis/large_20261108/hw_minus_rc.csv
-Large,34,5,"HW(V6,G)",,flip_success,HW,,0.0529411764705882,0.0117647058823529,0.1,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V6,G)",,flip_success,RC,RC(G),0.0176470588235294,0.0,0.0470588235294117,results/analysis/large_20261108/contrasts.csv
-Large,34,5,"HW(V6,G)",,flip_success,HW minus RC,RC(G),0.0352941176470588,0.0058823529411764,0.0823529411764705,results/analysis/large_20261108/hw_minus_rc.csv
-Size control,34,5,"HW(V5,V6)",,flip_top1,HW,,0.2235294117647059,0.1647058823529411,0.288235294117647,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V5,V6)",,flip_success,HW,,0.0117647058823529,0.0,0.0352941176470588,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V6,G)",,flip_top1,HW,,0.2235294117647059,0.1647058823529411,0.288235294117647,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V6,G)",,flip_top1,RC,RC(G),0.0588235294117647,0.0235294117647058,0.1,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V6,G)",,flip_top1,HW minus RC,RC(G),0.1647058823529412,0.1058823529411764,0.2235294117647059,results/analysis/large_20261108/hw_minus_rc.csv
-Size control,34,5,"HW(V6,G)",,flip_success,HW,,0.0352941176470588,0.0058823529411764,0.0764705882352941,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V6,G)",,flip_success,RC,RC(G),0.0058823529411764,0.0,0.0176470588235294,results/analysis/large_20261108/contrasts.csv
-Size control,34,5,"HW(V6,G)",,flip_success,HW minus RC,RC(G),0.0294117647058823,0.0058823529411764,0.0647058823529411,results/analysis/large_20261108/hw_minus_rc.csv
+Large,34,5,"HW(V5,V6)",†,flip_top1,HW,,0.2058823529411764,0.1470588235294117,0.2647058823529412,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V5,V6)",†,flip_success,HW,,0.0294117647058823,0.0058823529411764,0.0588235294117647,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V6,G)",†,flip_top1,HW,,0.2529411764705882,0.1764705882352941,0.3352941176470588,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V6,G)",†,flip_top1,RC,RC(G),0.1294117647058823,0.0705882352941176,0.2,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V6,G)",†,flip_top1,HW minus RC,RC(G),0.1235294117647058,0.0705882352941176,0.1823529411764705,results/analysis/large_20261108/hw_minus_rc.csv
+Large,34,5,"HW(V6,G)",†,flip_success,HW,,0.0529411764705882,0.0117647058823529,0.1,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V6,G)",†,flip_success,RC,RC(G),0.0176470588235294,0.0,0.0470588235294117,results/analysis/large_20261108/contrasts.csv
+Large,34,5,"HW(V6,G)",†,flip_success,HW minus RC,RC(G),0.0352941176470588,0.0058823529411764,0.0823529411764705,results/analysis/large_20261108/hw_minus_rc.csv
+Size control,34,5,"HW(V5,V6)",†,flip_top1,HW,,0.2235294117647059,0.1647058823529411,0.288235294117647,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V5,V6)",†,flip_success,HW,,0.0117647058823529,0.0,0.0352941176470588,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V6,G)",†,flip_top1,HW,,0.2235294117647059,0.1647058823529411,0.288235294117647,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V6,G)",†,flip_top1,RC,RC(G),0.0588235294117647,0.0235294117647058,0.1,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V6,G)",†,flip_top1,HW minus RC,RC(G),0.1647058823529412,0.1058823529411764,0.2235294117647059,results/analysis/large_20261108/hw_minus_rc.csv
+Size control,34,5,"HW(V6,G)",†,flip_success,HW,,0.0352941176470588,0.0058823529411764,0.0764705882352941,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V6,G)",†,flip_success,RC,RC(G),0.0058823529411764,0.0,0.0176470588235294,results/analysis/large_20261108/contrasts.csv
+Size control,34,5,"HW(V6,G)",†,flip_success,HW minus RC,RC(G),0.0294117647058823,0.0058823529411764,0.0647058823529411,results/analysis/large_20261108/hw_minus_rc.csv
 Replication,72,5,"HW(V5,V6)",,flip_top1,HW,,0.1833333333333333,0.1472222222222222,0.2222222222222222,results/analysis/repl_20261106/contrasts.csv
 Replication,72,5,"HW(V5,V6)",,flip_success,HW,,0.0194444444444444,0.0055555555555555,0.0361111111111111,results/analysis/repl_20261106/contrasts.csv
 Replication,72,5,"HW(V6,G)",,flip_top1,HW,,0.2194444444444444,0.1805555555555555,0.2583333333333333,results/analysis/repl_20261106/contrasts.csv

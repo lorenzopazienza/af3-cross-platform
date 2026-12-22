@@ -29,7 +29,7 @@ a100,FU3,A,7,610,a2-ultragpu-1g,"europe-west4, us-central1 (3 zones)",on demand
 a100,FU3,AT,3,300,a2-ultragpu-1g,us-central1-c,on demand
 a100,FU3,Ah,2,120,a2-ultragpu-1g,us-central1-c,on demand
 cpu60,FU4,C,54,108,n2-highmem-16,europe-west4-a,Spot
-feat,FU5 (featurization only),hosts,4,0,"c2-standard-8, c3d-standard-30, n2-highmem-16, n2d-standard-32",europe-west4-a,Spot
+feat,FU5 (input preparation only),hosts,4,0,"c2-standard-8, c3d-standard-30, n2-highmem-16, n2d-standard-32",europe-west4-a,Spot
 msa,FU6,V5o,3,310,n2d-48-24-v5lite-tpu,europe-west4-b,on demand
 msa,FU6,V6o,3,310,ct6e-standard-1t,europe-west4-a,on demand
 msa,FU6,Go,14,600,g2-standard-8,"europe-west1, europe-west6, us-central1, us-east4, us-west1, us-west4 (10 zones)",on demand

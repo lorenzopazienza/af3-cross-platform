@@ -1,0 +1,11 @@
+Contrast,Top-1 flip,Success flip,Flips that matter
+"Recompile, H100 (new VMs, Follow-up 30)","5.7 [3.3, 8.3]","0.7 [0.0, 1.7]","0.7 [0.0, 1.7]"
+"Recompile, L4 (same VM, Follow-up 17)","4.3 [2.0, 7.0]","0.7 [0.0, 1.7]","0.7 [0.0, 1.7]"
+"Recompile, H100 minus recompile, L4","+1.3 [-1.7, 4.3]","0.0 [-1.0, 1.0]","0.0 [-1.0, 1.0]"
+"H100 vs A100 minus recompile, H100","+2.7 [0.0, 5.7]","0.0 [0.0, 0.0]","0.0 [0.0, 0.0]"
+"D_T, H100 vs A100, recompile H100 measured","-8.7 [-14.7, -2.7]","-0.3 [-2.0, 1.3]","-0.3 [-1.7, 1.0]"
+\INDENT reading (descriptive),reduced,not reduced,not reduced
+"D_T, H100 vs A100, recompile H100 set to 0 (registered)","-3.0 [-8.7, 3.0]","+0.3 [-1.7, 2.3]","+0.3 [-1.3, 2.0]"
+"\INDENT reading (registered, stands)",not reduced,not reduced,not reduced
+"New VM minus same VM, L4","-1.7 [-4.7, 1.3]","-0.3 [-1.7, 1.0]","-0.3 [-1.7, 1.0]"
+"New VM minus same VM, A100","-1.3 [-5.0, 2.0]","-0.7 [-1.7, 0.0]","-0.3 [-1.0, 0.0]"

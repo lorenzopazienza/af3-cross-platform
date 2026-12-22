@@ -1,0 +1,10 @@
+Contrast,Top-1 flip,Success flip,Flips that matter
+"Recompile, v6e highest (new VM)",0 of 300 (bound 4.9%),0 of 300 (bound 4.9%),0 of 300 (bound 4.9%)
+"Recompile, L4 highest (new VM)","6.7 [3.3, 10.3]","1.0 [0.0, 2.7]","1.0 [0.0, 2.7]"
+v6e highest vs L4 highest minus recompile v6e highest,"+20.7 [16.0, 25.7]","+2.3 [0.7, 4.3]","+2.0 [0.7, 3.7]"
+\INDENT reading,platform,platform,platform
+v6e highest vs L4 highest minus recompile L4 highest,"+14.0 [8.7, 19.3]","+1.3 [-0.3, 3.3]","+1.0 [-0.3, 2.7]"
+\INDENT reading,platform,default precision,default precision
+v6e highest vs L4 highest minus recompile v6e (registered),"+20.7 [16.0, 25.7]","+2.3 [0.7, 4.3]","+2.0 [0.7, 3.7]"
+v6e highest vs L4 highest minus recompile L4 (registered),"+13.3 [9.3, 17.3]","+0.7 [-1.3, 3.0]","+1.0 [-0.3, 2.7]"
+"Recompile, L4 highest minus recompile, L4","-0.7 [-4.3, 3.3]","-0.7 [-2.0, 0.7]","0.0 [-1.0, 1.0]"

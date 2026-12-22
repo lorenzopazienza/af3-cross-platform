@@ -1,0 +1,26 @@
+Group,Contrast,"Comparisons, no top-1 flip","Median, no top-1 flip","Minimum, no top-1 flip","Maximum, no top-1 flip","Comparisons, top-1 flip","Median, top-1 flip","Minimum, top-1 flip","Maximum, top-1 flip"
+Recompilation alone,"Recompile, v5e",20,0.00147,0.000368,0.0134,0,,,
+Recompilation alone,"Recompile, v6e",20,0.00206,0.000124,0.0109,0,,,
+Recompilation alone,"Recompile, L4",18,0.00125,0.0000848,0.00584,2,0.000322,0.0000110,0.000633
+Recompilation alone,"Recompile, L4 deterministic",20,0.00160,0.0000900,0.00863,0,,,
+Primary pairs,v5e vs v6e,18,0.00143,0.000439,0.0109,2,0.000207,0.000124,0.000290
+Primary pairs,v6e vs L4,16,0.00153,0.000439,0.00475,4,0.000203,0.0000848,0.00228
+Primary pairs,L4 vs Xeon,11,0.00140,0.000499,0.00497,1,0.000116,0.000116,0.000116
+Secondary pairs,v5e vs L4,17,0.00124,0.0000848,0.00497,3,0.000368,0.000116,0.00228
+Secondary pairs,v5e vs Xeon,12,0.00132,0.000517,0.00514,0,,,
+Secondary pairs,v6e vs Xeon,12,0.00159,0.000439,0.00447,0,,,
+Secondary pairs,v6e vs L4 deterministic,16,0.00173,0.000439,0.00469,4,0.000275,0.0000900,0.00218
+Secondary pairs,L4 deterministic vs Xeon,11,0.00179,0.000513,0.00514,1,0.000260,0.000260,0.000260
+Highest-precision contrasts,v6e highest vs L4 highest,17,0.00170,0.0000394,0.00586,3,0.000521,0.000248,0.00162
+Highest-precision contrasts,L4 highest vs Xeon,11,0.00174,0.000295,0.00514,1,0.000521,0.000521,0.000521
+Precision and deterministic flag,"Precision, v6e",17,0.00170,0.000248,0.00586,3,0.000789,0.000124,0.00214
+Precision and deterministic flag,"Precision, L4",17,0.00134,0.0000394,0.00497,3,0.000633,0.000116,0.00162
+Precision and deterministic flag,"Deterministic flag, L4",19,0.00126,0.0000848,0.00584,1,0.000116,0.000116,0.000116
+"Warm reruns, seed 1 only","Warm rerun, v5e",10,0.00139,0.000368,0.0131,0,,,
+"Warm reruns, seed 1 only","Warm rerun, v6e",10,0.00138,0.000124,0.0109,0,,,
+"Warm reruns, seed 1 only","Warm rerun, L4",10,0.00125,0.0000848,0.00584,0,,,
+"Warm reruns, seed 1 only","Warm rerun, L4 deterministic",10,0.00138,0.0000900,0.00863,0,,,
+Seed 1 against seed 2,"Seeds, v5e",1,0.000871,0.000871,0.000871,9,0.000979,0.000368,0.0131
+Seed 1 against seed 2,"Seeds, v6e",1,0.000439,0.000439,0.000439,9,0.000906,0.000124,0.00600
+Seed 1 against seed 2,"Seeds, L4",1,0.000660,0.000660,0.000660,9,0.00104,0.0000848,0.00228
+Seed 1 against seed 2,"Seeds, Xeon",1,0.000766,0.000766,0.000766,5,0.00123,0.000672,0.00321

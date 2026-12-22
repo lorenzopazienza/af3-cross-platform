@@ -1,4 +1,4 @@
-Contrast,Changed,Median [95% CI],90th pct.,Over 2 Å,Binding mode,Validity,Main output over 2 Å,Main output max
+Contrast,Changed,Median [95% interval],90th pct.,Over 2 Å,Binding mode,Validity,Main output over 2 Å,Main output max
 v5e vs v6e,53,"0.18 [0.13, 0.22]",1.17,1 of 53,1,9 (17.0%),1 of 57,5.12 (7N4W)
 v6e vs L4,60,"0.17 [0.11, 0.23]",1.15,3 of 60,1,10 (16.7%),0 of 57,1.98 (8G6P)
 H100 vs A100,59,"0.16 [0.11, 0.23]",1.05,1 of 59,0,7 (11.9%),2 of 57,3.46 (7N4W)

@@ -69,7 +69,9 @@ def price_range(cell):
   parts = cell.split(';')
   if len(parts) > 1 and all(p.replace('.', '', 1).isdigit() for p in parts):
     v = [float(p) for p in parts]
-    return f'{min(v):.2f}--{max(v):.2f}'
+    lo, hi = f'{min(v):.2f}', f'{max(v):.2f}'
+    # ISC version of 2026-12-08: prices that round alike print once (L4 highest, 0.851;0.854, after item S5)
+    return lo if lo == hi else f'{lo}--{hi}'
   return cell
 
 

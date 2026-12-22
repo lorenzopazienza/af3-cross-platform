@@ -200,13 +200,19 @@ def t01_platforms(out, samples, prices):
     if g.empty:
       continue
     first = lambda c: ';'.join(sorted({str(v) for v in g[c].dropna().unique()}))  # noqa: E731
-    p = prices[(prices.platform == code_platform[arm]) & (prices.provisioning == 'standard')]
+    # ISC version of 2026-12-08 (ISC reading of 2026-12-06, item S5): the prices of the regions where the arm's
+    # processes ran, a region without a price read at the europe-west4 price, as table_arms of
+    # analysis/paper_assets_isc.py does (before: every price of the device, so L4 highest, which ran only in
+    # us-central1 and us-east4, also listed the europe-west4 price)
+    p = prices[(prices.platform == code_platform[arm]) & (prices.provisioning == 'standard')].set_index('region')
+    regions = sorted(set(g.zone.dropna().str.rsplit('-', n=1).str[0]))
+    applied = {float(p.usd_per_hour.get(r, p.usd_per_hour['europe-west4'])) for r in regions}
     rows.append({'arm': arm, 'device': first('device_kind'), 'machine type': first('machine_type'),
                  'config': first('config'), 'attention': first('attention'), 'matmul precision': first('matmul_precision'),
                  'jax': first('jax'), 'libtpu': first('libtpu') or '-',
                  'main processes': int(g.drop_duplicates(['session', 'run', 'target']).shape[0]),
                  **{f'{k} processes': int(v.get(arm, 0)) for k, v in counts.items()},
-                 'on-demand USD/h': ';'.join(f'{v:.3f}' for v in sorted(p.usd_per_hour.unique()))})
+                 'on-demand USD/h': ';'.join(dict.fromkeys(f'{v:.3f}' for v in sorted(applied)))})
   write_table(out, 'T01_platforms', pd.DataFrame(rows), 'Arms of the main study, the memory-limit measurement and the '
               'two follow-ups: hardware, configuration, software, AlphaFold3 processes per experiment and on-demand list '
               'price (every run on demand, official weights, the same software stack)')
