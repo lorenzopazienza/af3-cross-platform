@@ -7,7 +7,8 @@
 # One step at a time: vm_steps.sh copy | check | build
 # An incremental version (RUNBOOK.md, "Later versions") sets BATCH (for example BATCH=followups1316, or several batches
 # comma-separated, BATCH=followups1316,followups1721): the copy lists then
-# hold only that batch's sessions, and build makes only that batch's VM archives.
+# hold only that batch's sessions, and build makes only that batch's VM archives. Record R3 is one batch of its own,
+# record3 (RUNBOOK.md, Part E: BATCH=followups2228,followups2933,record3).
 # A second, separate build on the same VM (RUNBOOK.md, Part E: the XLA dumps rebuilt for their notice) sets ROOT, OUT,
 # LISTS (the folder of its sessions_release.txt and sessions_outside.txt) and ARCHIVES (the archives to build, in place
 # of the batch's), so that its copy, its check of the inputs and its archives stay apart from the batch's.
@@ -64,7 +65,9 @@ build() {
   echo "archives: $archives"
   python3 "$REPO/scripts/release/release.py" build --root "$ROOT" --repo "$REPO" --out "$OUT" --archives "$archives"
   python3 "$REPO/scripts/release/release.py" verify --out "$OUT"
-  du -sh "$OUT/R1" "$OUT/R2"
+  for r in R1 R2 R3; do
+    if [ -d "$OUT/$r" ]; then du -sh "$OUT/$r"; fi
+  done
   date -u +'%FT%TZ build: done'
 }
 

@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import pathlib
+import subprocess
 import sys
 import types
 
@@ -577,25 +578,11 @@ def test_outside_archive_holds_records_only_and_its_table(tmp_path, monkeypatch)
   assert f'{name},"{release.OUTSIDE_LABEL}","2026-11-05, Follow-up 11, Gr' in table
 
 
-def _frozen_to_be():
-  """{session: kind} of the data freeze, and before the freeze of version 3 is made, the sessions its lists hold
-  (scripts/analysis_runs/<label>/sessions.txt, read now): the freeze that the build will read."""
-  frozen = release.freeze_sessions()
-  if not FROZEN_V3:
-    for lab in release.LATER_LABELS:
-      if lab['batch'] == 'followups2228':
-        path = release.REPO / 'scripts' / 'analysis_runs' / lab['kind'] / 'sessions.txt'
-        listed = [line.split('#')[0].strip() for line in path.read_text().splitlines() if line.split('#')[0].strip()]
-        assert listed and not set(listed) & set(frozen), lab['kind']
-        frozen.update({s: lab['kind'] for s in listed})
-  return frozen
-
-
 def test_outside_mapping_covers_the_local_launcher_records():
   lau = release.REPO / 'results' / 'af3' / '.launcher'
   if not lau.is_dir() or not (release.FREEZE / 'sessions.tsv').is_file():
     pytest.skip('no local launcher records')
-  frozen = _frozen_to_be()
+  frozen = release.freeze_sessions()
   kinds = [release.classify(d.name, ['launch_record.txt'], frozen)[0] for d in lau.iterdir() if d.is_dir()]
   assert 'unmapped' not in kinds and kinds.count('outside') == 384
 
@@ -771,42 +758,95 @@ def test_plain_files_of_a_record_are_not_redacted_but_refused(tmp_path):
 
 def test_the_release_tooling_passes_its_own_guard(monkeypatch):
   monkeypatch.setattr(release, 'PLACEHOLDER', REAL_PLACEHOLDER)
-  for name in ('release.py', 'RUNBOOK.md'):
-    release.plain_guard(release.HERE / name, f'release/{name}')
-  for name in ('records/LICENCES.md', 'records/R1/README.md', 'records/R2/README.md'):
+  release.plain_guard(release.HERE / 'RUNBOOK.md', 'release/RUNBOOK.md')
+  assert not release.inspect(release.HERE / 'release.py', 'release/release.py')[2]
+  if R3_FILLED:
+    release.plain_guard(release.HERE / 'release.py', 'release/release.py')
+  else:                                       # ZENODO_IDS still holds the placeholder: release.py goes into R1 too
+    with pytest.raises(release.Refused, match=f'placeholders not filled in \\({R3_NAME}\\)'):
+      release.plain_guard(release.HERE / 'release.py', 'release/release.py')
+  for name in ('records/LICENCES.md', 'records/R1/README.md', 'records/R2/README.md', 'records/R3/README.md'):
     assert not release.inspect(release.HERE / name, 'README.md')[2], name
-    if FROZEN_V3 or not release.PLACEHOLDER.search((release.HERE / name).read_bytes()):
+    if R3_FILLED or not release.PLACEHOLDER.search((release.HERE / name).read_bytes()):
       release.plain_guard(release.HERE / name, 'README.md')
-    else:                                     # before the freeze of version 3: refused for its placeholders only
+    else:                                     # before the DOI of R3 is filled in: refused for its placeholder only
       with pytest.raises(release.Refused, match='placeholders not filled in'):
         release.plain_guard(release.HERE / name, 'README.md')
 
 
-def test_a_plain_file_with_a_placeholder_stops_sums(tmp_path, monkeypatch):
+@pytest.mark.parametrize('name', ['FREEZE_V3' + '_ID', 'R3_ZENODO' + '_ID'])
+def test_a_plain_file_with_a_placeholder_stops_sums(tmp_path, monkeypatch, name):
   monkeypatch.setattr(release, 'PLACEHOLDER', REAL_PLACEHOLDER)
-  p = _file(tmp_path, 'README.md', f'Data freeze identifier: `{V3}_ID`.\n'.encode())
-  with pytest.raises(release.Refused, match=f'placeholders not filled in \\({V3}_ID\\)'):
+  p = _file(tmp_path, 'README.md', f'The value is `{name}`.\n'.encode())
+  with pytest.raises(release.Refused, match=f'placeholders not filled in \\({name}\\)'):
     release.plain_guard(p, 'README.md')
-  _file(tmp_path, 'README.md', f'Freeze `{"0" * 64}`, the names that start with {V3} and an underscore.\n'.encode())
+  _file(tmp_path, 'README.md', f'Freeze `{"0" * 64}`, the names that start with {name[:-3]} and an underscore.\n'.encode())
   release.plain_guard(p, 'README.md')
 
 
-def test_the_placeholders_of_version_3_are_known_and_go_with_the_freeze():
-  found = {}
-  for f in V3_TEXTS:
-    found[f.name if f.parent == release.REPO else str(f.relative_to(release.HERE))] = {
-        m.decode() for m in REAL_PLACEHOLDER.findall(f.read_bytes())}
-  every = set().union(*found.values())
-  if FROZEN_V3:
-    assert not every, found
-    assert release.FREEZE_ID == release.BATCHES['followups2228']['freeze_id'] and release.CURRENT_BATCH == 'followups2228'
-    assert release.FREEZE.name == release.BATCHES['followups2228']['freeze']
+def test_the_doi_of_r3_is_the_only_placeholder_and_goes_everywhere_at_once():
+  found = {f: {m.decode() for m in REAL_PLACEHOLDER.findall(f.read_bytes())} for f in R3_TEXTS + OTHER_TEXTS}
+  if R3_FILLED:
+    assert not any(found.values()), found
+    for f in R3_TEXTS:
+      assert R3_DOI in f.read_text(), f
   else:
-    assert every <= V3_NAMES and every, found
-    assert found['CITATION.cff'] == set()
-    assert release.FREEZE_ID == release.BATCHES['followups1721']['freeze_id']   # d706dffc until the freeze is made
-    assert release.BATCHES['followups2228'] == {'freeze': None, 'freeze_id': None, 'sessions': None,
-                                                'what': 'follow-ups 22 to 28'}
+    assert REAL_ZENODO_IDS['R3'] == R3_NAME
+    assert {f for f, names in found.items() if names} == set(R3_TEXTS) and set().union(*found.values()) == {R3_NAME}
+  assert release.CURRENT_BATCH == list(release.BATCHES)[-1] == 'followups2933'
+  last = release.BATCHES[release.CURRENT_BATCH]
+  assert (release.FREEZE.name, release.FREEZE_ID, last['sessions']) == (last['freeze'], last['freeze_id'], 948)
+  # no text of the records still names an earlier freeze as the final one
+  for name in ('R1', 'R2', 'R3'):
+    assert '769 sessions' not in (release.HERE / 'records' / name / 'zenodo.json').read_text()
+
+
+def test_a_build_with_an_unfilled_doi_stops_before_any_archive(tmp_path, monkeypatch, capsys):
+  root, out = _r3_root(tmp_path, monkeypatch)
+  monkeypatch.setitem(release.ZENODO_IDS, 'R3', R3_NAME)
+  assert release.build(_args(root, out, archives=R3_THREE)) == 2
+  assert 'no Zenodo id' in capsys.readouterr().err and not (out / 'R3').exists()
+
+
+def test_the_code_copy_is_refused_with_a_placeholder(tmp_path, monkeypatch):
+  monkeypatch.setattr(release, 'PLACEHOLDER', REAL_PLACEHOLDER)
+  with pytest.raises(release.Refused, match='move the local tag'):
+    release.check_code_file(_file(tmp_path, 'f', f'DOI {"R3_ZENODO" + "_ID"}\n'.encode()), 'README.md')
+  # no other file of the repository names one: only those the DOI fills in
+  tracked = subprocess.run(['git', '-C', str(release.REPO), 'grep', '-lIE', REAL_PLACEHOLDER.pattern.decode().replace('?:', '')],
+                           capture_output=True, text=True).stdout.split()
+  assert {release.REPO / f for f in tracked} <= {*R3_TEXTS, release.HERE / 'release.py'}, tracked
+
+
+def test_every_tracked_file_can_enter_the_code_copy():
+  """check_code_file() on the files git tracks now, so that a refusal shows before the tag and not in the build."""
+  listed = subprocess.run(['git', '-C', str(release.REPO), 'ls-files', '-z'], capture_output=True, text=True)
+  names = [n for n in listed.stdout.split('\0') if n and not n.startswith(f'{release.PAPER_ASSETS[1]}/')]
+  if listed.returncode or not names:
+    pytest.skip('not a git checkout')
+  refused = []
+  for name in names:
+    try:
+      if (release.REPO / name).is_file():
+        release.check_code_file(release.REPO / name, name)
+    except release.Refused as e:
+      refused.append(str(e))
+  assert not refused
+
+
+def test_verify_refuses_a_folder_with_no_record(tmp_path):
+  assert release.verify(types.SimpleNamespace(out=str(tmp_path))) != 0
+
+
+def test_sums_stops_while_r3_has_no_id(tmp_path, monkeypatch):
+  monkeypatch.setitem(release.ZENODO_IDS, 'R3', R3_NAME)
+  _file(tmp_path / 'out' / 'R3', release.CAPTURES_ARCHIVE, b'x')
+  assert release.sums(types.SimpleNamespace(out=str(tmp_path / 'out'), previous=None)) == 2
+  with pytest.raises(release.Refused, match='no Zenodo id'):
+    release.zenodo_id('R3')
+  monkeypatch.setitem(release.ZENODO_IDS, 'R3', '99999999')
+  assert release.sums(types.SimpleNamespace(out=str(tmp_path / 'out'), previous=None)) == 0
+  assert (tmp_path / 'out' / 'zenodo_files_99999999.json').is_file()
 
 
 def test_redacted_build_records_every_class_and_verifies(tmp_path, monkeypatch):
@@ -900,31 +940,38 @@ TAG = 'zenodo-v3'      # the tag of version 3 of the records (RUNBOOK.md, Part E
 DOI_V2 = {'R1': '10.5281/zenodo.24665482', 'R2': '10.5281/zenodo.24665587'}        # version 2 of each record (2026-12-01)
 ARXIV = 'arXiv:2611.34462'
 # The OSF registrations: the project, the main study, the addenda of follow-ups 10, 11 and 13 to 21, the one addendum of
-# follow-ups 22 to 27 and that of follow-up 28.
+# follow-ups 22 to 27, that of follow-up 28, that of the new dates of part B of follow-up 22, and the one addendum of
+# follow-ups 29 to 33.
 OSF = ['https://osf.io/qtz3v', 'https://osf.io/fegsy', 'https://osf.io/nsbgp', 'https://osf.io/64bpy', 'https://osf.io/c4kh7',
        'https://osf.io/eafkx', 'https://osf.io/h9yw8', 'https://osf.io/hcxm7', 'https://osf.io/x4hry', 'https://osf.io/mq8fh',
-       'https://osf.io/4cbgf', 'https://osf.io/hjf8z', 'https://osf.io/ctv2d', 'https://osf.io/tnk2x', 'https://osf.io/qud2y']
-# Version 3: until the freeze of batch followups2228 is made and its values are filled in (RUNBOOK.md, Part E), the
-# texts of the records carry placeholders in its place (release.PLACEHOLDER). The names are joined here so that a search
-# for the placeholders finds only the texts that carry them.
-V3 = 'FREEZE_V3'
-V3_NAMES = {f'{V3}_{n}' for n in ('ID', 'SHORT', 'DIR', 'SESSIONS', 'NEW_SESSIONS', 'DAY')}
-FROZEN_V3 = release.BATCHES['followups2228']['freeze_id'] is not None
-V3_ID = release.FREEZE_ID if FROZEN_V3 else f'{V3}_ID'
-V3_SESSIONS = f"{release.BATCHES['followups2228']['sessions']} sessions" if FROZEN_V3 else f'{V3}_SESSIONS sessions'
-# The texts that carry them: the records, and the repository's README and CITATION.cff (in the code copy at the tag).
-V3_TEXTS = [release.HERE / 'records' / n for n in ('R1/README.md', 'R2/README.md', 'LICENCES.md', 'R1/zenodo.json',
-                                                   'R2/zenodo.json')] + [release.REPO / 'README.md', release.REPO / 'CITATION.cff']
+       'https://osf.io/4cbgf', 'https://osf.io/hjf8z', 'https://osf.io/ctv2d', 'https://osf.io/tnk2x', 'https://osf.io/qud2y',
+       'https://osf.io/hsxdp', 'https://osf.io/z6tmd']
+V3_ID = release.FREEZE_ID
+V3_SESSIONS = f"{release.BATCHES[release.CURRENT_BATCH]['sessions']} sessions"
+# Record R3 starts with version 3 of the other two. Until its DOI is reserved and filled in (RUNBOOK.md, Part E),
+# ZENODO_IDS and the texts that point to it carry a placeholder in its place (release.PLACEHOLDER). The name is joined
+# here so that a search for it finds only the texts that carry it.
+R3_NAME = 'R3_ZENODO' + '_ID'
+R3_FILLED = release.ZENODO_IDS['R3'].isdigit()
+R3_DOI = f"10.5281/zenodo.{release.ZENODO_IDS['R3']}"
+R3_TEXTS = [release.HERE / 'records' / n for n in ('R1/README.md', 'R2/README.md', 'R3/README.md', 'R1/zenodo.json',
+                                                   'R2/zenodo.json')] + [release.REPO / 'README.md']
+OTHER_TEXTS = [release.HERE / 'records' / 'LICENCES.md', release.HERE / 'records' / 'R3' / 'zenodo.json',
+               release.HERE / 'RUNBOOK.md', release.REPO / 'CITATION.cff']
 REAL_PLACEHOLDER = release.PLACEHOLDER
+REAL_ZENODO_IDS = dict(release.ZENODO_IDS)
 
 
 @pytest.fixture(autouse=True)
-def _record_texts_before_the_freeze_of_version_3(monkeypatch):
-  """Before the freeze of version 3, the synthetic builds copy the real record texts, which hold its placeholders: the
-  guard against them is off there, and the tests of that guard set it back (REAL_PLACEHOLDER). After the freeze, every
-  test runs with the guard."""
-  if not FROZEN_V3:
+def _record_texts_before_the_doi_of_r3(monkeypatch):
+  """Before the DOI of R3 is filled in, the synthetic builds copy the real record texts, which hold its placeholder: the
+  guard against it is off there, R3 has a made-up id, and the tests of the guard set both back (REAL_PLACEHOLDER,
+  REAL_ZENODO_IDS). Once the id is filled in, every test runs with the guard."""
+  if not R3_FILLED:
     monkeypatch.setattr(release, 'PLACEHOLDER', release.re.compile(rb'(?!)'))
+    monkeypatch.setitem(release.ZENODO_IDS, 'R3', '99999999')
+
+
 PAPER_POINTER = f'Paper: {ARXIV} (https://arxiv.org/abs/2611.34462).'
 SUPPLEMENT_SENTENCE = f"The paper's supplementary material is appended to the paper on arXiv ({ARXIV})."
 # The relations of Zenodo's deposit metadata reference (developers.zenodo.org, read on 2026-11-08); isRelatedTo is not one.
@@ -987,6 +1034,7 @@ def test_zenodo_metadata(record):
   assert links[ARXIV] == 'isSupplementTo' and m['version'] == 'v3'
   assert [r['resource_type'] for r in m['related_identifiers'] if r['identifier'] == ARXIV] == ['publication-preprint']
   assert set(links.values()) <= ZENODO_RELATIONS
+  assert links[R3_DOI] == {'R1': 'isSourceOf', 'R2': 'isSupplementedBy'}[record] and R3_DOI in m['description']
   assert '<DOI of record' not in str(m) and '&lt;DOI' not in str(m)
   assert V3_ID in m['description'] and CONCEPT_DOI[other] in m['description'] and V3_SESSIONS in m['description']
   assert f'tagged {TAG}' in m['description'] and 'version 3' in m['description'] and ARXIV in m['description']
@@ -1001,7 +1049,7 @@ def test_zenodo_metadata(record):
 def test_readme_carries_the_decisions(record):
   text = (release.HERE / 'records' / record / 'README.md').read_text()
   for needed in (V3_ID, '0009-0006-1687-0125', DOI['R1'], DOI['R2'], CONCEPT_DOI['R1'], CONCEPT_DOI['R2'],
-                 DOI_V2['R1'], DOI_V2['R2'], 'REDACTIONS.tsv', 'LICENCES.md', V3_SESSIONS, *OSF):
+                 DOI_V2['R1'], DOI_V2['R2'], R3_DOI, 'REDACTIONS.tsv', 'LICENCES.md', V3_SESSIONS, *OSF):
     assert needed in text, needed
   assert '<DOI of record' not in text
   assert PAPER_POINTER in text and f'af3-cross-platform, the repository commit tagged {TAG}.' in text
@@ -1060,6 +1108,19 @@ def test_redaction_note_names_the_class_and_never_the_user(tmp_path):
 FIRST_BUILD = {spec[1]: spec for spec in release.ARCHIVES[:len(release.FIRST_BUILD_ARCHIVES)]}
 
 
+def test_the_archives_of_versions_1_and_2_are_selected_as_they_were():
+  """Record, kinds and categories of every archive of version 2, which later versions keep byte for byte: the hash of the
+  specifications at tag zenodo-v2, without the code copy and the archives added since."""
+  new = ('followups2228', 'followups2933', release.R3_BATCH)
+  specs = [list(a) for a in release.ARCHIVES if release.BATCH_OF[a[1]] not in new and a[1] != release.CODE_ARCHIVE]
+  assert len(specs) == 57
+  assert hashlib.sha256(json.dumps(specs).encode()).hexdigest() == '0bd16910b0f1895f54d6a4d3116712cd50c9c4e99929e57ea9aa692537a73552'
+
+
+def test_the_limits_are_those_of_zenodo():
+  assert (release.ZENODO_MAX_BYTES, release.ZENODO_MAX_FILES) == (50 * 10 ** 9, 100)
+
+
 def test_first_build_archives_are_first_and_unchanged():
   assert len(release.FIRST_BUILD_ARCHIVES) == 45
   assert release.FIRST_BUILD_ARCHIVES == [a[1] for a in release.ARCHIVES[:45]]
@@ -1112,8 +1173,9 @@ def test_later_labels_have_their_archives_and_records(tmp_path, kind):
 def test_grouped_archives_and_their_contents(tmp_path):
   specs = {a[1]: a for a in release.ARCHIVES}
   assert specs['af3_memlimit_ah_warm_th.tar.gz'][2] == ['memlimit_ah', 'warm_th']
-  assert 'af3_fu13_captures.tar.gz' not in specs                      # left out (decision of 2026-11-17)
-  assert not [a for a in release.ARCHIVES if a[2] != 'repo' and 'captures' in a[3]] and 'captures' in release.LEFT_OUT
+  # the captures were left out of R2 (decision of 2026-11-17) and are in R3 (decision of 2026-12-22), alone in their archive
+  assert [a for a in release.ARCHIVES if a[2] != 'repo' and 'captures' in a[3]] == [
+      ('R3', 'af3_fu13_captures.tar.gz', ['fu13'], ['captures'])] and 'captures' not in release.LEFT_OUT
   assert specs['hlo_xla_dumps.tar.gz'][2:] == (['hlo'], ['xla_dump']) and specs['hlo_xla_dumps.tar.gz'][0] == release.HLO_DUMPS_RECORD
   root = tmp_path / 'af3'
   _old_session(root, 'S_hlo')
@@ -1124,8 +1186,9 @@ def test_grouped_archives_and_their_contents(tmp_path):
   dumps = [m for m, _ in release.members(specs['hlo_xla_dumps.tar.gz'], root, tmp_path, None, kinds_of, {})]
   assert dumps == ['af3/S_hlo/run1/T1/xla_dump/module_0001.jit_apply_fn.after_codegen.txt']
   for spec in release.ARCHIVES:
-    if spec[2] != 'repo':
-      assert not [m for m, _ in release.members(spec, root, tmp_path, None, kinds_of, {}) if '_capture' in m], spec[1]
+    if spec[2] not in ('repo', 'git'):
+      got = [m for m, _ in release.members(spec, root, tmp_path, None, kinds_of, {}) if '_capture' in m]
+      assert got == (['af3/S_fu13/run1/T1/fu13_capture_seed-1.npz'] if spec[1] == release.CAPTURES_ARCHIVE else []), spec[1]
   recs = [m for m, _ in release.members(specs['session_records_followups1316.tar.gz'], root, tmp_path, None, kinds_of, {})]
   assert not [m for m in recs if '/xla_dump/' in m or m.endswith('.npz')]
 
@@ -1167,7 +1230,7 @@ def test_later_mapping_covers_the_local_launcher_records():
   lau = release.REPO / 'results' / 'af3' / '.launcher'
   if not lau.is_dir() or not (release.FREEZE / 'sessions.tsv').is_file():
     pytest.skip('no local launcher records')
-  frozen = _frozen_to_be()
+  frozen = release.freeze_sessions()
   dirs = [d.name for d in lau.iterdir() if d.is_dir()]
   kinds = [release.classify(d, ['launch_record.txt'], frozen)[0] for d in dirs]
   assert 'unmapped' not in kinds and kinds.count('outside_followups1316') == 247
@@ -1176,10 +1239,12 @@ def test_later_mapping_covers_the_local_launcher_records():
   # tdt: 238 of part A and its smoke test, and the 93 launches of part B that created no VM
   per = {}
   for d, k in zip(dirs, kinds):
-    if k == 'outside_followups2228':
+    if k in ('outside_followups2228', 'outside_followups2933'):
       lab = release.later_label(d)[0]['kind']
       per[lab] = per.get(lab, 0) + 1
-  assert per == {'tdt': 331, 'trf': 195, 'rch': 205, 'rco': 5, 'pyv': 222}
+  # follow-ups 29 to 33: 738 launcher records, 736 of them with a folder in the bucket (rows of 2026-12-18 on the freezes)
+  # and 2 whose launcher could upload nothing, the laptop being offline
+  assert per == {'tdt': 331, 'trf': 195, 'rch': 205, 'rco': 5, 'pyv': 222, 'pyh': 80, 'rcd': 1, 'cch': 6, 'f32c': 3, 'mlf': 648}
 
 
 def test_later_outside_archive_holds_records_only_and_its_table(tmp_path, monkeypatch):
@@ -1571,6 +1636,14 @@ def test_archives_of_a_batch_and_the_vm_lists(tmp_path, capsys):
   assert capsys.readouterr().out.strip().split(',') == ['outside_freeze_records_followups2228.tar.gz', 'af3_fu22_28.tar.gz']
   release.archives(types.SimpleNamespace(built_on='laptop', batch=f'followups2228,{TAG}'))
   assert capsys.readouterr().out.strip().split(',') == ['session_records_followups2228.tar.gz', release.CODE_ARCHIVE]
+  release.archives(types.SimpleNamespace(built_on='vm', batch='followups2933'))
+  assert capsys.readouterr().out.strip().split(',') == ['outside_freeze_records_followups2933.tar.gz', 'af3_fu29_33.tar.gz']
+  release.archives(types.SimpleNamespace(built_on='laptop', batch='followups2933'))
+  assert capsys.readouterr().out.strip() == 'session_records_followups2933.tar.gz'
+  release.archives(types.SimpleNamespace(built_on='vm', batch=release.R3_BATCH))
+  assert capsys.readouterr().out.strip().split(',') == [a[1] for a in release.R3_ARCHIVES]
+  release.archives(types.SimpleNamespace(built_on='laptop', batch=release.R3_BATCH))
+  assert not capsys.readouterr().out.strip()
   release.archives(types.SimpleNamespace(built_on='vm', batch='followups1316,followups1721'))
   assert capsys.readouterr().out.strip().split(',') == vm + ['outside_freeze_records_followups1721.tar.gz',
                                                              'af3_fu17_21.tar.gz', 'af3_fu17_v6fd_full_outputs.tar.gz']
@@ -1598,11 +1671,12 @@ def test_archives_of_a_batch_and_the_vm_lists(tmp_path, capsys):
 def test_the_records_stay_within_the_limits_with_the_new_archives():
   r1 = sum(1 for a in release.ARCHIVES if a[0] == 'R1')
   r2 = sum(1 for a in release.ARCHIVES if a[0] == 'R2')
-  assert (r1, r2) == ({'R2': 16, 'R1': 17}[release.HLO_DUMPS_RECORD], {'R2': 45, 'R1': 44}[release.HLO_DUMPS_RECORD])
+  assert (r1, r2) == ({'R2': 18, 'R1': 19}[release.HLO_DUMPS_RECORD], {'R2': 46, 'R1': 45}[release.HLO_DUMPS_RECORD])
   assert 2 * r1 + release.PLAIN_FILES['R1'] <= release.ZENODO_MAX_FILES and 2 * r2 + release.PLAIN_FILES['R2'] <= 100
   # version 1 had 49 and 93 files; version 2 swapped the code archive (R1) and deleted the supplement (R2), 49 and 92;
-  # version 3 adds the two R1 archives of batch followups2228 and its check-inputs report (R1), and af3_fu22_28 (R2)
-  assert 2 * r1 + release.PLAIN_FILES['R1'] == 55 and 2 * r2 + release.PLAIN_FILES['R2'] == 94
+  # version 3 adds the two R1 archives of each of the batches followups2228 and followups2933 and their check-inputs
+  # reports (R1), and af3_fu22_28 and af3_fu29_33 (R2)
+  assert 2 * r1 + release.PLAIN_FILES['R1'] == 61 and 2 * r2 + release.PLAIN_FILES['R2'] == 96
 
 
 # ---------------------------------------------------------------- version 2: the supplement leaves R2 (decision of 2026-11-27)
@@ -1613,7 +1687,7 @@ SUPP = 'Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf'   # a
 def test_the_supplement_is_a_dropped_file_and_never_kept():
   assert release.DROPPED_FILES == {'R2': (SUPP,)}
   assert not release.keepable('R2', SUPP) and not release.keepable('R1', SUPP)
-  assert release.PLAIN_FILES == {'R1': 17 + 2 * len(release.BATCHES), 'R2': 4}
+  assert release.PLAIN_FILES == {'R1': 17 + 2 * len(release.BATCHES), 'R2': 4, 'R3': 3}
   assert not hasattr(release, 'SUPPLEMENT_NAME') and not hasattr(release, 'check_supplement')
   assert release.CONTACT_FILES == {'README.md'}
 
@@ -1622,7 +1696,8 @@ def test_the_check_inputs_reports_of_every_batch_are_kept_in_r1():
   for name in ('release_inputs_check.csv', 'release_inputs_check.json', 'release_inputs_check_followups1316.csv',
                'release_inputs_check_followups1316.json', 'release_inputs_check_followups1721.csv',
                'release_inputs_check_followups1721.json', 'release_inputs_check_followups2228.csv',
-               'release_inputs_check_followups2228.json'):
+               'release_inputs_check_followups2228.json', 'release_inputs_check_followups2933.csv',
+               'release_inputs_check_followups2933.json'):
     assert release.keepable('R1', name) and not release.keepable('R2', name), name
   assert not release.keepable('R2', 'README.md') and not release.keepable('R2', 'other.pdf')
 
@@ -1789,11 +1864,11 @@ def test_fu2228_labels_share_one_archive_with_the_light_outputs_and_the_features
   assert specs['af3_fu22_28.tar.gz'][0] == 'R2' and specs['af3_fu22_28.tar.gz'][2] == list(LABELS_2228)
   for name in ('session_records_followups2228.tar.gz', 'outside_freeze_records_followups2228.tar.gz'):
     assert specs[name][0] == 'R1' and release.BATCH_OF[name] == 'followups2228'
-  assert release.BATCH_OF['af3_fu22_28.tar.gz'] == 'followups2228' and release.CURRENT_BATCH == 'followups2228'
+  assert release.BATCH_OF['af3_fu22_28.tar.gz'] == 'followups2228'
   assert release.BUILT_ON['session_records_followups2228.tar.gz'] == 'laptop'
   assert release.BUILT_ON.get('outside_freeze_records_followups2228.tar.gz', 'vm') == 'vm'
   assert release.BUILT_ON.get('af3_fu22_28.tar.gz', 'vm') == 'vm'
-  assert 'full_confidences' not in release.FU2228_OUTPUTS and 'follow-ups 22 to 28' in release.FU2228_LEFT_OUT
+  assert 'full_confidences' not in release.FU2228_OUTPUTS   # in record R3
 
 
 def test_fu2228_sessions_outside_the_freeze_map_to_their_rows():
@@ -1812,6 +1887,231 @@ def test_fu2228_sessions_outside_the_freeze_map_to_their_rows():
   assert release.classify('20261203T162304Z_l4_tdt_smoke_gtd', ['r/runs.jsonl'], {'20261203T162304Z_l4_tdt_smoke_gtd': 'tdt'})[0] == 'tdt'
 
 
+# ---------------------------------------------------------------- version 3: follow-ups 29 to 33 (batch followups2933)
+
+LABELS_2933 = ('pyh', 'rcd', 'cch', 'f32c', 'mlf')
+
+
+def test_fu2933_labels_share_one_archive_with_the_light_outputs():
+  labs = [lab for lab in release.LATER_LABELS if lab['batch'] == 'followups2933']
+  assert tuple(lab['kind'] for lab in labs) == LABELS_2933
+  for lab in labs:
+    assert lab['plans'] == (f"{lab['kind']}_",) and lab['archives'] == {'af3_fu29_33.tar.gz': ('R2', release.FU2933_OUTPUTS)}
+  assert release.FU2933_OUTPUTS == ['model_cif', 'ranking_summary', 'terms', 'af3_logs']
+  specs = {a[1]: a for a in release.ARCHIVES}
+  assert specs['af3_fu29_33.tar.gz'][0] == 'R2' and specs['af3_fu29_33.tar.gz'][2] == list(LABELS_2933)
+  for name in ('session_records_followups2933.tar.gz', 'outside_freeze_records_followups2933.tar.gz'):
+    assert specs[name][0] == 'R1' and release.BATCH_OF[name] == 'followups2933'
+  assert release.BATCH_OF['af3_fu29_33.tar.gz'] == 'followups2933'
+  assert release.BUILT_ON['session_records_followups2933.tar.gz'] == 'laptop'
+  assert release.BUILT_ON.get('af3_fu29_33.tar.gz', 'vm') == 'vm'
+
+
+def test_fu2933_sessions_outside_the_freeze_map_to_their_rows():
+  for s, row in (('20261217T235031Z_a100_pyh_smoke_adp', release.R2933_REGION),
+                 ('20261218T072055Z_a100_pyh_smoke_adp', release.R29),
+                 ('20261217T235830Z_h100_rcd_hfd_r2_02', release.R30),
+                 ('20261218T005631Z_l4_cch_gs1_01', release.R31_LAUNCH), ('20261218T070823Z_l4_cch_gs2_01', release.R31_LAUNCH),
+                 ('20261218T081851Z_l4_cch_gdb1_01', release.R31),
+                 ('20261217T235146Z_cpu_f32c_smoke_cf', release.R32), ('20261218T002724Z_cpu_f32c_cf_007', release.R32),
+                 ('20261217T235828Z_v5e_mlf_v5f_1280', release.R33), ('20261217T235848Z_l4_mlf_gf_1536', release.R33),
+                 ('20261217T235904Z_l4_mlf_gtf_1536', release.R33), ('20261218T083550Z_a100_mlf_af_3072', release.R2933_REGION)):
+    kind, reason = release.classify(s, ['launch_record.txt'], {})
+    assert kind == 'outside_followups2933' and row in reason, s
+  # arms with no session outside the freeze have no rule, and nothing maps outside the windows
+  for s in ('20261218T000000Z_h100_mlf_hf_1280', '20261218T100000Z_l4_cch_ga_01', '20261219T000000Z_a100_mlf_af_3072'):
+    assert release.classify(s, ['launch_record.txt'], {})[0] == 'unmapped', s
+
+
+def test_every_row_the_outside_rules_name_is_in_the_plan():
+  plan = (release.REPO / 'notes' / 'analysis_plan.md').read_text()
+  for row in (release.R2933_REGION, release.R2933_LAUNCH, release.R29, release.R30, release.R31_LAUNCH, release.R31,
+              release.R32, release.R33):
+    date, title = row.split(', ', 1)
+    assert f'| {date} | {title}'.replace('`', '') in plan.replace('`', ''), row
+
+
+# ---------------------------------------------------------------- record R3 (decision of 2026-12-22)
+
+def test_r3_holds_the_captures_and_one_archive_of_full_confidences_per_followup():
+  specs = [a for a in release.ARCHIVES if a[0] == 'R3']
+  assert specs == release.R3_ARCHIVES and specs[0] == ('R3', 'af3_fu13_captures.tar.gz', ['fu13'], ['captures'])
+  later = [lab['kind'] for lab in release.LATER_LABELS if lab['batch'] in ('followups1721', 'followups2228', 'followups2933')]
+  assert sorted(a[2][0] for a in specs[1:]) == sorted(set(later) - {'feh'})   # follow-up 23 ran no model
+  for record, name, kinds, cats in specs[1:]:
+    assert len(kinds) == 1 and cats == ['full_confidences'] and re.fullmatch(r'af3_fu\d\d_full_confidences\.tar\.gz', name)
+  assert {release.BATCH_OF[a[1]] for a in specs} == {release.R3_BATCH} and release.R3_BATCH not in release.BATCHES
+  assert all(release.BUILT_ON.get(a[1], 'vm') == 'vm' for a in specs)
+  assert 2 * len(specs) + release.PLAIN_FILES['R3'] == 37 <= release.ZENODO_MAX_FILES
+  assert not [a for a in release.ARCHIVES if a[0] == 'R3' and a[1] in release.REBUILT_EACH_VERSION]
+  assert set(release.RECORDS) == {'R1', 'R2', 'R3'} == set(release.PLAIN_FILES) == set(release.ZENODO_IDS)
+  assert {'captures', 'full_confidences'} <= release.UNMODIFIED_CATEGORIES
+
+
+def test_r2_and_r3_hold_every_full_confidence_of_followups_17_to_33_once():
+  """The real freeze, when this checkout has it: each full confidence file of follow-ups 17 to 33 and each capture is in
+  exactly one archive, R3 within the sizes of the plan."""
+  if not (release.FREEZE / 'bucket_objects.tsv').is_file():
+    pytest.skip('no results/freeze here')
+  frozen, odd = release.freeze_sessions(), release.unexplained_files()
+  labels = {lab['kind'] for lab in release.LATER_LABELS if lab['batch'] in ('followups1721', 'followups2228', 'followups2933')}
+  holders = [(a, release.ARCHIVE_SELECT.get(a[1], lambda s, p: True)) for a in release.ARCHIVES if a[2] not in ('repo', 'git')]
+  count, size, bad = {}, {}, []
+  objects = release.freeze_objects(str(release.FREEZE), ('full_confidences', 'captures'))
+  for (s, p), b in objects.items():
+    cat, kind = release.category(p), frozen[s]
+    if (cat == 'captures') or kind in labels:
+      where = [a for a, keep in holders if kind in a[2] and cat in a[3] and keep(s, p)]
+      if len(where) != 1 or (s, p) in odd:
+        bad.append((s, p, [a[1] for a in where]))
+        continue
+      count[where[0][1]] = count.get(where[0][1], 0) + 1
+      size[where[0][1]] = size.get(where[0][1], 0) + b
+  assert not bad, bad[:3]
+  assert count.pop('af3_fu17_v6fd_full_outputs.tar.gz') == 120      # check 5 of follow-up 17, in R2 since version 1
+  assert set(count) == {a[1] for a in release.R3_ARCHIVES} and count['af3_fu13_captures.tar.gz'] == 40
+  assert sum(count.values()) - 40 == 49158 and sum(size.values()) - size['af3_fu13_captures.tar.gz'] - 320550366 == 95861008684
+  assert size['af3_fu13_captures.tar.gz'] == 6764345632 and max(size.values()) < 18e9
+  readme = (release.HERE / 'records' / 'R3' / 'README.md').read_text()
+  for name, n in count.items():                                      # the table of R3's README
+    row = next(l for l in readme.splitlines() if l.startswith(f'| `{name}`'))
+    assert row.endswith(f'| {n:,} | {size[name] / 1e9:.2f} |'), row
+
+
+def _r3_root(tmp_path, monkeypatch, listed=None):
+  """A root with one frozen session of follow-up 13 (a capture), one of 17 and one of 33, their inputs checked, and a
+  freeze folder that lists their files (or those of listed)."""
+  root, out, freeze = tmp_path / 'af3', tmp_path / 'out', tmp_path / 'freeze'
+  kinds = {'S_l6': 'fu13', 'S_dtp': 'dtp', 'S_mlf': 'mlf'}
+  for s in kinds:
+    _old_session(root, s)
+  _file(root / 'S_l6' / 'run1' / 'T1', 'fu13_capture_seed-1.npz', b'PK\x03\x04 capture')
+  _file(root / 'S_l6' / 'run1' / 'T1' / 'af3_output' / 'T1', 'TERMS_OF_USE.md', b'# ALPHAFOLD 3 OUTPUT TERMS OF USE\n')
+  freeze.mkdir()
+  (freeze / 'sessions.tsv').write_text('session\tkind\n' + ''.join(f'{s}\t{k}\n' for s, k in kinds.items()))
+  files = {(s, str(p.relative_to(root / s))): p.stat().st_size for s in kinds for p in sorted((root / s).rglob('*')) if p.is_file()}
+  files.update(listed or {})
+  (freeze / 'bucket_objects.tsv').write_text('session\tpath\tbytes\tcrc32c\n' + ''.join(
+      f'{s}\t{p}\t{b}\tx\n' for (s, p), b in files.items() if b is not None))
+  monkeypatch.setattr(release, 'FREEZE', freeze)
+  monkeypatch.setattr(release, 'unexplained_files', lambda: {})
+  out.mkdir()
+  (out / 'inputs_check.json').write_text(json.dumps({'root': str(root.resolve()), 'status': 'pass'}))
+  release.freeze_objects.cache_clear()
+  return root, out
+
+
+R3_THREE = 'af3_fu13_captures.tar.gz,af3_fu17_full_confidences.tar.gz,af3_fu33_full_confidences.tar.gz'
+
+
+def test_r3_archives_carry_the_terms_their_manifest_and_nothing_else(tmp_path, monkeypatch):
+  import tarfile
+  root, out = _r3_root(tmp_path, monkeypatch)
+  assert release.build(_args(root, out, archives=R3_THREE)) == 0
+  assert sorted(p.name for p in (out / 'R3').iterdir()) == sorted(
+      [f'{n}{x}' for n in R3_THREE.split(',') for x in ('', '.sha256')] + ['README.md', 'LICENCES.md', 'SHA256SUMS'])
+  for name in R3_THREE.split(','):
+    with tarfile.open(out / 'R3' / name) as t:
+      names = set(t.getnames())
+    assert {'LEGALLY_BINDING_TERMS_OF_USE.txt', 'OUTPUT_TERMS_OF_USE.md'} < names
+    rest = [n for n in names if n.startswith('af3/')]
+    assert rest and all(n.endswith('.npz' if 'captures' in name else '_confidences.json') for n in rest)
+    assert not [n for n in rest if n.endswith(('_summary_confidences.json', '_data.json'))]
+    assert {l.split('  ', 1)[1] for l in (out / 'R3' / f'{name}.sha256').read_text().splitlines()} == names
+  assert release.verify(types.SimpleNamespace(out=str(out))) == 0
+  (out / 'inputs_check.json').write_text(json.dumps({'root': str(root.resolve()), 'status': 'differences'}))
+  assert release.build(_args(root, out, archives=R3_THREE)) == 2      # the inputs are checked first, as for R2
+
+
+@pytest.mark.parametrize('listed', [
+    {('S_dtp', 'run1/T1/af3_output/T1/seed-1_sample-0/T1_seed-1_sample-0_confidences.json'): 7},      # the copy missed one
+    'size', 'extra'])
+def test_an_r3_archive_that_is_not_what_the_freeze_lists_is_refused(tmp_path, monkeypatch, listed, capsys):
+  if listed == 'size':
+    listed = {('S_l6', 'run1/T1/fu13_capture_seed-1.npz'): 1}
+  elif listed == 'extra':
+    listed = {('S_l6', 'run1/T1/fu13_capture_seed-1.npz'): None}
+  root, out = _r3_root(tmp_path, monkeypatch, listed)
+  assert release.build(_args(root, out, archives=R3_THREE)) == 2
+  assert 'not the files of the freeze' in capsys.readouterr().err and not list((out / 'R3').glob('*.tar.gz'))
+
+
+def test_an_r3_archive_with_no_file_is_refused(tmp_path, monkeypatch, capsys):
+  root, out = _r3_root(tmp_path, monkeypatch)
+  assert release.build(_args(root, out, archives='af3_fu18_full_confidences.tar.gz')) == 2
+  assert 'no files in this root' in capsys.readouterr().err
+
+
+def test_r3_starts_with_this_version(tmp_path, capsys):
+  """--previous holds no R3: its files are all marked add, those of R2 are kept or replaced as before, and an R3 in
+  --previous stops it (NEW_RECORDS must then be emptied)."""
+  assert release.NEW_RECORDS == ('R3',)
+  prev = _previous(tmp_path, {'R2': {'af3_main_structures.tar.gz': b'old main'}})
+  out = tmp_path / 'out'
+  (out / 'R2').mkdir(parents=True)
+  (out / 'R3').mkdir()
+  release.write_archive(out / 'R3' / release.CAPTURES_ARCHIVE, [], [('af3/S/x', b'x')])
+  (out / 'R3' / f'{release.CAPTURES_ARCHIVE}.sha256').write_text(f'{hashlib.sha256(b"x").hexdigest()}  af3/S/x\n')
+  assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
+  rows = list(release.csv.DictReader(open(out / 'zenodo_changes_R3.csv')))
+  assert {r['action'] for r in rows} == {'add'} and all(r['md5'] and r['sha256'] for r in rows)
+  assert {r['file'] for r in rows} == {release.CAPTURES_ARCHIVE, f'{release.CAPTURES_ARCHIVE}.sha256', 'README.md',
+                                       'LICENCES.md', 'SHA256SUMS'}
+  assert release.verify(types.SimpleNamespace(out=str(out), previous=str(prev))) == 0
+  (prev / 'R3').mkdir()
+  assert release.sums(types.SimpleNamespace(out=str(out), previous=str(prev))) == 2
+  assert 'NEW_RECORDS' in capsys.readouterr().err
+
+
+def test_vm_lists_of_r3_take_only_the_sessions_that_hold_its_files(tmp_path):
+  inv = tmp_path / 'inv'
+  inv.mkdir()
+  row = lambda s, k, cap, conf: {'session': s, 'kind': k, 'captures_files': cap, 'full_confidences_files': conf}
+  release.write_csv(inv / 'sessions.csv', [row('A', 'fu13', 4, 24), row('B', 'fu13', 0, 24), row('C', 'dtp', 0, 6),
+                                           row('D', 'feh', 0, 0), row('E', 'mlf', 0, 0), row('F', 'main', 0, 6),
+                                           row('G', 'outside_followups2933', 0, 6)])
+  lists = lambda batch, d: release.vm_lists(types.SimpleNamespace(inventory=str(inv), out=str(tmp_path / d), batch=batch))
+  assert lists(release.R3_BATCH, 'r3') == 0
+  assert (tmp_path / 'r3' / 'sessions_release.txt').read_text() == 'A\nC\n'
+  assert (tmp_path / 'r3' / 'sessions_outside.txt').read_text() == ''
+  assert lists(f'followups2228,followups2933,{release.R3_BATCH}', 'all') == 0
+  assert (tmp_path / 'all' / 'sessions_release.txt').read_text() == 'A\nC\nD\nE\n'
+  assert (tmp_path / 'all' / 'sessions_outside.txt').read_text() == 'G\n'
+
+
+def test_r3_texts_carry_the_terms_the_ids_and_the_pointers():
+  readme = (release.HERE / 'records' / 'R3' / 'README.md').read_text()
+  m = json.loads((release.HERE / 'records' / 'R3' / 'zenodo.json').read_text())['metadata']
+  m2 = json.loads((release.HERE / 'records' / 'R2' / 'zenodo.json').read_text())['metadata']
+  notice = ('By using this information, you agree to AlphaFold 3 Output Terms of Use found at '
+            'https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md.')
+  head = ' '.join(readme[:readme.index('## What this record contains')].split())
+  assert notice in head and notice in m['description'] and 'Abramson, J.' in head
+  assert 'LEGALLY_BINDING_TERMS_OF_USE.txt' in head and 'WEIGHTS_TERMS_OF_USE.md' in head
+  assert 'license' not in m and m['rights'] == m2['rights'] and m['version'] == 'v1'
+  for needed in (V3_ID, R3_DOI, V3_SESSIONS, CONCEPT_DOI['R1'], CONCEPT_DOI['R2'], '49,158', *OSF):
+    assert needed in ' '.join(readme.split()), needed
+  assert f'{ARXIV}v3' in readme and PAPER_POINTER in readme and f'the repository commit tagged {TAG}' in readme
+  assert V3_ID in m['description'] and V3_SESSIONS in m['description'] and '49,158' in m['description']
+  links = {r['identifier']: r['relation'] for r in m['related_identifiers']}
+  assert links[CONCEPT_DOI['R1']] == 'isDerivedFrom' and links[CONCEPT_DOI['R2']] == 'isSupplementTo'
+  assert links[ARXIV] == 'isSupplementTo' and set(links.values()) <= ZENODO_RELATIONS and R3_DOI not in links
+  assert all(links[url] == 'isDocumentedBy' for url in OSF)
+  for text in (readme, m['description']):
+    assert ';' not in text and '\u2014' not in text and '\u2013' not in text
+  address = release.EMAIL.findall(readme.encode())
+  assert len(address) == 1 and hashlib.sha256(address[0]).hexdigest() == release.CONTACT_SHA256
+  for spec in release.R3_ARCHIVES:
+    assert f'`{spec[1]}`' in readme, spec[1]
+  licences = (release.HERE / 'records' / 'LICENCES.md').read_text()
+  assert next(l for l in licences.splitlines() if l.startswith('| R3 |')).endswith('Terms of Use, no Creative Commons |')
+
+
+def test_no_text_offers_a_released_file_on_request():
+  for f in R3_TEXTS + OTHER_TEXTS + [release.HERE / 'release.py']:
+    assert not re.search(r'\bavailable\b[^.]*\bon\s+request\b', f.read_text()), f
+
+
 def test_the_xla_dumps_notice_states_the_licences():
   flat = ' '.join(release.XLA_DUMPS_NOTICE.split())
   assert ('As released in this record, the files are AlphaFold 3 Output under the AlphaFold 3 Output Terms of Use '
@@ -1828,22 +2128,39 @@ def test_vm_steps_can_run_a_second_build_apart():
   assert 'if [ -n "$ARCHIVES" ]; then\n    archives=$ARCHIVES' in text
 
 
-def test_runbook_part_e_builds_version_3_from_the_new_freeze_and_the_tag():
+def test_runbook_part_e_builds_version_3_from_the_final_freeze_and_the_tag():
   text = (release.HERE / 'RUNBOOK.md').read_text()
   part_e = text.split('# Part E.')[1]
   flat = ' '.join(part_e.split())
-  assert 'DATE=YYYYMMDD bash scripts/freeze/reproduce_followups2228.sh 2>&1 | tee $HOME/Desktop/af3_drafts/freeze_zenodo_v3_fu22_28/freeze_out.txt' in part_e
-  assert 'applica_freeze_v3.py --freeze results/freeze/followups2228_YYYYMMDD --write' in part_e
-  assert f'git tag -a {TAG} -m ' in part_e and 'git merge --ff-only freeze-v3' in part_e
+  assert f'git tag -a {TAG} -m ' in part_e and 'git merge --ff-only release-v3' in part_e
   assert f'--code_ref {TAG} --paper_ref {TAG}' in part_e and '--previous results/release/build_20261130' in part_e
-  assert 'BATCH=followups2228 nohup bash ~/repo/scripts/release/vm_steps.sh all' in part_e
+  assert 'BATCH=followups2228,followups2933,record3 nohup bash ~/repo/scripts/release/vm_steps.sh all' in part_e
+  assert f'vm-lists --batch followups2228,followups2933,{release.R3_BATCH} --out' in part_e
   assert 'LISTS=$HOME/hlo ARCHIVES=hlo_xla_dumps.tar.gz nohup bash' in part_e
-  assert 'data/inputs data/inputs_official_data' in part_e and '--max-run-duration=8h' in part_e
+  assert 'data/inputs data/inputs_official_data' in part_e and '--max-run-duration=24h' in part_e
+  # the VM reads three files of the final freeze: its sessions, its unexplained files, and the list the R3 archives must match
+  for name in ('sessions.tsv', 'comparison.tsv', 'bucket_objects.tsv'):
+    assert f'results/freeze/{release.FREEZE.name}/{name}' in part_e, name
   assert f'git push origin {TAG}' in part_e and f'git push archive main {TAG}' in part_e
-  # the order: freeze, fill in, merge and tag, build at the tag, the VM, finish, push, Zenodo
-  steps = ['reproduce_followups2228.sh', 'applica_freeze_v3.py', 'git tag -a', 'gcloud storage ls', '--code_ref zenodo-v3',
-           'gcloud compute instances create', 'gcloud compute instances delete', 'sums --out', 'git push origin main',
-           'New version']
+  # the order: the DOI of R3, merge and tag, build at the tag, the VM, R3 sent, finish, push, Zenodo
+  steps = ['applica_doi_r3.py', 'git tag -a', 'gcloud storage ls', '--code_ref zenodo-v3 --paper_ref', 'gcloud compute instances create',
+           'upload "$R3_ID"', 'gcloud compute instances delete', 'sums --out', 'git push origin main', 'the previews of R2 and R3']
   assert [part_e.index(s) for s in steps] == sorted(part_e.index(s) for s in steps)
-  assert 'R1 55 files, R2 94 files' in flat and 'Get a DOI now!' in flat
-  assert not REAL_PLACEHOLDER.search(part_e.encode()) and 'Co-Authored' not in text
+  n = {rec: 2 * sum(a[0] == rec for a in release.ARCHIVES) + release.PLAIN_FILES[rec] for rec in release.RECORDS}
+  assert f"R1 {n['R1']} files, R2 {n['R2']} files" in flat and f"R3 {n['R3']} files" in flat and 'Get a DOI now!' in flat
+  assert 'zenodo.json "$API' not in part_e and 'never sent through this endpoint' in flat      # R3's licence is a custom one
+  assert not REAL_PLACEHOLDER.search(text.encode()) and 'Co-Authored' not in text
+  # the VM is deleted in a block of its own, after the checks, and the version 1 ids of Part B are not in the upload block
+  block = next(b for b in part_e.split('```')[1::2] if 'instances delete' in b)
+  assert 'shasum' not in block and 'diff' not in block and part_e.index('differing 0') < part_e.index(block)
+  assert 'R1_ID' not in part_e and 'build_v3/R3_vm' not in part_e
+
+
+def test_the_laptop_archives_of_part_e_are_all_there():
+  """E5 builds every archive of this version that is made on the laptop, by name."""
+  part_e = (release.HERE / 'RUNBOOK.md').read_text().split('# Part E.')[1]
+  line = next(l for l in part_e.splitlines() if 'release.py build ' in l and '--out results/release/build_v3' in l)
+  names = set(line.split('--archives ')[1].split()[0].split(','))
+  batches = ('followups2228', 'followups2933', TAG)
+  assert names == {n for n, b in release.BATCH_OF.items() if b in batches and release.BUILT_ON.get(n) == 'laptop'} | set(
+      release.REBUILT_EACH_VERSION)

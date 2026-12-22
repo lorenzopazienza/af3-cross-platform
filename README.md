@@ -1,4 +1,4 @@
-# Same Seed, Different Top Prediction: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs
+# Same Seed, Different Top-Ranked Sample: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs
 
 This repository holds the code, the pre-registered analysis plan and the release scripts of a cross-platform
 reproducibility study of AlphaFold 3 inference on TPUs, GPUs and CPUs.
@@ -6,7 +6,7 @@ reproducibility study of AlphaFold 3 inference on TPUs, GPUs and CPUs.
 ## Status
 
 The study is complete. Its data are frozen in the final data freeze
-`253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912`, made on 17 December 2026, which covers 769 sessions.
+`51fa4abfdb208df0964331cbdcd12d19d04926637018d36bf472988c1ad6d759`, made on 18 December 2026, which covers 948 sessions.
 
 ## Where things are
 
@@ -31,14 +31,16 @@ The plan and its addenda are registered on OSF: the main study at https://osf.io
 10 (https://osf.io/nsbgp), 11 (https://osf.io/64bpy), 13 (https://osf.io/c4kh7), 14 (https://osf.io/eafkx),
 15 (https://osf.io/h9yw8), 16 (https://osf.io/hcxm7), 17 (https://osf.io/x4hry), 18 (https://osf.io/mq8fh),
 19 (https://osf.io/4cbgf), 20 (https://osf.io/hjf8z), 21 (https://osf.io/ctv2d), 22 to 27 (one addendum for the six,
-https://osf.io/tnk2x) and 28 (https://osf.io/qud2y).
+https://osf.io/tnk2x), 28 (https://osf.io/qud2y), and 29 to 33 (one addendum for the five, https://osf.io/z6tmd). A further
+addendum registers the new dates of part B of follow-up 22 (https://osf.io/hsxdp).
 
 ## Reproducing an analysis
 
 1. Create the environment:
    `uv venv --python 3.12 analysis/.venv && uv pip install --python analysis/.venv/bin/python -r analysis/requirements.txt`.
    The figures use a second one, `analysis/figures/.venv`, from `analysis/requirements-figures.txt`.
-2. Download records R1 and R2 (below). Extract the archives of session folders (members `af3/<session>/...`) into
+2. Download records R1 and R2 (below), and record R3 for the analyses that read the layer captures of follow-up 13 or the
+   full confidences of follow-ups 17 to 33. Extract the archives of session folders (members `af3/<session>/...`) into
    `results/`, and the other archives (members `results/...`, `data/...`, `inputs/...`, `targets/...`) at the repository
    root.
 3. From the repository root, run `bash scripts/analysis_runs/<name>/reproduce.sh`. Some scripts take the analysis date,
@@ -63,9 +65,13 @@ into `paper/assets/`, checks every input's SHA-256 and writes the derived and re
   Output Terms of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
   Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), and version 2 the DOI
   [10.5281/zenodo.24665587](https://doi.org/10.5281/zenodo.24665587).
-- The layer captures of follow-up 13, and the full confidences and `*_data.json` of follow-ups 17 to 28 (except the 20
-  processes of follow-up 17's check 5, in R2), are in neither record. The freeze manifest lists them with their SHA-256,
-  and they are available on request.
+- Record R3, DOI [10.5281/zenodo.R3_ZENODO_ID](https://doi.org/10.5281/zenodo.R3_ZENODO_ID) (version 1), under the
+  AlphaFold 3 Output Terms of Use: the 40 layer captures of follow-up 13, and the full confidences of follow-ups 17 to 33
+  that are not in R2. It starts with version 3 of R1 and R2.
+- The `*_data.json` files, AlphaFold 3's copy of each run's input, are in no record, except those of the 20 processes of
+  follow-up 17's check 5 (in R2). R2's README says how they were checked against the frozen inputs. The analyses that compare
+  every output file of two runs byte for byte also read them, and the data freeze gives the SHA-256 of every file they read. Run
+  from the records alone, these analyses report the `*_data.json` files as missing.
 
 ## Paper
 

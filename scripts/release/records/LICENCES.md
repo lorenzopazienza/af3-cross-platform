@@ -1,11 +1,11 @@
-# Licences of the third-party data in records R1 and R2
+# Licences of the third-party data in records R1, R2, and R3
 
 Prepared on 2026-11-08 from the pages cited below. Extended on 2026-11-17 to freeze `4ec185c5` (follow-ups 13 to 16,
 `memlimit_ah`, `warm_th`), on 2026-11-18 to the copy of the code in R1, and on 2026-11-30 to version 2 of the records
 (follow-ups 17 to 21, which ran on the inputs of the main study, and the post hoc analyses made after version 1), and on
-2026-12-06 to version 3 (follow-ups 22 to 28, which ran on inputs already in the records: the inputs of the main study and,
-for follow-up 27, the results of AlphaFold3's data pipeline of follow-up 6). This
-table says what each source states. It is not legal advice. "Unclear" means the source does not settle the point, and no
+2026-12-06 and 2026-12-22 to version 3 of R1 and R2 and to record R3 (follow-ups 22 to 33, which ran on inputs already in
+the records: the inputs of the main study and, for follow-up 27, the results of AlphaFold3's data pipeline of follow-up 6).
+This table says what each source states. It is not legal advice. "Unclear" means the source does not settle the point, and no
 guess is made.
 
 "Derived alignments" asks whether alignments computed against the source may be redistributed. No source below speaks of
@@ -30,21 +30,22 @@ sharing and adaptation with attribution.
 | AlphaFold 3 pipeline: PDB mmCIF templates (`mmcif_files`) | in record R2: the template coordinates inside the official inputs | CC0 1.0 | https://www.wwpdb.org/about/usage-policies | yes (CC0) | encouraged, as for the PDB |
 | AlphaFold 3 pipeline: NT, Rfam, RNAcentral | **nothing**: these RNA databases were not used. Every official input holds proteins and ligands only, and the pipeline logs show no `nhmmer` run | not applicable (Rfam and RNAcentral CC0 1.0 and NT not stated, in AlphaFold 3's README) | https://github.com/google-deepmind/alphafold3 | not applicable | not applicable |
 | Chemical Component Dictionary (CCD) | ligand codes in targets and inputs; ligand definitions inside the AlphaFold 3 outputs and features | **unclear**: the CCD page states no licence, and the wwPDB statement covers "data files contained in the PDB archive" without naming the CCD. CC0 is the likely reading, supported only by a mailing-list message | https://www.wwpdb.org/data/ccd, https://www.wwpdb.org/about/usage-policies | not applicable | requested on the page: Westbrook, J. D. et al. *Bioinformatics* (2015), https://doi.org/10.1093/bioinformatics/btu789 |
-| AlphaFold 3 outputs (predicted structures, confidences, ranking scores, embeddings, feature arrays of follow-ups 5 and 23, data-pipeline results of follow-up 6, layer captures of follow-up 13) and what derives from them | record R2 | AlphaFold 3 Output Terms of Use: non-commercial use only; no training of similar structure-prediction models; conspicuous notice; no additional or conflicting terms; citation | https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md | not applicable | required: Abramson, J. et al. *Nature* 630, 493-500 (2024) |
+| AlphaFold 3 outputs (predicted structures, confidences, ranking scores, embeddings, feature arrays of follow-ups 5 and 23, data-pipeline results of follow-up 6, layer captures of follow-up 13) and what derives from them | record R2, and record R3 for the layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not in R2 | AlphaFold 3 Output Terms of Use: non-commercial use only; no training of similar structure-prediction models; conspicuous notice; no additional or conflicting terms; citation | https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md | not applicable | required: Abramson, J. et al. *Nature* 630, 493-500 (2024) |
 
 ## The licence line of each archive
 
 | record | archives | licence line |
 |---|---|---|
 | R1 | `inputs_targets_manifests.tar.gz`, `inputs_repl_large.tar.gz` | CC BY 4.0, with attribution of the ColabFold databases, UniProt, PoseBusters and Runs N' Poses; PDB data CC0 1.0 |
-| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `session_records_followups1721.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, `outside_freeze_records_followups1721.tar.gz`, `session_records_followups2228.tar.gz`, `outside_freeze_records_followups2228.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
+| R1 | `msa_provenance.tar.gz`, `freeze.tar.gz`, `session_lists_launch_records.tar.gz`, `session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`, `session_records_followups1721.tar.gz`, `attempt_superseded_records.tar.gz`, `outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`, `outside_freeze_records_followups1721.tar.gz`, `session_records_followups2228.tar.gz`, `outside_freeze_records_followups2228.tar.gz`, `session_records_followups2933.tar.gz`, `outside_freeze_records_followups2933.tar.gz`, the `release_*` files | CC BY 4.0 (our own records) |
 | R1 | `code_alphafold-on-tpu_zenodo-v3.tar.gz` (the copy of the code, without `paper/assets/`) | MIT, as in the repository (`LICENSE` in the archive); the files `NOTICE` lists, copied from github.com/lorenzopazienza/alphafold-tpu-benchmark, under that repository's MIT licence (Lorenzo Pazienza and Ihab El Bani, `LICENSES/MIT-alphafold-tpu-benchmark` in the archive); the lines of AlphaFold 3's `run_alphafold.py` that `af3_tpu/af3_tpu.patch` carries, under the Apache License 2.0 (`LICENSES/Apache-2.0` in the archive). It holds no AlphaFold 3 output file and no model parameters |
 | R2 | `inputs_official_pipeline.tar.gz`, `nas_naspaz8-af3_run1.tar.gz`, `nas_naspaz6-af3_run1.tar.gz`, `nas_naspaz8-af3_run2.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The databases behind the alignments are attributed in R2's README: UniRef90, UniProt and small BFD (modified by Google DeepMind), CC BY 4.0 at their sources; MGnify and the PDB, CC0 1.0 |
 | R2 | `hlo_xla_dumps.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons. The archive also carries the Apache License 2.0 of AlphaFold 3's code the dumps are compiled from (last section). |
 | R2 | every other archive, including `af3_feat_features.tar.gz` and `analysis_outputs.tar.gz` (with the paper's `paper/assets/`) | AlphaFold 3 Output Terms of Use, no Creative Commons |
+| R3 | every archive: `af3_fu13_captures.tar.gz` and the 16 archives `af3_fu<N>_full_confidences.tar.gz` | AlphaFold 3 Output Terms of Use, no Creative Commons |
 
 Record R1 as a whole carries CC BY 4.0 on Zenodo, which has one licence field per record: CC0 data can be redistributed inside
-it, and every CC BY 4.0 source is attributed in its README. Record R2 carries a custom licence on Zenodo, title "AlphaFold 3 Output
+it, and every CC BY 4.0 source is attributed in its README. Records R2 and R3 carry a custom licence on Zenodo, title "AlphaFold 3 Output
 Terms of Use", link https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md.
 
 ## Third-party content of the pipeline results (record R2)
@@ -69,8 +70,8 @@ The AlphaFold 3 Output Terms apply to these files as AlphaFold 3 output. They do
    CCD file is redistributed on its own.
 3. **The PoseBusters V2 list.** Only identifiers are used, which are facts about public PDB entries, and the benchmark set is cited.
 4. **The layer captures of follow-up 13** are intermediate activations of AlphaFold 3's trunk recorded while it ran with the
-   official parameters, as the embeddings of follow-up 2 are: Output. They are not released (decision of 2026-11-17: with them
-   R2 would pass 50 GB); if they ever are, it is in a record under the Output Terms, unmodified.
+   official parameters, as the embeddings of follow-up 2 are: Output. They are in record R3, under the Output Terms,
+   unmodified (decision of 2026-12-22). Versions 1 and 2 of R2 left them out, because R2 would pass 50 GB with them.
 
 ## XLA dumps of follow-up 16
 

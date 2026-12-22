@@ -16,8 +16,8 @@ only; this script never contacts a bucket or Zenodo). Build plan: scripts/releas
 
 Sessions (classify()): the data freeze's sessions (FREEZE/sessions.tsv: main, pilot2, memlimit, ppi, embed, the
 follow-ups cpu60, a100, feat, msa, sw, seeds, h100, repl, prec5, large, and the labels added after the first build,
-LATER_LABELS: fu13, fu14, rcx, hlo, memlimit_ah, warm_th, dtp, tri, rcf, aut, xvm, tdt, feh, trf, rch, rcc, rco and
-pyv, whose sessions outside the freeze are "outside_<batch>",
+LATER_LABELS: fu13, fu14, rcx, hlo, memlimit_ah, warm_th, dtp, tri, rcf, aut, xvm, tdt, feh, trf, rch, rcc, rco, pyv,
+pyh, rcd, cch, f32c and mlf, whose sessions outside the freeze are "outside_<batch>",
 records only, each mapped to its row by the label's rules; a session of these labels no rule maps, or any session
 launched after the first build that no label covers, is "unmapped" and stops the build); "superseded" sessions with the official weights
 that no reported result uses (SUPERSEDED, each with its section 10 row; released apart in R2,
@@ -39,24 +39,28 @@ layout: the archives and records of ARCHIVES with file counts, raw and estimated
 measured on local samples, RATIO), against Zenodo's per-record limits. Writes layout.csv, layout.md.
 check-inputs: compares every released process's *_data.json with its frozen input (compare_data_json() says what is
 compared; seeds 6 to 20 of follow-up 8 have an explicit allowance, SEEDS_BEYOND_INPUT) and writes inputs_check.csv and
-inputs_check.json into --out; exit 2 on any difference. The R2 build refuses to start unless this passed on the same
-root.
+inputs_check.json into --out; exit 2 on any difference. The build of an R2 or R3 archive of session outputs refuses to
+start unless this passed on the same root.
 build: writes the archives from --root (a folder holding <session>/ folders: the local freeze copy results/af3, or a
 copy of the bucket's af3/ prefix) and from the repository (--repo), into <out>/<record>/: deterministic tar (sorted
 members, fixed mtime, owner and mode; gzip header without time or name), one SHA-256 manifest per archive
 (<archive>.sha256, `sha256sum -c` format), then sums. Every candidate file passes guard() first; any refusal stops
-the build and removes what it wrote. --sessions limits a build to some sessions (a test subset).
+the build and removes what it wrote. --sessions limits a build to some sessions (a test subset). An R3 archive
+(R3_ARCHIVES) must hold exactly the files that the freeze's bucket listing gives for it, with the same sizes
+(check_against_freeze()): a missing file, another file or another size stops the build.
 sums: copies scripts/release/records/<record>/README.md and records/LICENCES.md (and, for R1, this script, RUNBOOK.md,
 the inventory, the layout, the exclusion lists, SUPERSEDED_SESSIONS.csv and OUTSIDE_SESSIONS.csv, as release_<name>, since
 a Zenodo record has no folders) into each record folder and writes its SHA256SUMS; it stops if a record is over Zenodo's
 limits. Run it after archives built elsewhere are copied in. A file of DROPPED_FILES (the paper's supplement, in R2 of
 version 1 only) stops it: the supplement is appended to the paper on arXiv, and a later version deletes it from R2.
 archives: prints the comma-separated names of the archives built on the laptop or on the VM (BUILT_ON); with --batch,
-only those of that batch (BATCH_OF), the archives an incremental version builds on the VM.
+only those of that batch (BATCH_OF), the archives an incremental version builds on the VM. The archives of record R3 are
+the batch R3_BATCH.
 vm-lists: the VM's copy lists (sessions_release.txt, sessions_outside.txt) from the inventory, for one batch or all.
 Incremental versions: sums --previous DIR keeps the files of the previous version that are not rebuilt (their SHA-256 in
 SHA256SUMS, their rows in REDACTIONS.tsv) and writes zenodo_changes_<record>.csv (keep, replace, add or delete for each
-file of the Zenodo draft); verify --previous accepts those kept files. build --paper_ref REF puts the paper's assets
+file of the Zenodo draft); verify --previous accepts those kept files. A record that starts with this version
+(NEW_RECORDS) has no previous version, so every file of it is marked add. build --paper_ref REF puts the paper's assets
 (paper/assets at that git commit, read with git archive) into analysis_outputs.tar.gz; build --code_ref REF writes the
 copy of the code into R1 (CODE_ARCHIVE: the commit tagged CODE_TAG, without paper/assets, never redacted).
 merge-redactions: adds the rows of a REDACTIONS.tsv written elsewhere (the other machine's build) to a record's.
@@ -98,10 +102,11 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent            # scripts/release: this script, records/<R>/README.md
 REPO = HERE.parents[1]
 OUT_DIR = REPO / 'results' / 'release'   # inventory and layout outputs
-FREEZE = REPO / 'results' / 'freeze' / 'followups2228_20261217'   # the final freeze (results/freeze/INDEX.md)
-FREEZE_ID = '253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912'
+FREEZE = REPO / 'results' / 'freeze' / 'followups31_20261218'   # the final freeze (results/freeze/INDEX.md)
+FREEZE_ID = '51fa4abfdb208df0964331cbdcd12d19d04926637018d36bf472988c1ad6d759'
 FREEZE_1316_ID = '4ec185c5a929738439de3b916a9c8475c4c3abd218fa140bfd460acf917d4486'   # the freeze of batch followups1316
 FREEZE_1721_ID = 'd706dffc07fec6d86471e28f062178e4f309193d3bfd6a66de47959eb3bfdd8f'   # the freeze of batch followups1721
+FREEZE_2228_ID = '253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912'   # the freeze of batch followups2228
 # The first build (uploaded to the two drafts on 2026-11-09) was made from freeze 68923012, at commit 366159b, then tagged
 # zenodo-v1 (the tag now names the commit of this release, CODE_TAG; 'zenodo-v1' stays the name of the first build's
 # batch in BATCH_OF); its archives are kept byte for byte unless a later batch rebuilds them (BATCH_OF,
@@ -273,15 +278,18 @@ BATCHES = {
                       'what': 'follow-ups 13 to 16, memlimit_ah and warm_th'},
     'followups1721': {'freeze': 'followups1721_20261125', 'freeze_id': FREEZE_1721_ID, 'sessions': 607,
                       'what': 'follow-ups 17 to 21'},
-    # Version 3 of the records: the freeze made with --followups2228 (scripts/freeze/reproduce_followups2228.sh) on
-    # 2026-12-17, after part B of follow-up 22 (RUNBOOK.md, Part E).
-    'followups2228': {'freeze': 'followups2228_20261217', 'freeze_id': FREEZE_ID, 'sessions': 769,
+    # Version 3 of the records holds the next two batches (RUNBOOK.md, Part E). The freeze of follow-ups 22 to 28 was made
+    # on 2026-12-17, those of follow-ups 29, 30, 32 and 33 (followups2933_20261218, 942 sessions) and of follow-up 31 on
+    # 2026-12-18. The last one holds every session of the others.
+    'followups2228': {'freeze': 'followups2228_20261217', 'freeze_id': FREEZE_2228_ID, 'sessions': 769,
                       'what': 'follow-ups 22 to 28'},
+    'followups2933': {'freeze': 'followups31_20261218', 'freeze_id': FREEZE_ID, 'sessions': 948,
+                      'what': 'follow-ups 29 to 33'},
 }
-# The batch of this release, which also carries the code copy. The release of 2026-11-25 built two batches at once
-# (--batch followups1316,followups1721): followups1316 was prepared on 2026-11-17 and never uploaded. Version 3 of the
-# records (RUNBOOK.md, Part E) builds batch followups2228.
-CURRENT_BATCH = 'followups2228'
+# The last batch of this release. The release of 2026-11-25 built two batches at once (--batch
+# followups1316,followups1721): followups1316 was prepared on 2026-11-17 and never uploaded. Version 3 of the records
+# (RUNBOOK.md, Part E) also builds two, followups2228 and followups2933, and record R3 (R3_BATCH).
+CURRENT_BATCH = 'followups2933'
 OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'full_confidences', 'af3_logs']
 # The record of follow-up 16's XLA dumps is Lorenzo's decision (records/LICENCES.md, "XLA dumps of follow-up 16"):
 # R2 is the proposal, by the reading of decision (5) of 2026-11-08; set 'R1' here if he decides otherwise.
@@ -305,26 +313,26 @@ R28_SMOKE = '2026-12-04, Follow-up 28 (label pyv), smoke test'
 R28_GTP = '2026-12-05, Follow-up 28 (label pyv), GTp complete, ATp not launched yet'
 R28_RZ = '2026-12-05, Follow-up 28 (label pyv), the A100 parts of ATp are relaunched over us-central1, us-east4 and us-east5'
 R28_ATP = '2026-12-06, Follow-up 28 (label pyv), ATp complete'
-# Follow-ups 17 to 21 (decision of 2026-11-25): R2 would pass 50 GB with their full confidences (about 52.8 GB by the
-# layout of 2026-11-17), so their archive holds the structures, ranking summaries, terms and logs; their full
-# confidences and *_data.json stay in the results bucket and in the freeze manifest with their SHA-256, available on
-# request. No analysis of follow-ups 17 to 21 reads them, except follow-up 17's check 5, whose 20 processes keep every
-# output file (FU17_FULL_OUTPUTS, archive af3_fu17_v6fd_full_outputs.tar.gz).
+R2933_REGION = ('2026-12-18, Follow-ups 29 (label pyh, arm Adp) and 33 (label mlf, arm Af), A100 region and '
+                'provisioning, recorded before the launch of Adp and the relaunch of the 8 Af parts that have no session')
+R2933_LAUNCH = '2026-12-18, Follow-ups 29, 30, 32, and 33, balance and launch'
+R29 = '2026-12-18, Follow-up 29 (label pyh), complete'
+R30 = '2026-12-18, Follow-up 30 (label rcd), complete'
+R31_LAUNCH = '2026-12-18, Follow-up 31 (label cch), smoke test and launch'
+R31 = '2026-12-18, Follow-up 31 (label cch), complete'
+R32 = '2026-12-18, Follow-up 32 (label f32c), complete'
+R33 = '2026-12-18, Memory limit with the float32 trunk (M7, label mlf, follow-up 33), complete'
+# Follow-ups 17 to 33: R2 would pass 50 GB with their full confidences (96.2 GB, about 11.4 GB compressed), so their R2
+# archives hold the structures, ranking summaries, terms and logs, and the feature arrays of follow-up 23 (a featurisation
+# run, as follow-up 5). Their full confidences are in record R3 (R3_ARCHIVES, decision of 2026-12-22), except those of the 20
+# follow-up 17 processes that its check 5 compares byte for byte, whose every output file is in R2 since version 1
+# (fu17_full_outputs(), archive af3_fu17_v6fd_full_outputs.tar.gz). Their *_data.json are in no record (LEFT_OUT).
 FU1721_OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'af3_logs']
-FU1721_LEFT_OUT = ('the full confidences and *_data.json of follow-ups 17 to 21 (decision of 2026-11-25: R2 would pass '
-                   '50 GB with them), except those of the 20 follow-up 17 processes its check 5 compares byte for byte; '
-                   'they stay in the results bucket and in the freeze manifest with their SHA-256, available on request')
-# Follow-ups 22 to 28 (version 3 of the records), as follow-ups 17 to 21: R2 holds about 46.4 GB after version 2, so
-# their archive holds the structures, ranking summaries, terms and logs, and the feature arrays of follow-up 23 (a
-# featurisation run, as follow-up 5); their full confidences and *_data.json stay in the results bucket and in the freeze
-# manifest with their SHA-256, available on request. Their analyses read only the files of the light fetch.
 FU2228_OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'af3_logs', 'features']
-FU2228_LEFT_OUT = ('the full confidences and *_data.json of follow-ups 22 to 28 (R2 would pass 50 GB with them, and no '
-                   'analysis of these follow-ups reads them), which stay in the results bucket and in the freeze manifest '
-                   'with their SHA-256 and are available on request')
+FU2933_OUTPUTS = ['model_cif', 'ranking_summary', 'terms', 'af3_logs']
 LATER_LABELS = [
     {'kind': 'fu13', 'plans': ('why_',), 'batch': 'followups1316',
-     'archives': {'af3_fu13.tar.gz': ('R2', OUTPUTS)},   # its layer captures are left out (LEFT_OUT, decision of 2026-11-17)
+     'archives': {'af3_fu13.tar.gz': ('R2', OUTPUTS)},   # its layer captures are in record R3 (R3_ARCHIVES)
      'rules': [('why_l5_', '20261110T091900Z', '20261110T115300Z',
                 f'{R13}, item 1 (L5: the first VM stopped at setup on the apt lock; attempts with no VM, no capacity)'),
                ('why_lg_', '20261110T092000Z', '20261110T182500Z',
@@ -362,8 +370,8 @@ LATER_LABELS = [
     {'kind': 'warm_th', 'plans': ('warm_th_',), 'batch': 'followups1316',
      'archives': {'af3_memlimit_ah_warm_th.tar.gz': ('R2', OUTPUTS)}, 'rules': []},
     # Follow-ups 17 to 21 (batch followups1721, decision of 2026-11-25): structures, ranking summaries, terms and logs of
-    # the five follow-ups in one archive; their full confidences and *_data.json stay out (FU1721_LEFT_OUT), except the
-    # full outputs of the 20 follow-up 17 processes that its check 5 compares byte for byte (FU17_FULL_OUTPUTS).
+    # the five follow-ups in one archive, and the full outputs of the 20 follow-up 17 processes that its check 5 compares
+    # byte for byte (fu17_full_outputs()). The other full confidences are in record R3 (R3_ARCHIVES).
     {'kind': 'dtp', 'plans': ('dtp_',), 'batch': 'followups1721',
      'archives': {'af3_fu17_21.tar.gz': ('R2', FU1721_OUTPUTS),
                   'af3_fu17_v6fd_full_outputs.tar.gz': ('R2', ['full_confidences', 'data_json'])},
@@ -392,7 +400,7 @@ LATER_LABELS = [
                 'no VM, no capacity or quota, the move to us-central1; finished processes of the lost sessions kept and '
                 'not used)')]},
     # Follow-ups 22 to 28 (batch followups2228, version 3 of the records): structures, ranking summaries, terms, logs and
-    # the feature arrays of follow-up 23 in one archive; their full confidences and *_data.json stay out (FU2228_LEFT_OUT).
+    # the feature arrays of follow-up 23 in one archive. Their full confidences are in record R3 (R3_ARCHIVES).
     # Each rule's window runs from the first launch of its arm to the exit of its wrapper.
     {'kind': 'tdt', 'plans': ('tdt_',), 'batch': 'followups2228',
      'archives': {'af3_fu22_28.tar.gz': ('R2', FU2228_OUTPUTS)},
@@ -438,6 +446,49 @@ LATER_LABELS = [
                ('pyv_atp_', '20261205T122200Z', '20261205T222900Z',
                 f'{R28_RZ}, and {R28_ATP} (ATp: launches of the two wrappers that created no VM, no A100 capacity, each '
                 'retried unchanged)')]},
+    # Follow-ups 29 to 33 (batch followups2933, version 3 of the records): structures, ranking summaries, terms and logs in
+    # one archive. Their full confidences are in record R3 (R3_ARCHIVES). Hf, V6f, Hdp, Adp, Ga, Gda, Gb1 and Gb2 have no
+    # session outside the freeze.
+    {'kind': 'pyh', 'plans': ('pyh_',), 'batch': 'followups2933',
+     'archives': {'af3_fu29_33.tar.gz': ('R2', FU2933_OUTPUTS)},
+     'rules': [('pyh_smoke_', '20261217T235000Z', '20261218T073200Z',
+                f'{R2933_REGION}, item (a), {R2933_LAUNCH}, and {R29} (the smoke test of follow-up 29: 79 launches '
+                'that created no VM, no A100 capacity, and the session of 07:20Z that passed, not a part)')]},
+    {'kind': 'rcd', 'plans': ('rcd_',), 'batch': 'followups2933',
+     'archives': {'af3_fu29_33.tar.gz': ('R2', FU2933_OUTPUTS)},
+     'rules': [('rcd_hfd_r2_', '20261217T235800Z', '20261218T023200Z',
+                f'{R2933_LAUNCH}, and {R30} (Hfd r2: the first launch of rcd_hfd_r2_02 lost its Spot VM during the run '
+                'and was relaunched on Spot, its 14 finished processes kept and not used)')]},
+    {'kind': 'cch', 'plans': ('cch_',), 'batch': 'followups2933',
+     'archives': {'af3_fu29_33.tar.gz': ('R2', FU2933_OUTPUTS)},
+     'rules': [('cch_gs1_', '20261218T005600Z', '20261218T012800Z',
+                f'{R31_LAUNCH} (Gs1, the smoke test that writes the shared cache, passed, not a part)'),
+               ('cch_gs2_', '20261218T070800Z', '20261218T073800Z',
+                f'{R31_LAUNCH} (Gs2, the smoke test that reads the shared cache, passed, not a part)'),
+               ('cch_gdb1_', '20261218T074300Z', '20261218T131700Z',
+                f'{R31_LAUNCH}, and {R31} (Gdb1: three launches that created no VM, no L4 capacity, and one whose VM '
+                'was deleted by hand before its job started, each retried unchanged)')]},
+    {'kind': 'f32c', 'plans': ('f32c_',), 'batch': 'followups2933',
+     'archives': {'af3_fu29_33.tar.gz': ('R2', FU2933_OUTPUTS)},
+     'rules': [('f32c_smoke_', '20261217T235100Z', '20261218T002600Z',
+                f'{R2933_LAUNCH}, and {R32} (the smoke test of follow-up 32, passed, not a part)'),
+               ('f32c_cf_', '20261218T002600Z', '20261218T100100Z',
+                f'{R2933_LAUNCH}, and {R32} (Cf: the first launches of f32c_cf_007 and f32c_cf_009 lost their Spot VMs '
+                'during the run and were relaunched on Spot)')]},
+    {'kind': 'mlf', 'plans': ('mlf_',), 'batch': 'followups2933',
+     'archives': {'af3_fu29_33.tar.gz': ('R2', FU2933_OUTPUTS)},
+     'rules': [('mlf_v5f_', '20261217T235800Z', '20261218T010900Z',
+                f'{R33} (V5f: launches that created no VM, no v5e capacity, each retried unchanged)'),
+               ('mlf_gf_', '20261217T235800Z', '20261218T024500Z',
+                f'{R33} (Gf: the first launch of mlf_gf_1536 created no VM, no L4 capacity, and was retried '
+                'unchanged)'),
+               ('mlf_gtf_', '20261217T235800Z', '20261218T024500Z',
+                f'{R2933_LAUNCH}, and {R33} (GTf: the first launch of mlf_gtf_2560 created no VM, no L4 capacity, and that '
+                'of mlf_gtf_1536 failed in its setup before any AlphaFold 3 run, each relaunched unchanged)'),
+               ('mlf_af_', '20261217T235800Z', '20261218T110200Z',
+                f'{R2933_REGION}, item (a), and {R33} (Af: launches of the two wrappers, the second on demand in '
+                'europe-west4, that created no VM, for lack of A100 capacity, QUOTA_EXCEEDED or no network on the '
+                'laptop)')]},
 ]
 LATER_KINDS = tuple(lab['kind'] for lab in LATER_LABELS)
 OUTSIDE_KINDS = ('outside',) + tuple(f'outside_{b}' for b in BATCHES)
@@ -705,6 +756,17 @@ def later_archives():
 
 
 ARCHIVES += later_archives()
+# Record R3 (decision of 2026-12-22), which starts with version 3 of the other two: the outputs that R2 cannot hold under
+# Zenodo's 50 GB. They are the 40 layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are
+# not in R2, one archive per follow-up (follow-up 23 ran no model). They are built on the VM, from the bucket, as one
+# batch of their own (R3_BATCH), since most of their sessions belong to earlier batches.
+R3_BATCH = 'record3'
+CAPTURES_ARCHIVE = 'af3_fu13_captures.tar.gz'
+R3_FOLLOWUPS = ((17, 'dtp'), (18, 'tri'), (19, 'rcf'), (20, 'aut'), (21, 'xvm'), (22, 'tdt'), (24, 'trf'), (25, 'rch'),
+                (26, 'rcc'), (27, 'rco'), (28, 'pyv'), (29, 'pyh'), (30, 'rcd'), (31, 'cch'), (32, 'f32c'), (33, 'mlf'))
+R3_ARCHIVES = [('R3', CAPTURES_ARCHIVE, ['fu13'], ['captures'])] + [
+    ('R3', f'af3_fu{n}_full_confidences.tar.gz', [kind], ['full_confidences']) for n, kind in R3_FOLLOWUPS]
+ARCHIVES += R3_ARCHIVES
 
 
 @functools.lru_cache(maxsize=None)
@@ -724,8 +786,16 @@ def fu17_full_outputs(session, rel):
   return '_dtp_v6fd_r2_' in session or ('dtp_f32def_rep1_seed1_' in parts[0] and parts[1] in pilot_targets())
 
 
+def fu17_other_outputs(session, rel):
+  """True for a file of any other follow-up 17 process: R3 repeats nothing of af3_fu17_v6fd_full_outputs.tar.gz (R2)."""
+  return not fu17_full_outputs(session, rel)
+
+
 # Archives that hold only some files of their kinds and categories: archive -> (session, path in session) -> bool.
-ARCHIVE_SELECT = {'af3_fu17_v6fd_full_outputs.tar.gz': fu17_full_outputs}
+ARCHIVE_SELECT = {'af3_fu17_v6fd_full_outputs.tar.gz': fu17_full_outputs,
+                  'af3_fu17_full_confidences.tar.gz': fu17_other_outputs}
+# An archive that holds the files of its kinds and categories less those of another archive (for the estimate of layout).
+ARCHIVE_LESS = {'af3_fu17_full_confidences.tar.gz': 'af3_fu17_v6fd_full_outputs.tar.gz'}
 # A copy of the code in R1 (decision D5 of 2026-11-18), so that the code has a DOI: `git archive` of the commit tagged
 # CODE_TAG (build --code_ref REF; the commit REF names must be the tag's, since the archive's name carries the tag), every
 # file under CODE_PREFIX, with CODE_COMMIT.txt giving the full hash. Committed files only, packaged byte for byte with
@@ -736,7 +806,7 @@ ARCHIVE_SELECT = {'af3_fu17_v6fd_full_outputs.tar.gz': fu17_full_outputs}
 # own tag and so its own code archive (RUNBOOK.md, Part C): version 1 (2026-11-25) held code_alphafold-on-tpu_zenodo-v1.tar.gz,
 # the commit tagged zenodo-v1 (564883a); version 2 (RUNBOOK.md, Part D) held the commit tagged zenodo-v2 (9400c50), and
 # its R1 deleted the archive of version 1; version 3 (RUNBOOK.md, Part E) holds the commit tagged zenodo-v3, with the code
-# of follow-ups 22 to 28, and its R1 deletes the archive of version 2, which stays in version 2 of the record.
+# of follow-ups 22 to 33, and its R1 deletes the archive of version 2, which stays in version 2 of the record.
 CODE_TAG = 'zenodo-v3'
 CODE_ARCHIVE = f'code_alphafold-on-tpu_{CODE_TAG}.tar.gz'
 CODE_PREFIX = f'alphafold-on-tpu-{CODE_TAG}/'
@@ -789,26 +859,29 @@ BATCH_OF = {name: 'zenodo-v1' for name in FIRST_BUILD_ARCHIVES}
 BATCH_OF.update({spec[1]: lab_batch for spec in ARCHIVES for lab_batch in
                  {b for b in BATCHES if spec[1] in {f'session_records_{b}.tar.gz', f'outside_freeze_records_{b}.tar.gz'}
                   or any(spec[1] in lab['archives'] for lab in LATER_LABELS if lab['batch'] == b)}})
+BATCH_OF.update({spec[1]: R3_BATCH for spec in R3_ARCHIVES})
 BATCH_OF[CODE_ARCHIVE] = CODE_TAG   # a new archive in each version, named by its tag (`archives --batch zenodo-v2`)
 REBUILT_EACH_VERSION = ('freeze.tar.gz', 'session_lists_launch_records.tar.gz', 'analysis_outputs.tar.gz')
 SUPERSEDED_LABEL = 'superseded or engineering, not used in any reported result'
 LEFT_OUT = {'data_json': 'AlphaFold3\'s copy of each run\'s input; check-inputs compares every one with its frozen '
-                         'input on the build VM and the R2 build refuses to start unless all match',
+                         'input on the build VM and the build of the outputs refuses to start unless all match (R2 holds '
+                         'those of the 20 follow-up 17 processes of its check 5)',
             'work': 'local scratch (per-run inputs with seeds, compile caches); not in the bucket',
-            'other_binary': 'engineering dumps (XLA and TPU log archives), none in a study session',
-            'captures': 'the layer captures of follow-up 13 (bfloat16 bits in uncompressed .npz, 0.80 of their size under gzip, '
-                        '0.70 at best): R2 would pass 50 GB with them (decision of 2026-11-17); they stay in the results '
-                        'bucket and in the freeze manifest with their SHA-256, available on request'}
+            'other_binary': 'engineering dumps (XLA and TPU log archives), none in a study session'}
 # Plain files of a record besides the archives and their manifests: README.md, LICENCES.md, REDACTIONS.tsv, SHA256SUMS;
 # R1 also, with the prefix release_ because a Zenodo record has no folders: release.py, RUNBOOK.md, layout.md, layout.csv,
 # inventory.md, summary.csv, sessions.csv, excluded_sessions.csv, excluded_files.csv, SUPERSEDED_SESSIONS.csv,
 # OUTSIDE_SESSIONS.csv, inputs_check.csv and inputs_check.json (the first build's check, kept), and the check of each
-# later batch, inputs_check_<batch>.csv and .json.
-PLAIN_FILES = {'R1': 17 + 2 * len(BATCHES), 'R2': 4}
+# later batch, inputs_check_<batch>.csv and .json. R3 has no REDACTIONS.tsv: its files are AlphaFold3's own outputs, which
+# are released unmodified (UNMODIFIED_CATEGORIES).
+PLAIN_FILES = {'R1': 17 + 2 * len(BATCHES), 'R2': 4, 'R3': 3}
 RECORDS = {'R1': 'Inputs, targets, manifests, data freeze, session lists and run records (CC BY 4.0)',
            'R2': 'AlphaFold3 outputs, the results of its data pipeline with the follow-up 6 deliveries, the XLA dumps of '
                  'follow-up 16, and the analysis outputs derived from them (custom licence: the AlphaFold 3 Output Terms '
-                 'of Use; no Creative Commons)'}
+                 'of Use; no Creative Commons)',
+           'R3': 'The layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not in R2 '
+                 '(custom licence: the AlphaFold 3 Output Terms of Use; no Creative Commons)'}
+OUTPUT_RECORDS = ('R2', 'R3')   # the records under the Output Terms: every archive carries the Terms and the binding notice
 
 
 def layout(args):
@@ -829,21 +902,20 @@ def layout(args):
       rows.append({'record': record, 'archive': name, 'contents': ', '.join(cats), 'files': len(files), 'raw_bytes': raw,
                    'estimated_bytes': int(raw * RATIO['repo'])})
       continue
-    if name in ARCHIVE_SELECT:   # only some files of the kind: estimated from the local copies in the freeze's sessions
-      fz = [r['session'] for r in csv.DictReader(open(FREEZE / 'sessions.tsv'), delimiter='\t') if r['kind'] in kinds]
-      files = [(s, p) for s in fz for p in (REPO / 'results' / 'af3' / s).rglob('*') if p.is_file()
-               and category(str(p.relative_to(REPO / 'results' / 'af3' / s))) in cats
-               and ARCHIVE_SELECT[name](s, str(p.relative_to(REPO / 'results' / 'af3' / s)))]
-      raw = sum(p.stat().st_size for _, p in files)
-      est = sum(int(p.stat().st_size * RATIO.get(category(p.name), 0.2)) for _, p in files)
+    if name in ARCHIVE_SELECT and name not in ARCHIVE_LESS:   # only some files of the kind
+      files = local_selected(name, kinds, cats)
+      raw = sum(b for _, b in files)
+      est = sum(int(b * RATIO.get(category(p), 0.2)) for p, b in files)
       rows.append({'record': record, 'archive': name, 'contents': f'{", ".join(kinds)}: {", ".join(cats)}, selected '
                    f'processes only', 'files': len(files), 'raw_bytes': raw, 'estimated_bytes': est})
       continue
     sel = [r for r in summary if r['kind'] in kinds and r['category'] in cats]
-    raw = sum(int(r['bytes']) for r in sel)
-    est = sum(int(int(r['bytes']) * RATIO[r['category']]) for r in sel)
-    rows.append({'record': record, 'archive': name, 'contents': f'{", ".join(kinds)}: {", ".join(cats)}',
-                 'files': sum(int(r['files']) for r in sel), 'raw_bytes': raw, 'estimated_bytes': est})
+    less = local_selected(ARCHIVE_LESS[name], kinds, cats) if name in ARCHIVE_LESS else []
+    raw = sum(int(r['bytes']) for r in sel) - sum(b for _, b in less)
+    est = sum(int(int(r['bytes']) * RATIO[r['category']]) for r in sel) - sum(int(b * RATIO[category(p)]) for p, b in less)
+    rows.append({'record': record, 'archive': name, 'contents': f'{", ".join(kinds)}: {", ".join(cats)}'
+                 + (f', less those of {ARCHIVE_LESS[name]}' if less else ''),
+                 'files': sum(int(r['files']) for r in sel) - len(less), 'raw_bytes': raw, 'estimated_bytes': est})
   out = pathlib.Path(args.out)
   write_csv(out / 'layout.csv', rows)
   left = {}
@@ -866,13 +938,26 @@ def layout(args):
     lines.append('')
   lines += ['## Left out', '', '| category | files | GiB | why |', '|---|---|---|---|']
   lines += [f'| {c} | {v[0]} | {gib(v[1])} | {LEFT_OUT[c]} |' for c, v in sorted(left.items())]
-  lines += ['', 'Also left out: random-weight engineering sessions, the AlphaFold3 outputs of the sessions of follow-ups 3 to 28 outside the freeze (their records are released), '
-            f'{FU1721_LEFT_OUT}, {FU2228_LEFT_OUT}, the freeze\'s unexplained files '
+  lines += ['', 'Also left out: random-weight engineering sessions, the AlphaFold3 outputs of the sessions of follow-ups 3 to 33 outside the freeze (their records are released), '
+            'the freeze\'s unexplained files '
             'except launcher records of attempts that never ran (inventory/excluded_sessions.csv, inventory/excluded_files.csv), and the AlphaFold3 model weights, '
             'which are never packaged (guard() in release.py).', '']
   (out / 'layout.md').write_text('\n'.join(lines) + '\n')
   print('\n'.join(lines))
   return 0
+
+
+def local_selected(name, kinds, cats):
+  """[(path in session, bytes)] of the files an archive selects (ARCHIVE_SELECT), from the local copies of the freeze's
+  sessions: the selected files are there with FETCH=light too (fetched for the check that needs them)."""
+  out = []
+  for s in [r['session'] for r in csv.DictReader(open(FREEZE / 'sessions.tsv'), delimiter='\t') if r['kind'] in kinds]:
+    base = REPO / 'results' / 'af3' / s
+    for p in sorted(base.rglob('*')):
+      rel = str(p.relative_to(base))
+      if p.is_file() and category(rel) in cats and ARCHIVE_SELECT[name](s, rel):
+        out.append((rel, p.stat().st_size))
+  return out
 
 
 def archive_repo_files(name, patterns, repo):
@@ -1118,7 +1203,7 @@ CODE_ALLOWED = {
     # buckets the code names: the private weights bucket and the earlier AlphaFold 2 results bucket (names only; neither
     # grants any access), and the made-up names of the tests and of a usage line
     'bucket': {'af2-tpu-benchmark-af3-weights', 'af2-tpu-benchmark-results', 'bucket', 'test-bucket', 'private-weights',
-               'af3-results-test', 'fake-deps', 'followup-results', 'memlimit-results', 'pilot-results'},
+               'af3-results-test', 'fake-deps', 'followup-results', 'memlimit-results', 'pilot-results', 'bucket-x', 'res'},
     # a recorded log of the target selection (the same file is redacted in inputs_targets_manifests.tar.gz); the fake home
     # folder of two cloud tests; made-up paths in test strings
     'home_path': {'targets/ppi/run.log', 'tests/cloud/ctrlc.py', 'tests/cloud/resume.py', 'tests/many/test_run_many.sh',
@@ -1138,6 +1223,9 @@ def check_code_file(path, rel):
   if left:
     raise Refused(f'{rel}: holds {", ".join(left)}; the code copy is never redacted: change the file before the release '
                   'commit, or list it in CODE_ALLOWED with a reason')
+  if placeholders(path):
+    raise Refused(f'{rel}: the commit still holds the placeholders {", ".join(placeholders(path))}: fill them in, commit, '
+                  'and move the local tag to that commit (RUNBOOK.md, Part E)')
   return size, sha
 
 
@@ -1250,6 +1338,32 @@ def members(spec, root, repo, sessions_filter, kinds_of, odd):
   return out
 
 
+@functools.lru_cache(maxsize=None)
+def freeze_objects(folder, cats):
+  """{(session, path): bytes} of the bucket objects of some categories that a freeze folder lists (bucket_objects.tsv)."""
+  f = pathlib.Path(folder) / 'bucket_objects.tsv'
+  if not f.is_file():
+    raise Refused(f'{f} is missing: an R3 archive is compared with the freeze\'s list of its files')
+  with open(f) as h:
+    return {(r['session'], r['path']): int(r['bytes']) for r in csv.DictReader(h, delimiter='\t') if category(r['path']) in cats}
+
+
+def check_against_freeze(spec, cand, root, sessions_filter=None):
+  """Refused unless an R3 archive holds exactly the files the freeze lists for it, each with the size listed: record R3
+  promises every file, and a file that the copy missed would leave no other trace."""
+  _, name, kinds, cats = spec
+  frozen, keep = freeze_sessions(), ARCHIVE_SELECT.get(name, lambda s, rel: True)
+  want = {(s, p): b for (s, p), b in freeze_objects(str(FREEZE), tuple(cats)).items()
+          if frozen.get(s) in kinds and keep(s, p) and (not sessions_filter or s in sessions_filter)}
+  have = {tuple(m.split('/', 2)[1:]): os.path.getsize(src) for m, src in cand}
+  missing, extra = sorted(set(want) - set(have)), sorted(set(have) - set(want))
+  size = sorted(k for k in set(want) & set(have) if want[k] != have[k])
+  if missing or extra or size:
+    first = '/'.join((missing or extra or size)[0])
+    raise Refused(f'{name}: not the files of the freeze ({len(missing)} missing, {len(extra)} not listed, {len(size)} of '
+                  f'another size, of {len(want)}; the first is {first}): copy them again')
+
+
 # ---------------------------------------------------------------- *_data.json against the frozen inputs
 
 INPUT_DEFAULTS = {'modifications': []}   # fields AlphaFold3 adds to a sequence entry, with the value it adds
@@ -1340,14 +1454,14 @@ def check_inputs(args):
 
 
 def require_inputs_check(out, root, allow_incomplete):
-  """R2 is built only after check-inputs passed on the same root."""
+  """The archives of session outputs (R2, R3) are built only after check-inputs passed on the same root."""
   f = out / 'inputs_check.json'
   if not f.is_file():
     raise Refused('no inputs_check.json in --out: run check-inputs on this root first')
   c = json.loads(f.read_text())
   ok = {'pass'} | ({'incomplete'} if allow_incomplete else set())
   if c.get('root') != str(pathlib.Path(root).resolve()) or c.get('status') not in ok:
-    raise Refused(f'check-inputs: status {c.get("status")} on {c.get("root")}; the R2 build needs "pass" on this root')
+    raise Refused(f'check-inputs: status {c.get("status")} on {c.get("root")}; the build of the outputs needs "pass" on this root')
 
 
 def tarinfo(name, size):
@@ -1387,6 +1501,7 @@ def build(args):
   paper_tmp = tempfile.TemporaryDirectory(prefix='af3_paper_assets_')
   code_tmp = tempfile.TemporaryDirectory(prefix='af3_code_')
   try:
+    check_record_texts({spec[0] for spec in ARCHIVES if not wanted or spec[1] in wanted})
     kinds_of = session_kinds(root, sessions_filter)
     paper = None   # (ref, commit, export root) of the paper assets
     if not wanted or PAPER_ASSETS[0] in wanted:
@@ -1404,9 +1519,9 @@ def build(args):
                       'or --code_ref none for a test build without it')
       if ref != 'none':
         code = export_code(repo, ref, pathlib.Path(code_tmp.name))
-    # every R2 archive made from session outputs needs a passing check-inputs on the same root (not the
+    # every R2 or R3 archive made from session outputs needs a passing check-inputs on the same root (not the
     # repository-made analysis_outputs.tar.gz, which holds no session file)
-    if any(spec[0] == 'R2' and spec[2] != 'repo' and (not wanted or spec[1] in wanted) for spec in ARCHIVES):
+    if any(spec[0] in OUTPUT_RECORDS and spec[2] != 'repo' and (not wanted or spec[1] in wanted) for spec in ARCHIVES):
       require_inputs_check(out, root, args.allow_incomplete_inputs_check)
     for spec in ARCHIVES:
       record, name, kinds, _ = spec
@@ -1418,8 +1533,12 @@ def build(args):
       if kinds == 'git' and code:
         cand = [(m, src) for m, src, _, _ in code[2]]
       if not cand:
+        if record == 'R3' and wanted:   # asked for by name: an empty archive is a gap, not a skip
+          raise Refused(f'{name}: no files in this root')
         print(f'   {record}/{name}: ' + ('--code_ref none, skipped' if kinds == 'git' else 'no files in this root, skipped'))
         continue
+      if record == 'R3':
+        check_against_freeze(spec, cand, root, sessions_filter)
       if kinds == 'git':   # the code copy is checked, never redacted (check_code_file())
         prepared = [(m, src, *check_code_file(src, path), None, None) for m, src, path, _ in code[2]]
       else:                # every file is checked before anything is written
@@ -1427,7 +1546,7 @@ def build(args):
       items = [(m, src, size, sha, data) for m, src, size, sha, data, _ in prepared]
       redactions = [row for *_, row in prepared if row]
       extra = []
-      if record == 'R2':
+      if record in OUTPUT_RECORDS:
         terms = next((src for m, src in cand if m.endswith('/TERMS_OF_USE.md')), None) or \
             next(pathlib.Path(root).rglob('TERMS_OF_USE.md'), None)
         if terms is None:
@@ -1579,9 +1698,34 @@ def outside_table(sessions):
   return 'session,label,section_10_row\n' + ''.join(f'{s},"{OUTSIDE_LABEL}","{outside_row(s)}"\n' for s in sessions)
 
 
-# The record texts of version 3 carry placeholders named FREEZE_V3_ and a capital name until the freeze of batch
-# followups2228 is made and its values are filled in (RUNBOOK.md, Part E): a plain file that still holds one stops sums.
-PLACEHOLDER = re.compile(rb'FREEZE_V3_[A-Z0-9_]+')
+# A plain file of a record that still holds a placeholder stops sums (plain_guard()). Two families: the names of the
+# freeze that the record texts of version 3 carried until it was made (FREEZE_V3_ and a capital name), and the number of
+# record R3 on Zenodo, which its texts, those of R1 and R2 that point to it, and ZENODO_IDS carry until its DOI is
+# reserved and filled in (RUNBOOK.md, Part E).
+PLACEHOLDER = re.compile(rb'(?:FREEZE_V3|R3_ZENODO)_[A-Z0-9_]+')
+
+
+def placeholders(path):
+  """The placeholders (PLACEHOLDER) a file still holds, sorted."""
+  return sorted({m.decode() for m in PLACEHOLDER.findall(pathlib.Path(path).read_bytes())})
+
+
+def record_texts(record):
+  """[(source, name in the record)] of the texts and tools of a record that come from this folder."""
+  texts = [(HERE / 'records' / record / 'README.md', 'README.md'), (HERE / 'records' / 'LICENCES.md', 'LICENCES.md')]
+  if record == 'R1':   # the release tooling travels with record R1, as plain files
+    texts += [(HERE / 'release.py', 'release_release.py'), (HERE / 'RUNBOOK.md', 'release_RUNBOOK.md')]
+  return texts
+
+
+def check_record_texts(records):
+  """Raise Refused before a build of hours if the ids or the texts of the records it writes are not ready."""
+  for record in sorted(records):
+    zenodo_id(record)
+    for src, rel in record_texts(record):
+      if not src.is_file():
+        raise Refused(f'{record}: {src} is missing')
+      plain_guard(src, rel)
 
 
 def plain_guard(src, rel):
@@ -1590,10 +1734,10 @@ def plain_guard(src, rel):
   findings = inspect(src, rel)[2]
   if findings:
     raise Refused(f'{rel}: a plain file of the record with {", ".join(sorted(findings))}')
-  left = sorted({m.decode() for m in PLACEHOLDER.findall(pathlib.Path(src).read_bytes())})
+  left = placeholders(src)
   if left:
-    raise Refused(f'{rel}: placeholders not filled in ({", ".join(left)}): make the freeze of batch {CURRENT_BATCH} and '
-                  'fill them in first (RUNBOOK.md, Part E)')
+    raise Refused(f'{rel}: placeholders not filled in ({", ".join(left)}): reserve the DOI of record R3 (or make the '
+                  'freeze) and fill them in first (RUNBOOK.md, Part E)')
 
 
 def finish_or_refuse(dirs, previous=None):
@@ -1608,8 +1752,12 @@ def finish_or_refuse(dirs, previous=None):
 # previous version's record folder is given as --previous DIR, holding <record>/SHA256SUMS, <record>/REDACTIONS.tsv and
 # the file listing of each record, zenodo_files_<id>.json as finish_records() writes it, or zenodo_files_now_<id>.json as
 # Zenodo's API returned it after the upload (results/release/build_20261125/, version 1, has the second form). The ids are
-# those of version 1 of each record; they only name these listings, and a new version on Zenodo keeps them as names.
-ZENODO_IDS = {'R1': '24057470', 'R2': '24057544'}
+# those of version 1 of each record; they only name these listings, and a new version on Zenodo keeps them as names. The
+# id of R3 is the number of the DOI that its draft reserves (RUNBOOK.md, Part E): a placeholder until then, which stops sums.
+ZENODO_IDS = {'R1': '24057470', 'R2': '24057544', 'R3': 'R3_ZENODO_ID'}
+# The records that start with this version: --previous holds nothing of them, so every file of theirs is marked add. The
+# version after this one empties it, and then --previous must hold R3 too.
+NEW_RECORDS = ('R3',)
 # Plain files a later version may keep: R1's check-inputs reports, of the first build's sessions and of each later batch
 # (a later version without new sessions runs no check-inputs, so it keeps them).
 KEPT_PLAIN = ('release_inputs_check.csv', 'release_inputs_check.json') + tuple(
@@ -1619,6 +1767,13 @@ KEPT_PLAIN_FILES = {'R1': KEPT_PLAIN}
 # R2 in version 1 (decision of 2026-11-21), is appended to the paper on arXiv from version 2 of the records (decision of
 # 2026-11-27). keepable() refuses it, so zenodo_changes_R2.csv marks it delete; finish_records() stops if it is back.
 DROPPED_FILES = {'R2': ('Pazienza_AlphaFold3_cross_platform_reproducibility_supplement.pdf',)}
+
+
+def zenodo_id(record):
+  """The id of a record in ZENODO_IDS, or raise Refused while it is a placeholder."""
+  if not ZENODO_IDS[record].isdigit():
+    raise Refused(f'{record}: no Zenodo id in ZENODO_IDS yet: reserve its DOI and fill it in first (RUNBOOK.md, Part E)')
+  return ZENODO_IDS[record]
 
 
 def previous_listing(previous, record):
@@ -1632,7 +1787,11 @@ def previous_listing(previous, record):
 
 
 def load_previous(previous, record):
-  """{file name: (SHA-256, bytes)} of a record of the previous version."""
+  """{file name: (SHA-256, bytes)} of a record of the previous version; empty for a record of NEW_RECORDS."""
+  if record in NEW_RECORDS:
+    if (pathlib.Path(previous) / record).exists():
+      raise Refused(f'--previous {previous}: holds {record}, which NEW_RECORDS says starts with this version')
+    return {}
   sums_file = pathlib.Path(previous) / record / 'SHA256SUMS'
   if not sums_file.is_file():
     raise Refused(f'--previous {previous}: needs {record}/SHA256SUMS')
@@ -1677,9 +1836,8 @@ def finish_records(dirs, previous=None):
     back = [n for names in DROPPED_FILES.values() for n in names if (d / n).is_file()]
     if back:
       raise Refused(f'{d.name}: holds {back[0]}, which a later version deletes (DROPPED_FILES): remove it from {d}')
-    plain = [(HERE / 'records' / d.name / 'README.md', d / 'README.md'), (HERE / 'records' / 'LICENCES.md', d / 'LICENCES.md')]
-    if d.name == 'R1':   # the release tooling and its lists travel with record R1, as plain files
-      plain += [(HERE / 'release.py', d / 'release_release.py'), (HERE / 'RUNBOOK.md', d / 'release_RUNBOOK.md')]
+    plain = [(src, d / name) for src, name in record_texts(d.name)]
+    if d.name == 'R1':   # the lists too
       plain += [(OUT_DIR / n, d / f'release_{pathlib.Path(n).name}') for n in
                 ('layout.md', 'layout.csv', 'inventory/inventory.md', 'inventory/summary.csv',
                  'inventory/sessions.csv', 'inventory/excluded_sessions.csv', 'inventory/excluded_files.csv',
@@ -1695,7 +1853,7 @@ def finish_records(dirs, previous=None):
     if previous:
       prev = load_previous(previous, d.name)
       prev_md5 = {n: f['checksum'].replace('md5:', '') for n, f in previous_listing(previous, d.name).items()
-                  if f.get('checksum')}
+                  if f.get('checksum')} if prev else {}
       here = {p.name for p in d.iterdir() if p.is_file()}
       kept = {n: v for n, v in prev.items() if n not in here and n != 'SHA256SUMS' and keepable(d.name, n)}
       unknown = [n for n, (_, size) in kept.items() if size is None]
@@ -1721,12 +1879,13 @@ def finish_records(dirs, previous=None):
     # what the draft will hold once uploaded, in the form of Zenodo's listing: the --previous of the next version
     listing = [{'filename': n, 'filesize': size, 'checksum_sha256': sha} for n, (sha, size) in sorted(rows.items())]
     listing.append({'filename': 'SHA256SUMS', 'filesize': (d / 'SHA256SUMS').stat().st_size})
-    (d.parent / f'zenodo_files_{ZENODO_IDS[d.name]}.json').write_text(json.dumps(listing, indent=1) + '\n')
+    (d.parent / f'zenodo_files_{zenodo_id(d.name)}.json').write_text(json.dumps(listing, indent=1) + '\n')
     if previous:
       changes = []
       for n in sorted(set(rows) | set(prev) | {'SHA256SUMS'}):
         if n == 'SHA256SUMS':
-          change = {'file': n, 'action': 'replace', 'bytes': (d / n).stat().st_size, 'sha256': sha256_file(d / n)}
+          change = {'file': n, 'action': 'replace' if prev else 'add', 'bytes': (d / n).stat().st_size,
+                    'sha256': sha256_file(d / n)}
         elif n not in rows:
           change = {'file': n, 'action': 'delete', 'bytes': prev[n][1], 'sha256': prev[n][0]}
         elif n not in prev:
@@ -1758,6 +1917,9 @@ def verify(args):
   must be one the previous version holds with the same SHA-256 (kept, not rebuilt)."""
   previous = getattr(args, 'previous', None)
   bad = 0
+  if not list(pathlib.Path(args.out).glob('*/SHA256SUMS')):
+    print(f'!! {args.out}: no record folder with a SHA256SUMS, nothing to verify')
+    bad += 1
   for sums_file in sorted(pathlib.Path(args.out).glob('*/SHA256SUMS')):
     d = sums_file.parent
     prev = load_previous(previous, d.name) if previous else {}
@@ -1890,23 +2052,25 @@ def archives(args):
 def vm_lists(args):
   """The VM's copy lists from the inventory's sessions.csv: sessions_release.txt (sessions whose outputs and records
   are released) and sessions_outside.txt (sessions outside the freeze: records only, copied without outputs). With
-  --batch (one batch or several, comma-separated), only the sessions of those batches' labels; without it, every
-  released session (a full rebuild)."""
+  --batch (one batch or several, comma-separated), only the sessions of those batches' labels, and for R3_BATCH the
+  sessions that hold a file of record R3; without it, every released session (a full rebuild)."""
   rows = list(csv.DictReader(open(pathlib.Path(args.inventory) / 'sessions.csv')))
   if args.batch:
     batches = set(args.batch.split(','))
-    if batches - set(BATCHES):
-      print(f'!! unknown batch {",".join(sorted(batches - set(BATCHES)))}', file=sys.stderr)
+    if batches - set(BATCHES) - {R3_BATCH}:
+      print(f'!! unknown batch {",".join(sorted(batches - set(BATCHES) - {R3_BATCH}))}', file=sys.stderr)
       return 2
     inside = {lab['kind'] for lab in LATER_LABELS if lab['batch'] in batches}
     outside = {f'outside_{b}' for b in batches}
   else:
     outside = set(OUTSIDE_KINDS)
-    inside = {r['kind'] for r in rows} - outside
+    batches, inside = set(), {r['kind'] for r in rows} - outside
   out = pathlib.Path(args.out)
   out.mkdir(parents=True, exist_ok=True)
+  record3 = {r['session'] for r in rows for _, _, kinds, cats in R3_ARCHIVES   # only the sessions that hold its files
+             if r['kind'] in kinds and any(int(r.get(f'{c}_files') or 0) for c in cats)} if R3_BATCH in batches else set()
   for name, kinds in (('sessions_release.txt', inside), ('sessions_outside.txt', outside)):
-    sel = sorted(r['session'] for r in rows if r['kind'] in kinds)
+    sel = sorted(r['session'] for r in rows if r['kind'] in kinds or (kinds is inside and r['session'] in record3))
     (out / name).write_text(''.join(f'{s}\n' for s in sel))
     print(f'{out / name}: {len(sel)} sessions')
   return 0
@@ -1961,7 +2125,7 @@ def main():
   p = sub.add_parser('vm-lists')
   p.add_argument('--inventory', default=str(OUT_DIR / 'inventory'))
   p.add_argument('--out', required=True)
-  p.add_argument('--batch', help='batches of BATCHES, comma-separated (incremental build); omit for every released session')
+  p.add_argument('--batch', help=f'batches of BATCHES or {R3_BATCH}, comma-separated (incremental build); omit for every released session')
   p = sub.add_parser('merge-redactions')
   p.add_argument('--out', required=True)
   p.add_argument('--record', required=True, choices=sorted(RECORDS))

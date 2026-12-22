@@ -5,8 +5,8 @@ R2 36 archives and 76 files; row of section 10 of 2026-11-09) and is uploaded to
 release (Part A) brings both drafts to the final freeze `4ec185c5`, 439 sessions, before the arXiv preprint: incrementally, so that
 only the new and changed files are built and uploaded. This release moves the tag `zenodo-v1` to its own commit, and R1 gains a
 copy of the code at that commit. Part C says how a later version is made the same way. Part D is version 2 of both records
-(2026-11-30), which goes with version 2 of the arXiv preprint. Part E is version 3, which adds follow-ups 22 to 28 with a
-new freeze and goes with version 3 of the preprint.
+(2026-11-30), which goes with version 2 of the arXiv preprint. Part E is version 3, which adds follow-ups 22 to 33 and
+record R3 and goes with version 3 of the preprint.
 
 **The release of 2026-11-25.** Part A was prepared on 2026-11-17 and not run. It runs on 2026-11-25 with follow-ups 17 to 21
 added as a second batch, `followups1721` (the final freeze `d706dffc`, 607 sessions; `LATER_LABELS` in `release.py`), so both
@@ -577,9 +577,10 @@ other archive of the previous version byte for byte: those are neither rebuilt n
    the previous one; then delete, replace and add the files as the two lists say, edit the description, and publish by hand. A new
    version gets its own DOI; the concept DOI of each record stays and always resolves to the latest version.
 
-Limits: R2 holds about 44.6 GB and 89 files after this release (step A7 prints the exact figures), so a later version can add
-at most about 5 GB and 11 files to it. A follow-up larger than that needs a third record: add `R3` to `RECORDS`, `PLAIN_FILES` and
-`ZENODO_IDS`, set the record of its archives to `'R3'` in its `LATER_LABELS` entry, and reserve a DOI for it first.
+Limits: after version 3 (Part E), R2 holds about 48.9 GB and 96 files, so a later version can add at most about 1 GB and 4 files
+to it. R3 holds about 16.9 GB and 37 files, under the same terms. A later follow-up with full confidences sends them to R3: set the
+record of its archives to `'R3'` in its `LATER_LABELS` entry, or add it to `R3_FOLLOWUPS`, and empty `NEW_RECORDS`, so that R3 is
+compared with `--previous` as R1 and R2 are.
 
 # Part D. Version 2 of the records (2026-11-30): the code at tag zenodo-v2, three new analyses, no supplement
 
@@ -702,97 +703,105 @@ each record stays the same.
 `zenodo_changes_<record>.csv`. It is the `--previous` of a later version. `results/` is not committed.
 `results/release/lists_zenodo_v1/` keeps the lists of version 1.
 
-# Part E. Version 3 of the records: follow-ups 22 to 28, a new freeze and the code at tag zenodo-v3
+# Part E. Version 3 of the records: follow-ups 22 to 33, record R3 and the code at tag zenodo-v3
 
-Version 2 of both records was published on 2026-12-01 (R1 49 files, R2 92 files and 46.43 GB). Its build records are in
+Version 2 of records R1 and R2 was published on 2026-12-01 (R1 49 files, R2 92 files and 46.43 GB). Its build records are in
 `results/release/build_20261130/`, the `--previous` of this version. Version 3 goes with version 3 of the arXiv preprint.
-It adds follow-ups 22 to 28 (labels `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`, batch `followups2228` in
-`release.py`). These need a new freeze, a check of their inputs against the `*_data.json` in the bucket, and archives
-that only a VM can build. So this version runs as Part A did, with a VM, and finishes as Part D did, with `--previous`.
+It adds follow-ups 22 to 28 (batch `followups2228` in `release.py`) and 29 to 33 (batch `followups2933`), from the data
+freeze `51fa4abf` (948 sessions). A third record, R3, starts with it (decision of 2026-12-22). R3 holds the 40 layer captures
+of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not in R2, which R2 cannot hold under Zenodo's 50 GB.
 
 What changes against version 2:
 
-- R1. `freeze.tar.gz` (the new freeze folder) and `session_lists_launch_records.tar.gz` (the lists and launch records
-  since 2026-11-25) are rebuilt and replaced, each with its manifest. `session_records_followups2228.tar.gz` (laptop),
-  `outside_freeze_records_followups2228.tar.gz` (VM), `code_alphafold-on-tpu_zenodo-v3.tar.gz` (laptop, each with its
-  manifest) and `release_inputs_check_followups2228.csv` and `.json` are added. `code_alphafold-on-tpu_zenodo-v2.tar.gz`
-  and its manifest are deleted from this version and stay in version 2. `README.md`, `LICENCES.md`, `REDACTIONS.tsv`,
-  `SHA256SUMS` and the `release_*` files that change are replaced.
-- R2. `af3_fu22_28.tar.gz` (VM) is added: the structures, summary confidences, ranking scores, terms and logs of
-  follow-ups 22 to 28, and the feature arrays of follow-up 23. Their full confidences and `*_data.json` stay out
-  (`FU2228_LEFT_OUT` in `release.py`). `analysis_outputs.tar.gz` is rebuilt with the analyses of follow-ups 22 to 28 and
-  `paper/assets/` of the tag. `hlo_xla_dumps.tar.gz` is rebuilt on the VM from the same 2 sessions, so that
+- R1. `freeze.tar.gz` (the new freeze folders) and `session_lists_launch_records.tar.gz` (the lists and launch records since
+  2026-11-25) are rebuilt and replaced, each with its manifest. For each of the two batches,
+  `session_records_<batch>.tar.gz` (laptop), `outside_freeze_records_<batch>.tar.gz` (VM), each with its manifest, and
+  `release_inputs_check_<batch>.csv` and `.json` are added. `code_alphafold-on-tpu_zenodo-v3.tar.gz` (laptop) and its
+  manifest are added, and those of `zenodo-v2` are deleted from this version and stay in version 2. `README.md`,
+  `LICENCES.md`, `REDACTIONS.tsv`, `SHA256SUMS` and the `release_*` files that change are replaced.
+- R2. `af3_fu22_28.tar.gz` and `af3_fu29_33.tar.gz` (VM) are added: structures, summary confidences, ranking scores, terms
+  and logs, and the feature arrays of follow-up 23. `analysis_outputs.tar.gz` is rebuilt with the analyses of follow-ups 22
+  to 33 and `paper/assets/` of the tag. `hlo_xla_dumps.tar.gz` is rebuilt on the VM from the same 2 sessions, so that
   `NOTICE_XLA_DUMPS.txt` carries the licence statement that `LICENCES.md` has given since version 2. Its dump files keep
-  their SHA-256 (E9 checks it). `README.md`, `LICENCES.md`, `REDACTIONS.tsv` and `SHA256SUMS` are replaced.
+  their SHA-256 (E8 checks it). `README.md`, `LICENCES.md`, `REDACTIONS.tsv` and `SHA256SUMS` are replaced.
+- R3 (new). 17 archives, all built on the VM as the batch `record3`: `af3_fu13_captures.tar.gz` and one
+  `af3_fu<N>_full_confidences.tar.gz` for each of follow-ups 17 to 22 and 24 to 33. The build compares each archive with the
+  freeze's list of the bucket (`bucket_objects.tsv`): a missing file, another file or another size stops it.
 - Every other archive is the file of version 2, byte for byte. `sums --previous` marks it keep, and it is not uploaded
   again.
 
-Expected: R1 55 files, R2 94 files. R2 grows to about 48.4 GB: version 2's 46.43 GB, about 1.3 GB of structures, ranking
-files and logs, about 0.6 GB of feature arrays, and part B of follow-up 22. `sums` stops a record above 50 GB or 100 files.
+Expected: R1 61 files, R2 96 files and about 48.9 GB, R3 37 files and about 16.9 GB. `sums` stops a record above 50 GB or 100
+files.
 
-The record texts (`records/R1/README.md`, `records/R2/README.md`, both `zenodo.json`) and the repository's `README.md`
-name the new freeze by names that start with FREEZE_V3 until E2 fills them in. `sums` refuses a plain file that still
-holds one (`PLACEHOLDER` in `release.py`).
+| record | what | before compression | expected size |
+|---|---|---|---|
+| R2 | the archives of version 2 that stay | | 46.22 GB |
+| R2 | `af3_fu22_28.tar.gz` | 7.26 GB | 2.13 GB (trial build of 2026-12-22) |
+| R2 | `af3_fu29_33.tar.gz` | 1.35 GB | 0.33 GB (trial build of 2026-12-22) |
+| R2 | `analysis_outputs.tar.gz`, `hlo_xla_dumps.tar.gz` | about 1.6 GB | about 0.21 GB |
+| R3 | `af3_fu13_captures.tar.gz` (40 files) | 6.76 GB | about 5.40 GB (0.799, local build of 2026-11-17) |
+| R3 | the 16 archives of full confidences (49,158 files) | 95.86 GB | about 11.5 GB (0.12, local build of follow-up 31's archive on 2026-12-22) |
 
-## E0. Before the freeze
+## E0. Done: the freezes
 
-Part B of follow-up 22 is complete and recorded on `main`, with its completion row and its sessions in
-`scripts/analysis_runs/tdt/sessions.txt`. The branch `freeze-v3` (worktree `$HOME/Desktop/af3-freeze-v3`) takes those
-commits. Then the `tdt` entry of `LATER_LABELS` in `release.py` gets the rule of part B (`tdt_atd_`, with its row), and
-`NOT_FROZEN_2228` in `scripts/freeze/make_freeze_manifest.py` lists every local session folder of part B that no list
-holds, with its row. The local dry run and the tests then pass:
+The freeze of follow-ups 22 to 28 (`253f4c40`, 769 sessions, `scripts/freeze/reproduce_followups2228.sh`), that of
+follow-ups 29, 30, 32 and 33 (`01fd4719`, 942 sessions, `reproduce_followups2933.sh`) and that of follow-up 31 (`51fa4abf`,
+948 sessions, `reproduce_followups31.sh`) were made on 2026-12-17 and 2026-12-18. Their rows are in section 10. `FREEZE`,
+`FREEZE_ID` and the two batches of `release.py` point at them. The last one holds every session of the others.
+
+## E1. Zenodo and laptop: reserve the DOIs, fill in the one of R3, test, commit (Lorenzo)
+
+`release.py` and the texts that point to R3 name it by a word that starts with R3_ZENODO until its DOI is reserved. A
+build stops before it writes anything while a text of its records, or a file of the tagged commit, still holds that word
+(`PLACEHOLDER` in `release.py`).
+
+1. R3: on https://zenodo.org/uploads/new, answer "No" to "Do you already have a DOI for this upload?", press "Get a DOI
+   now!", write the title, and save the draft. R1 and R2: on each published record press "New version", get the DOI in the
+   same way, and save the draft. The three drafts stay private. Do not delete them, or the DOIs are lost.
+2. Fill in the number of R3's DOI (its last digits) in the worktree of the release branch, run the tests, and commit:
 
 ```
-git -C $HOME/Desktop/af3-freeze-v3 merge main
-cd $HOME/Desktop/af3-freeze-v3
-analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --local_only --followups2228 --out $HOME/Desktop/af3_drafts/freeze_zenodo_v3_fu22_28/dryrun_local_partb
+cd $HOME/Desktop/af3-release-v3
+python3 $HOME/Desktop/af3_drafts/zenodo_v3_r3_20261222/applica_doi_r3.py --id NNNNNNNN
+python3 $HOME/Desktop/af3_drafts/zenodo_v3_r3_20261222/applica_doi_r3.py --id NNNNNNNN --write
+python3 $HOME/Desktop/af3_drafts/zenodo_v3_r3_20261222/lavoro/genera_modulo.py
+analysis/figures/.venv/bin/python -m pytest -q -p no:cacheprovider scripts/release
+git add README.md scripts/release
+git status --short
+git commit -F $HOME/Desktop/af3_drafts/zenodo_v3_r3_20261222/COMMIT_DOI_R3.txt
+```
+
+   Expected: 7 files changed, and nothing left in `git status`. The third command writes the texts for the web form again, with
+   the DOI in them.
+
+3. Give the three DOIs to the paper. The paper of the arXiv version cites them, and the records' READMEs cite the DOI of all
+   versions of R1 and R2 and the DOI of version 1 of R3.
+
+## E2. The paper's assets on main (Lorenzo)
+
+`paper/assets/` of version 3 of the preprint, `paper/NUMBERS.md` and the generators must be on `main` before the tag, since
+the tag gives both the code copy and `paper/assets/`. Build the assets before E4: a generator of the paper reads
+`results/release/inventory/sessions.csv` of version 2, which E4 writes again, and `build_assets.sh` stops on an input that
+changed. E4 keeps the file of version 2 in `results/release/lists_zenodo_v2/inventory/`.
+
+## E3. Merge and tag (Lorenzo)
+
+If `main` moved, merge it into the release branch in its worktree and run the whole test suite there, before the merge
+below. The tag stays local until E9 has passed.
+
+```
+git -C $HOME/Desktop/af3-release-v3 merge main
+cd $HOME/Desktop/af3-release-v3
 analysis/figures/.venv/bin/python -m pytest -q -p no:cacheprovider analysis/tests scripts/release
-```
-
-Expected: the dry run lists the 607 sessions of freeze `d706dffc` and those of the seven lists, and its summary names
-every local folder of these labels outside the lists with its row. `test_later_mapping_covers_the_local_launcher_records`
-finds no unmapped launcher record.
-
-## E1. Laptop: the freeze (read-only on the bucket)
-
-In the worktree, with `DATE` the day of the run (for example `DATE=20261211`):
-
-```
-cd $HOME/Desktop/af3-freeze-v3
-DATE=YYYYMMDD bash scripts/freeze/reproduce_followups2228.sh 2>&1 | tee $HOME/Desktop/af3_drafts/freeze_zenodo_v3_fu22_28/freeze_out.txt
-```
-
-The script refuses a folder that exists. Expected: the summary of `results/freeze/followups2228_YYYYMMDD/` lists the 607
-sessions of `d706dffc` first, unchanged, then those of follow-ups 22 to 28, with no missing folder and no CRC32C mismatch
-left unexplained. `results/freeze/INDEX.md` names it as the final freeze.
-
-## E2. Laptop: fill in the freeze, test, commit (Lorenzo commits)
-
-```
-python3 $HOME/Desktop/af3_drafts/freeze_zenodo_v3_fu22_28/applica_freeze_v3.py --freeze results/freeze/followups2228_YYYYMMDD
-python3 $HOME/Desktop/af3_drafts/freeze_zenodo_v3_fu22_28/applica_freeze_v3.py --freeze results/freeze/followups2228_YYYYMMDD --write
-analysis/figures/.venv/bin/python -m pytest -q -p no:cacheprovider analysis/tests scripts/release
-```
-
-The script checks that the SHA-256 of `manifest_sha256.tsv` is the identifier of `summary.md` and that `sessions.tsv`
-starts with the 607 sessions of `d706dffc`. Then it fills in the record texts and the repository's `README.md`, and
-points `FREEZE`, `FREEZE_ID` and the batch `followups2228` of `release.py` at the new freeze. It writes nothing if a check
-fails. The tests then run with the guard on: no record text may still name the freeze by FREEZE_V3. Then the freeze row of
-section 10 goes into `notes/analysis_plan.md`, and the branch is committed in its worktree.
-
-## E3. Merge, paper assets and tag (Lorenzo)
-
-`paper/assets/` of version 3 of the preprint must be on `main` before the tag (the paper branch merged), since the tag
-gives both the code copy and `paper/assets/`. If `main` moved after E0 (the paper branch merged, for example), merge it
-into `freeze-v3` again in the worktree and rerun the tests of E2 before the merge below. The tag stays local until E9 has
-passed.
-
-```
 cd $HOME/Desktop/alphafold-on-tpu
-git merge --ff-only freeze-v3
+git merge --ff-only release-v3
 git tag -a zenodo-v3 -m "Zenodo release, version 3 of the records, arXiv v3"
 git rev-parse 'zenodo-v3^{commit}'
+python3 scripts/release/release.py build --root results/af3 --out $HOME/af3_code_check_v3 --archives code_alphafold-on-tpu_zenodo-v3.tar.gz --code_ref zenodo-v3
 ```
+
+The last command builds only the code copy, in a few seconds, to a folder that can be deleted. If it refuses a file of the
+commit, fix it in a new commit on `main` and make the local tag again on that commit before going on.
 
 Every later step runs in the main checkout.
 
@@ -801,87 +810,184 @@ Every later step runs in the main checkout.
 The listing only reads the bucket. Nothing is written to the bucket.
 
 ```
-mkdir -p results/release/lists_zenodo_v2
-cp -Rp results/release/inventory results/release/layout.md results/release/layout.csv results/release/lists_zenodo_v2/
+[ -d results/release/lists_zenodo_v2 ] || { mkdir -p results/release/lists_zenodo_v2 && cp -Rp results/release/inventory results/release/layout.md results/release/layout.csv results/release/lists_zenodo_v2/ ; }
 gcloud storage ls -l -r 'gs://af2-tpu-benchmark-af3-results/af3/**' > results/release/inventory/bucket_listing.txt
 python3 scripts/release/release.py inventory
 python3 scripts/release/release.py layout
-python3 scripts/release/release.py scan --root results/af3 --out $HOME/af3_release_v3_scan --archives freeze.tar.gz,session_lists_launch_records.tar.gz,analysis_outputs.tar.gz,session_records_followups2228.tar.gz,af3_fu22_28.tar.gz
+python3 scripts/release/release.py scan --root results/af3 --out $HOME/af3_release_v3_scan --archives freeze.tar.gz,session_lists_launch_records.tar.gz,analysis_outputs.tar.gz,session_records_followups2228.tar.gz,session_records_followups2933.tar.gz,af3_fu22_28.tar.gz,af3_fu29_33.tar.gz
 ```
 
-Expected: `inventory` exits 0, with the sessions of the seven labels and of kind `outside_followups2228` added to
-`sessions.csv` and no unmapped session. If it exits 2, `unmapped_sessions.csv` lists the sessions: stop, and map each to
-its row in `LATER_LABELS` before going on. `layout` reports R1 with 16 archives and 55 files and R2 with 45 archives and
-94 files. `scan` exits 0, with home paths and the account address in wrapper logs only.
+Expected: `inventory` exits 0 with no unmapped session, and `sessions.csv` has 958 sessions of kind `outside_followups2228`
+and 736 of kind `outside_followups2933` at most (2 more launches of follow-ups 31 and 33 have launcher records on the laptop
+only, because the laptop was offline). If it exits 2, `unmapped_sessions.csv` lists the sessions: stop, and map each to its
+row in `LATER_LABELS` before going on. `layout` reports R1 with 18 archives and 61 files, R2 with 46 archives and 96 files,
+and R3 with 17 archives and 37 files. Its estimate for R2 is 49.9 GB, because its ratios are higher than the measured ones.
+`scan` exits 0, with home paths, the account address in 329 wrapper logs, and bare NAS host names in 4 analysis files. If a
+wrapper log with the account address is not on the redaction list, `scan` exits 2 and names it: check that the line is a
+message of `gcloud`, and add its path to `records/redact_email_paths.txt`. Either fix changes a file of the tag: commit it on
+`main`, make the local tag again on that commit, and run E4 again. The first command keeps version 2's lists only once, so a
+second run does not replace them.
 
 ## E5. Laptop: build the archives made locally
 
 ```
-python3 scripts/release/release.py build --root results/af3 --out results/release/build_v3 --archives freeze.tar.gz,session_lists_launch_records.tar.gz,analysis_outputs.tar.gz,session_records_followups2228.tar.gz,code_alphafold-on-tpu_zenodo-v3.tar.gz --code_ref zenodo-v3 --paper_ref zenodo-v3
-python3 scripts/release/release.py verify --out results/release/build_v3
+python3 scripts/release/release.py build --root results/af3 --out results/release/build_v3 --archives freeze.tar.gz,session_lists_launch_records.tar.gz,analysis_outputs.tar.gz,session_records_followups2228.tar.gz,session_records_followups2933.tar.gz,code_alphafold-on-tpu_zenodo-v3.tar.gz --code_ref zenodo-v3 --paper_ref zenodo-v3 && python3 scripts/release/release.py verify --out results/release/build_v3
 tar xzf results/release/build_v3/R1/code_alphafold-on-tpu_zenodo-v3.tar.gz -O CODE_COMMIT.txt | head -1
 ```
 
-Expected: 4 R1 archives and 1 R2 archive, "verify: OK", and the last command prints the hash of E3. A file of the tagged
+Expected: 5 R1 archives and 1 R2 archive, "verify: OK", and the last command prints the hash of E3. A file of the tagged
 commit that the guard refuses stops the build: fix it in a new commit and move the local tag before going on.
 
 ## E6. Laptop: the bundle the VM needs
 
 ```
-mkdir -p $HOME/af3_release_bundle_v3/hlo
-python3 scripts/release/release.py vm-lists --batch followups2228 --out $HOME/af3_release_bundle_v3
-awk -F'\t' '$2 == "hlo" {print $1}' results/freeze/followups1721_20261125/sessions.tsv > $HOME/af3_release_bundle_v3/hlo/sessions_release.txt
+mkdir -p $HOME/af3_release_bundle_v3/hlo $HOME/af3_release_bundle_v3/lists_followups2228 $HOME/af3_release_bundle_v3/lists_followups2933
+python3 scripts/release/release.py vm-lists --batch followups2228,followups2933,record3 --out $HOME/af3_release_bundle_v3
+python3 scripts/release/release.py vm-lists --batch followups2228 --out $HOME/af3_release_bundle_v3/lists_followups2228
+python3 scripts/release/release.py vm-lists --batch followups2933 --out $HOME/af3_release_bundle_v3/lists_followups2933
+awk -F'\t' '$2 == "hlo" {print $1}' results/freeze/followups31_20261218/sessions.tsv > $HOME/af3_release_bundle_v3/hlo/sessions_release.txt
 : > $HOME/af3_release_bundle_v3/hlo/sessions_outside.txt
-COPYFILE_DISABLE=1 tar czf $HOME/af3_release_bundle_v3/repo.tgz scripts/release LICENSES results/freeze/followups2228_YYYYMMDD/sessions.tsv results/freeze/followups2228_YYYYMMDD/comparison.tsv data/inputs data/inputs_official_data inputs/manifest.csv
-wc -l $HOME/af3_release_bundle_v3/sessions_release.txt $HOME/af3_release_bundle_v3/sessions_outside.txt $HOME/af3_release_bundle_v3/hlo/sessions_release.txt
+COPYFILE_DISABLE=1 tar czf $HOME/af3_release_bundle_v3/repo.tgz scripts/release LICENSES results/freeze/followups31_20261218/sessions.tsv results/freeze/followups31_20261218/comparison.tsv results/freeze/followups31_20261218/bucket_objects.tsv data/inputs data/inputs_official_data inputs/manifest.csv
+wc -l $HOME/af3_release_bundle_v3/sessions_release.txt $HOME/af3_release_bundle_v3/sessions_outside.txt $HOME/af3_release_bundle_v3/lists_followups2228/sessions_release.txt $HOME/af3_release_bundle_v3/lists_followups2933/sessions_release.txt $HOME/af3_release_bundle_v3/hlo/sessions_release.txt
 ```
 
-Expected: `sessions_release.txt` lists the sessions of the seven labels in the freeze, `sessions_outside.txt` their
-sessions outside it, and `hlo/sessions_release.txt` the 2 sessions of follow-up 16. Follow-up 27 ran on
-`data/inputs_official_data/`, and every other process on `data/inputs/`, so the bundle holds both.
+Expected: 512 sessions to release (3 of follow-up 13, 168 of follow-ups 17 to 21, 162 of 22 to 28 and 179 of 29 to 33), about
+1,694 outside, then 162, 179 and 2. `repo.tgz` is about 0.56 GB. Follow-up 27 ran on `data/inputs_official_data/`, and every
+other process on `data/inputs/`, so the bundle holds both. `bucket_objects.tsv` is what the R3 archives are compared with.
 
 ## E7. VM: create, copy, check, build, detached (cloud resource, Lorenzo)
 
 ```
-gcloud compute instances create af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --machine-type=e2-standard-8 --image-family=debian-12 --image-project=debian-cloud --boot-disk-size=150GB --boot-disk-type=pd-balanced --scopes=storage-ro --max-run-duration=8h --instance-termination-action=DELETE
-gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='mkdir -p ~/repo ~/hlo'
-gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a $HOME/af3_release_bundle_v3/repo.tgz $HOME/af3_release_bundle_v3/sessions_release.txt $HOME/af3_release_bundle_v3/sessions_outside.txt af3-release-build:~/
-gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a $HOME/af3_release_bundle_v3/hlo/sessions_release.txt $HOME/af3_release_bundle_v3/hlo/sessions_outside.txt af3-release-build:~/hlo/
-gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='tar xzf ~/repo.tgz -C ~/repo && python3 --version && ls ~/repo'
-gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='BATCH=followups2228 nohup bash ~/repo/scripts/release/vm_steps.sh all > ~/vm_steps.log 2>&1 < /dev/null & disown; echo started'
+gcloud compute instances create af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --machine-type=e2-standard-8 --image-family=debian-12 --image-project=debian-cloud --boot-disk-size=300GB --boot-disk-type=pd-balanced --scopes=storage-ro --max-run-duration=24h --instance-termination-action=DELETE
+gcloud compute scp --recurse --project=af2-tpu-benchmark --zone=europe-west4-a $HOME/af3_release_bundle_v3/repo.tgz $HOME/af3_release_bundle_v3/sessions_release.txt $HOME/af3_release_bundle_v3/sessions_outside.txt $HOME/af3_release_bundle_v3/lists_followups2228 $HOME/af3_release_bundle_v3/lists_followups2933 $HOME/af3_release_bundle_v3/hlo af3-release-build:~/
+gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='mkdir -p ~/repo && tar xzf ~/repo.tgz -C ~/repo && python3 --version && ls ~/repo ~/hlo'
+gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='BATCH=followups2228,followups2933,record3 nohup bash ~/repo/scripts/release/vm_steps.sh all > ~/vm_steps.log 2>&1 < /dev/null & disown; echo started'
 gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='grep -E "start|done|FAILED|!!|verify|status|archives" ~/vm_steps.log | cut -c1-200; tail -2 ~/vm_steps.log | cut -c1-200; df -h ~ | tail -1'
 ```
 
-When `~/vm_steps.log` ends with "build: done", the second build makes the XLA dumps apart, in its own root and output
-folder, with its own check of the inputs:
+When `~/vm_steps.log` ends with "build: done", make the reports of the inputs of each batch, for R1, and then the XLA dumps
+apart, in their own root and output folder, with their own check of the inputs:
 
 ```
+gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='for b in followups2228 followups2933; do python3 ~/repo/scripts/release/release.py check-inputs --root ~/bucket/af3 --repo ~/repo --out ~/check_$b --sessions "$(paste -sd, ~/lists_$b/sessions_release.txt)"; done'
 gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='ROOT=$HOME/bucket_hlo/af3 OUT=$HOME/release_hlo LISTS=$HOME/hlo ARCHIVES=hlo_xla_dumps.tar.gz nohup bash ~/repo/scripts/release/vm_steps.sh all > ~/vm_steps_hlo.log 2>&1 < /dev/null & disown; echo started'
 gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='grep -E "start|done|FAILED|!!|verify|status|archives" ~/vm_steps_hlo.log | cut -c1-200; tail -2 ~/vm_steps_hlo.log | cut -c1-200'
 ```
 
-Disk: the bucket copies of the sessions of follow-ups 22 to 28 take about 10 times their local light copy (6.2 GB before
-part B), so about 65 GB with part B. The 2 sessions of follow-up 16 take 1.8 GB. 150 GB leaves room. Expected: check-inputs
-"pass" in both logs, then the 2 archives of the batch and `hlo_xla_dumps.tar.gz`, and "verify: OK" twice.
+Expected: check-inputs "pass" in both logs and in the two reports (3,458 processes for follow-ups 22 to 28, 655 for 29 to
+33), the 4 archives of the two batches, the 17 of R3 and `hlo_xla_dumps.tar.gz`, and "verify: OK" twice.
 
-## E8. Laptop: copy back, delete the VM (Lorenzo), check the dumps
+The VM deletes itself, with its archives, 24 h after its creation. Finish E8 within that time.
+
+Disk: by the freeze's list, the sessions take 179.2 GB in the bucket (77.3 GB of follow-ups 17 to 21, 79.1 GB of 22 to 28,
+15.1 GB of 29 to 33, and 7.7 GB of the 3 sessions of follow-up 13), the 2 sessions of follow-up 16 1.8 GB, the archives about
+19.5 GB, and the bundle about 2.9 GB with its unpacked copy: about 204 GB. The disk is 300 GB, as in the build of 2026-11-25.
+
+Time, from the rates of the build of 2026-11-25 (`results/release/build_20261125/vm_steps.log`: 143 GiB copied in 16 min,
+7,484 processes checked in 4 min, 54,900 MiB packaged and verified in 88 min):
+
+| step | what | expected |
+|---|---|---|
+| copy | 167 GiB | about 20 min |
+| check-inputs | 512 sessions, about 8,300 processes, and the two reports by batch | about 10 min |
+| build and verify | 111 GB before compression | about 2 h 50 min |
+| the XLA dumps apart | 1.8 GB | about 5 min |
+| | **total, without surprises** | **about 3.5 h** |
+
+Cost, at the indicative prices of Parts A and B (check the current price pages before running):
+
+| item | quantity | price | cost |
+|---|---|---|---|
+| e2-standard-8, europe-west4, on demand | about 5 h with the upload or the copy back (24 h at most) | about 0.30 USD/h | about 1.50 USD (7.20 at most) |
+| pd-balanced boot disk, 300 GB | the same | about 0.11 USD per GB-month | about 0.25 USD (1.10 at most) |
+| Cloud Storage reads (class B operations) and listings | about 245,000 objects | 0.0004 USD per 1,000 | about 0.10 USD |
+| internet egress, once: R3 to Zenodo or to the laptop, the rest to the laptop | about 18.2 GiB | about 0.12 USD/GiB | about 2.20 USD |
+| **total** | | | **about 4 USD (10.60 at most)** |
+
+## E8. Send R3 from the VM, copy the rest back, delete the VM (Lorenzo)
+
+R3 goes to its draft directly from the VM (form 2 of Part B). Through the laptop it would take 2.8 h to download and as long to
+upload at 1.7 MB/s, and 17 GB of the laptop's disk. The archives of R1 and R2 (2.6 GB) go through the laptop, as in every
+version, because their records are finished there with `--previous`.
+
+First finish the files of R3 on the VM. `vm_steps.sh` has already written its `README.md`, `LICENCES.md` and `SHA256SUMS`,
+and read every member of its archives. Then create a token with the `deposit:write` scope only, which cannot publish
+(https://zenodo.org/account/settings/applications/), open an interactive shell on the VM, and type the token at the prompt:
 
 ```
-mkdir -p results/release/build_v3/from_vm/R1 results/release/build_v3/from_vm/R2 results/release/build_v3/from_vm_hlo/R2
-gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R2/af3_fu22_28.tar.gz*' results/release/build_v3/R2/
-gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R1/outside_freeze_records_followups2228.tar.gz*' results/release/build_v3/R1/
+gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a
+```
+
+```
+ls ~/release/R3 | wc -l
+R3_ID=$(python3 -c 'import os, sys; sys.path.insert(0, os.path.expanduser("~/repo/scripts/release")); import release; print(release.zenodo_id("R3"))'); echo "$R3_ID"
+API=https://zenodo.org/api/deposit/depositions
+upload() {  # upload ID FOLDER: every file of FOLDER into the draft ID
+  bucket=$(curl -sS --fail -H "Authorization: Bearer $ZENODO_TOKEN" "$API/$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["links"]["bucket"])')
+  for f in "$2"/*; do
+    echo "== $f"
+    curl -sS --fail --retry 3 --retry-delay 30 --retry-all-errors -o /dev/null -A 'alphafold-on-tpu-release' -H "Authorization: Bearer $ZENODO_TOKEN" --upload-file "$f" "$bucket/$(basename "$f")" || echo "FAILED $f"
+  done
+}
+check() {  # check ID FOLDER
+  curl -sS --fail -H "Authorization: Bearer $ZENODO_TOKEN" "$API/$1/files" > ~/zenodo_files_$1.json
+  python3 - "$2" ~/zenodo_files_$1.json <<'PY'
+import hashlib, json, pathlib, sys
+folder, listing = pathlib.Path(sys.argv[1]), json.load(open(sys.argv[2]))
+remote = {f['filename']: f for f in listing}
+local = {p.name: p for p in folder.iterdir() if p.is_file()}
+print('files: local', len(local), 'remote', len(remote), 'missing', sorted(set(local) - set(remote)), 'extra', sorted(set(remote) - set(local)))
+bad = 0
+for name in sorted(set(local) & set(remote)):
+  h = hashlib.md5()
+  with open(local[name], 'rb') as f:
+    while block := f.read(1 << 22):
+      h.update(block)
+  if h.hexdigest() != remote[name]['checksum'].replace('md5:', ''):
+    print('DIFFERS', name)
+    bad += 1
+print('differing', bad)
+PY
+}
+```
+
+Expected: 37 files, and the number of R3's DOI. The two functions are those of form 2 of Part B. Do not paste Part B's own block
+here: it also uploads to the records of version 1. Then paste this line alone, and type the token:
+
+```
+read -rs ZENODO_TOKEN; echo "token read: ${#ZENODO_TOKEN} characters"
+```
+
+Then:
+
+```
+upload "$R3_ID" ~/release/R3 2>&1 | tee ~/upload_R3.log
+grep -c FAILED ~/upload_R3.log
+check "$R3_ID" ~/release/R3
+unset ZENODO_TOKEN
+exit
+```
+
+Expected: 0 failed, no file missing or extra, `differing 0`. The metadata of R3 are never sent through this endpoint, which
+takes no custom licence: they are filled in by hand in the web form (E11). Revoke the token on the same Zenodo page.
+
+Then the files for the laptop. `from_vm/R3/` keeps the lists of R3, which the next version needs:
+
+```
+mkdir -p results/release/build_v3/from_vm/R1 results/release/build_v3/from_vm/R2 results/release/build_v3/from_vm_hlo/R2 results/release/build_v3/from_vm/R3
+gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R2/af3_fu22_28.tar.gz*' 'af3-release-build:~/release/R2/af3_fu29_33.tar.gz*' results/release/build_v3/R2/
+gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R1/outside_freeze_records_followups2228.tar.gz*' 'af3-release-build:~/release/R1/outside_freeze_records_followups2933.tar.gz*' results/release/build_v3/R1/
 gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release_hlo/R2/hlo_xla_dumps.tar.gz*' results/release/build_v3/R2/
-gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/inputs_check.*' results/release/build_v3/from_vm/
+gcloud compute scp --recurse --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/inputs_check.*' 'af3-release-build:~/check_followups2228' 'af3-release-build:~/check_followups2933' results/release/build_v3/from_vm/
 gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R1/REDACTIONS.tsv' results/release/build_v3/from_vm/R1/
 gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R2/REDACTIONS.tsv' results/release/build_v3/from_vm/R2/
 gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release_hlo/R2/REDACTIONS.tsv' 'af3-release-build:~/release_hlo/inputs_check.*' results/release/build_v3/from_vm_hlo/R2/
-gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='sha256sum release/R2/af3_fu22_28.tar.gz* release/R1/outside_freeze_records_followups2228.tar.gz* release_hlo/R2/hlo_xla_dumps.tar.gz*' > results/release/build_v3/vm_sha256.txt
-gcloud compute instances delete af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --quiet
-gcloud compute instances list --project=af2-tpu-benchmark --filter='name=af3-release-build'
+gcloud compute scp --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R3/*.sha256' 'af3-release-build:~/release/R3/SHA256SUMS' 'af3-release-build:~/release/R3/README.md' 'af3-release-build:~/release/R3/LICENCES.md' 'af3-release-build:~/zenodo_files_*.json' 'af3-release-build:~/upload_R3.log' 'af3-release-build:~/vm_steps*.log' results/release/build_v3/from_vm/R3/
+gcloud compute ssh af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --command='sha256sum release/R2/af3_fu22_28.tar.gz* release/R2/af3_fu29_33.tar.gz* release/R1/outside_freeze_records_followups2228.tar.gz* release/R1/outside_freeze_records_followups2933.tar.gz* release_hlo/R2/hlo_xla_dumps.tar.gz*' > results/release/build_v3/vm_sha256.txt
 ```
 
-Then check the copies and the dumps. The manifest of version 2's `hlo_xla_dumps.tar.gz` is kept from the build of version 1
-(`$HOME/af3_release_1316/R2/`, the same file Zenodo holds, as `SHA256SUMS` of version 2 shows):
+Check the copies and the dumps before deleting the VM. The manifest of version 2's `hlo_xla_dumps.tar.gz` is kept from the
+build of version 1 (`$HOME/af3_release_1316/R2/`, the same file Zenodo holds, as `SHA256SUMS` of version 2 shows):
 
 ```
 sed -e 's|release_hlo/R2/|R2/|' -e 's|release/R|R|' results/release/build_v3/vm_sha256.txt > results/release/build_v3/vm_sha256_local.txt
@@ -894,27 +1000,53 @@ diff $HOME/af3_release_1316/R2/hlo_xla_dumps.tar.gz.sha256 results/release/build
 Expected: every copy OK, the two SHA-256 of the old manifest agree, and `diff` shows one changed line, the one of
 `NOTICE_XLA_DUMPS.txt`. Any other line stops the release: a dump file changed.
 
-## E9. Laptop: finish and verify the two records against version 2
+**Without a token on the VM.** Copy R3 to the laptop before deleting the VM, check it there, and upload it in the web form
+(E11). At 1.7 MB/s this takes about 2.8 h for each direction. It needs about 20 GB free with the other archives. The laptop had
+31 GiB free on 2026-12-22, so about 13 GB would be left.
+
+```
+df -h $HOME
+gcloud compute scp --recurse --project=af2-tpu-benchmark --zone=europe-west4-a 'af3-release-build:~/release/R3' results/release/build_v3/
+(cd results/release/build_v3/R3 && shasum -a 256 -c SHA256SUMS)
+```
+
+This way there is no `~/upload_R3.log` and no `~/zenodo_files_*.json`: leave them out of the copy to `from_vm/R3/` above, and
+skip E12's commands, since `sums` in E9 then writes the lists of R3 itself.
+
+**Delete the VM** only when every copy is OK, `diff` shows the one line, and R3 is either in its draft (`differing 0`) or on the
+laptop with its `SHA256SUMS` OK. The VM holds the only other copy of R3.
+
+```
+gcloud compute instances delete af3-release-build --project=af2-tpu-benchmark --zone=europe-west4-a --quiet
+gcloud compute instances list --project=af2-tpu-benchmark --filter='name=af3-release-build'
+```
+
+## E9. Laptop: finish and verify R1 and R2 against version 2
 
 ```
 python3 scripts/release/release.py merge-redactions --out results/release/build_v3 --record R1 --from results/release/build_v3/from_vm/R1/REDACTIONS.tsv
 python3 scripts/release/release.py merge-redactions --out results/release/build_v3 --record R2 --from results/release/build_v3/from_vm/R2/REDACTIONS.tsv
 python3 scripts/release/release.py merge-redactions --out results/release/build_v3 --record R2 --from results/release/build_v3/from_vm_hlo/R2/REDACTIONS.tsv
-cp results/release/build_v3/from_vm/inputs_check.csv results/release/build_v3/R1/release_inputs_check_followups2228.csv
-cp results/release/build_v3/from_vm/inputs_check.json results/release/build_v3/R1/release_inputs_check_followups2228.json
-python3 scripts/release/release.py sums --out results/release/build_v3 --previous results/release/build_20261130
-python3 scripts/release/release.py verify --out results/release/build_v3 --previous results/release/build_20261130
+cp results/release/build_v3/from_vm/check_followups2228/inputs_check.csv results/release/build_v3/R1/release_inputs_check_followups2228.csv
+sed 's|/home/[^/]*/|~/|' results/release/build_v3/from_vm/check_followups2228/inputs_check.json > results/release/build_v3/R1/release_inputs_check_followups2228.json
+cp results/release/build_v3/from_vm/check_followups2933/inputs_check.csv results/release/build_v3/R1/release_inputs_check_followups2933.csv
+sed 's|/home/[^/]*/|~/|' results/release/build_v3/from_vm/check_followups2933/inputs_check.json > results/release/build_v3/R1/release_inputs_check_followups2933.json
+python3 scripts/release/release.py sums --out results/release/build_v3 --previous results/release/build_20261130 && python3 scripts/release/release.py verify --out results/release/build_v3 --previous results/release/build_20261130
 ```
 
-Expected: "verify: OK". R1: 55 files, with `freeze.tar.gz`, `session_lists_launch_records.tar.gz` (each with its
-manifest), `README.md`, `LICENCES.md`, `REDACTIONS.tsv`, `SHA256SUMS` and the `release_*` files that E4 changed marked
-replace, the 2 archives of the batch and the code archive of `zenodo-v3` (each with its manifest) and the 2 check files
-marked add, the code archive of `zenodo-v2` and its manifest marked delete, and the rest keep. R2: 94 files, with
+Expected: "verify: OK", and in the lines of `sums` "record 61 files" for R1 and "record 96 files" for R2. Any other count
+stops the release, since `verify` does not know which archives should be there. `sed` takes the home folder of the VM out of the
+two reports. R1: 61 files, with `freeze.tar.gz`, `session_lists_launch_records.tar.gz` (each with its
+manifest), `README.md`, `LICENCES.md`, `REDACTIONS.tsv`, `SHA256SUMS` and the `release_*` files that changed marked replace,
+the 4 archives of the two batches and the code archive of `zenodo-v3` (each with its manifest) and the 4 check files marked
+add, the code archive of `zenodo-v2` and its manifest marked delete, and the rest keep. R2: 96 files, with
 `analysis_outputs.tar.gz` and `hlo_xla_dumps.tar.gz` (each with its manifest), `README.md`, `LICENCES.md`,
-`REDACTIONS.tsv` and `SHA256SUMS` marked replace, `af3_fu22_28.tar.gz` and its manifest marked add, and the rest keep. If
-any other archive is marked replace, stop and compare its manifest with version 2's before going on. The check of the
-inputs of the 2 sessions of follow-up 16 stays in `from_vm_hlo/` and is not a file of the records: those sessions are
-already in `release_inputs_check_followups1316.csv`.
+`REDACTIONS.tsv` and `SHA256SUMS` marked replace, `af3_fu22_28.tar.gz` and `af3_fu29_33.tar.gz` (each with its manifest)
+marked add, and the rest keep. If any other archive is marked replace, stop and compare its manifest with version 2's before
+going on. If R3 was copied to the laptop, `sums` also writes `zenodo_changes_R3.csv`, 37 files, all marked add. The check of
+the inputs of the 2 sessions of follow-up 16 stays in `from_vm_hlo/`, and that of the whole VM build in `from_vm/`. They are not
+files of the records: `release_inputs_check_followups1316.csv` and `release_inputs_check_followups1721.csv`, in R1 since
+version 1, cover the sessions of follow-ups 13, 16, and 17 to 21.
 
 ## E10. Push (Lorenzo)
 
@@ -924,21 +1056,34 @@ git push origin zenodo-v3
 git push archive main zenodo-v3
 ```
 
-## E11. Zenodo: a new version of each record in the web form (Lorenzo)
+## E11. Zenodo: the three drafts in the web form (Lorenzo)
 
-On each published record, press "New version". Zenodo starts the new version with every file of version 2. Follow
+R1 and R2: open the drafts of E1 (the "New version" of each record). Each holds every file of version 2. Follow
 `results/release/build_v3/zenodo_changes_<record>.csv`: delete each file marked `replace` or `delete`, upload each file
 marked `replace` or `add` from `results/release/build_v3/<record>/`, and leave each file marked `keep`. Fill in the
-description and the version from the record's `zenodo.json`, add the related works `https://osf.io/tnk2x` and
-`https://osf.io/qud2y` ("Is documented by", resource type "Other"), and leave the publication date to the day of
-publication. Compare the MD5 Zenodo shows with the `md5` column, check R2's custom licence, and publish by hand. A new
-version gets its own DOI, and the DOI of all versions of each record stays the same. To cite the new DOIs in the paper
-before publishing, reserve them first. In the form of each new version, under "Digital Object Identifier", answer "No" to
-"Do you already have a DOI for this upload?", press "Get a DOI now!", and save the draft. The reserved DOI is the one the
-version keeps when it is published.
+description and the version from the record's `zenodo.json`, and add its new related works (R3's DOI, and
+`https://osf.io/tnk2x`, `https://osf.io/qud2y`, `https://osf.io/hsxdp` and `https://osf.io/z6tmd`, each "Is documented by",
+resource type "Other"). Compare the MD5 Zenodo shows with the `md5` column.
+
+R3: open its draft of E1, which holds the 37 files of E8, and fill in every field from `records/R3/zenodo.json`. Its licence is a
+custom one, as R2's: in the Licenses field remove the default licence, choose "Add custom", title `AlphaFold 3 Output Terms of
+Use`, link `https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md`.
+
+**Before publishing, check that the previews of R2 and R3 show the custom licence and no CC licence.** Set the publication date
+to the day of publication, and publish the three by hand on the same day, with version 3 of the preprint. A published record
+cannot be deleted. The DOI of all versions of R1 and of R2 stays the same.
 
 ## E12. Keep the build records
 
 `results/release/build_v3/` holds both `SHA256SUMS`, both `REDACTIONS.tsv`, `zenodo_files_<id>.json`,
-`zenodo_changes_<record>.csv` and `vm_sha256.txt`. It is the `--previous` of a later version. `results/` is not committed.
-`results/release/lists_zenodo_v2/` keeps the lists of version 2.
+`zenodo_changes_<record>.csv` and `vm_sha256.txt`. It is the `--previous` of a later version, which also needs R3 there:
+
+```
+mkdir -p results/release/build_v3/R3
+cp results/release/build_v3/from_vm/R3/SHA256SUMS results/release/build_v3/from_vm/R3/README.md results/release/build_v3/from_vm/R3/LICENCES.md results/release/build_v3/R3/
+cp results/release/build_v3/from_vm/R3/zenodo_files_*.json results/release/build_v3/
+```
+
+Do not run `sums` on `build_v3` again after this: `R3/` holds only its lists, and `sums` would write them again from what it finds.
+The later version empties `NEW_RECORDS` in `release.py`, so that R3 is compared with `--previous` too. `results/` is not
+committed. `results/release/lists_zenodo_v2/` keeps the lists of version 2.

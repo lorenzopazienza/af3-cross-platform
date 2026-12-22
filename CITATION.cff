@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 type: software
-title: "Same Seed, Different Top Prediction: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs"
+title: "Same Seed, Different Top-Ranked Sample: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs"
 authors:
   - family-names: Pazienza
     given-names: Lorenzo
@@ -13,7 +13,7 @@ repository-code: "https://github.com/lorenzopazienza/af3-cross-platform"
 version: zenodo-v3
 preferred-citation:
   type: article
-  title: "Same Seed, Different Top Prediction: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs"
+  title: "Same Seed, Different Top-Ranked Sample: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs"
   authors:
     - family-names: Pazienza
       given-names: Lorenzo

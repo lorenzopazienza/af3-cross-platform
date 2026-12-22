@@ -1,0 +1,154 @@
+{
+ "metadata": {
+  "title": "AlphaFold3 on TPU and GPU: layer captures and full confidences",
+  "version": "v1",
+  "description": "<p>Record R3 of the study holds two sets of files from its AlphaFold3 v3.0.4 runs on TPU v5e, TPU v6e, NVIDIA L4, A100, and H100, and an Intel Xeon CPU: the 40 layer captures of follow-up 13, and the 49,158 full confidence files of follow-ups 17 to 33 that are not in record R2. They come from the 948 sessions of the data freeze 51fa4abfdb208df0964331cbdcd12d19d04926637018d36bf472988c1ad6d759. They are a separate record because Zenodo allows 50 GB per record.</p><p><strong>By using this information, you agree to AlphaFold 3 Output Terms of Use found at https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md.</strong> Non-commercial use only. Any use must cite Abramson, J. et al. Accurate structure prediction of biomolecular interactions with AlphaFold 3. Nature (2024). No Creative Commons licence applies to this record. Every archive holds a Legally Binding Terms of Use text file (LEGALLY_BINDING_TERMS_OF_USE.txt) and a copy of the Terms.</p><p>No model parameters are in this record. They are available only from Google DeepMind. The inputs with ColabFold MSAs, the data freeze, and the run records are in record R1, 10.5281/zenodo.24057469 (all versions). The structures, the summary confidences and the logs of the same runs, and the analysis outputs, are in record R2, 10.5281/zenodo.24057543 (all versions), under the same terms.</p><p>The study is pre-registered on OSF. The project is https://osf.io/qtz3v and the main study's registration is https://osf.io/fegsy. The addenda are those of follow-ups 10 (https://osf.io/nsbgp), 11 (https://osf.io/64bpy), 13 (https://osf.io/c4kh7), 14 (https://osf.io/eafkx), 15 (https://osf.io/h9yw8), 16 (https://osf.io/hcxm7), 17 (https://osf.io/x4hry), 18 (https://osf.io/mq8fh), 19 (https://osf.io/4cbgf), 20 (https://osf.io/hjf8z), 21 (https://osf.io/ctv2d), 22 to 27 (one addendum for the six, https://osf.io/tnk2x), 28 (https://osf.io/qud2y), and 29 to 33 (one addendum for the five, https://osf.io/z6tmd). A further addendum registers the new dates of part B of follow-up 22 (https://osf.io/hsxdp).</p><p>Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This record starts with version 3 of the preprint (arXiv:2611.34462v3) and goes with version 3 of records R1 and R2. Each archive has a manifest with the SHA-256 of every file in it.</p>",
+  "keywords": [
+   "AlphaFold 3",
+   "protein structure prediction",
+   "TPU",
+   "GPU",
+   "benchmark",
+   "reproducibility",
+   "full confidences",
+   "pre-registration"
+  ],
+  "rights": [
+   {
+    "title": {
+     "en": "AlphaFold 3 Output Terms of Use"
+    },
+    "link": "https://github.com/google-deepmind/alphafold3/blob/main/OUTPUT_TERMS_OF_USE.md"
+   }
+  ],
+  "related_identifiers": [
+   {
+    "identifier": "https://github.com/lorenzopazienza/af3-cross-platform",
+    "relation": "isSupplementedBy",
+    "resource_type": "software"
+   },
+   {
+    "identifier": "arXiv:2611.34462",
+    "relation": "isSupplementTo",
+    "resource_type": "publication-preprint"
+   },
+   {
+    "identifier": "10.5281/zenodo.24057469",
+    "relation": "isDerivedFrom",
+    "resource_type": "dataset"
+   },
+   {
+    "identifier": "10.5281/zenodo.24057543",
+    "relation": "isSupplementTo",
+    "resource_type": "dataset"
+   },
+   {
+    "identifier": "10.1038/s41586-024-07487-w",
+    "relation": "references",
+    "resource_type": "publication-article"
+   },
+   {
+    "identifier": "https://osf.io/qtz3v",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/fegsy",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/nsbgp",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/64bpy",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/c4kh7",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/eafkx",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/h9yw8",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/hcxm7",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/x4hry",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/mq8fh",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/4cbgf",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/hjf8z",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/ctv2d",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/tnk2x",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/qud2y",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/hsxdp",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   },
+   {
+    "identifier": "https://osf.io/z6tmd",
+    "relation": "isDocumentedBy",
+    "resource_type": "other"
+   }
+  ],
+  "upload_type": "dataset",
+  "access_right": "open",
+  "language": "eng",
+  "creators": [
+   {
+    "name": "Pazienza, Lorenzo",
+    "orcid": "0009-0006-1687-0125"
+   }
+  ],
+  "contributors": [
+   {
+    "name": "Pazienza, Lorenzo",
+    "type": "ContactPerson",
+    "orcid": "0009-0006-1687-0125"
+   }
+  ],
+  "notes": "Contact: lorenzo.pazienza@gmail.com"
+ }
+}

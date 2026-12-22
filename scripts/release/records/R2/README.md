@@ -3,8 +3,9 @@
 Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@gmail.com.
 Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 3 of this record, which goes with version 3 of
 the preprint (arXiv:2611.34462v3). The paper's supplementary material is appended to the paper on arXiv (arXiv:2611.34462).
-The companion record, 10.5281/zenodo.24057469 (all versions), holds the inputs with ColabFold MSAs, the targets, the
-manifests, the data freeze and the run records. This record is 10.5281/zenodo.24057543 (all versions). Versions 1 and 2 of
+Two companion records go with it. Record R1, 10.5281/zenodo.24057469 (all versions), holds the inputs with ColabFold MSAs,
+the targets, the manifests, the data freeze and the run records. Record R3, 10.5281/zenodo.R3_ZENODO_ID (version 1), holds
+the layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not here, under the same terms. This record is 10.5281/zenodo.24057543 (all versions). Versions 1 and 2 of
 this record are 10.5281/zenodo.24057544 and 10.5281/zenodo.24665587 (below). The code is at
 https://github.com/lorenzopazienza/af3-cross-platform, the repository commit tagged zenodo-v3.
 A copy of that commit is in record R1.
@@ -13,7 +14,9 @@ The study is pre-registered on OSF. The project is https://osf.io/qtz3v and the 
 https://osf.io/fegsy. The addenda are those of follow-up 10 (https://osf.io/nsbgp), 11 (https://osf.io/64bpy), 13
 (https://osf.io/c4kh7), 14 (https://osf.io/eafkx), 15 (https://osf.io/h9yw8), 16 (https://osf.io/hcxm7), 17
 (https://osf.io/x4hry), 18 (https://osf.io/mq8fh), 19 (https://osf.io/4cbgf), 20 (https://osf.io/hjf8z), 21
-(https://osf.io/ctv2d), 22 to 27 (one addendum for the six, https://osf.io/tnk2x) and 28 (https://osf.io/qud2y).
+(https://osf.io/ctv2d), 22 to 27 (one addendum for the six, https://osf.io/tnk2x), 28 (https://osf.io/qud2y), and 29 to
+33 (one addendum for the five, https://osf.io/z6tmd). A further addendum registers the new dates of part B of follow-up
+22 (https://osf.io/hsxdp).
 
 ## Terms of use of this record
 
@@ -57,14 +60,14 @@ Please also cite the paper when using these data (arXiv:2611.34462).
 
 AlphaFold3 v3.0.4 outputs (official model parameters, AlphaFold3's defaults: 10 recycles, 5 diffusion samples per
 seed) from the study, run on TPU v5e, TPU v6e, NVIDIA L4, A100 and H100, and an Intel Xeon CPU, covering the main study,
-follow-ups 1 to 28 and the two later measurements `memlimit_ah` and `warm_th`.
+follow-ups 1 to 33 and the two later measurements `memlimit_ah` and `warm_th`.
 **No model parameters (weights) are included.** They are available only from Google DeepMind
 (https://github.com/google-deepmind/alphafold3).
 
-The outputs of the study come from the 769 sessions of the data freeze
-`253f4c4016ce6024b995ccfd0b3addf740a3d697b38ff827e9df020a50147912` (the SHA-256 of
-`results/freeze/followups2228_20261217/manifest_sha256.tsv` in record R1, which lists every frozen file with its SHA-256). Other
-archives hold other material, under the same terms: the results of AlphaFold3's data pipeline with the three deliveries of follow-up
+The outputs of the study come from the 948 sessions of the data freeze
+`51fa4abfdb208df0964331cbdcd12d19d04926637018d36bf472988c1ad6d759` (the SHA-256 of
+`results/freeze/followups31_20261218/manifest_sha256.tsv` in record R1). The manifest of each archive here gives the SHA-256
+of every file in it. Other archives hold other material, under the same terms: the results of AlphaFold3's data pipeline with the three deliveries of follow-up
 6, which have their own freezes (below), the superseded or engineering sessions (not used in any reported result) and the analysis
 outputs derived from the study's outputs.
 
@@ -98,10 +101,11 @@ outputs derived from the study's outputs.
 | `af3_hlo.tar.gz` | follow-up 16, the compiled model on the v5e and the v6e (2 sessions) | structures, full confidences and logs |
 | `hlo_xla_dumps.tar.gz` | follow-up 16 | the XLA dumps of every process (`<run>/<target>/xla_dump/`, 21,696 files: HLO and MLIR text, buffer assignment and memory reports, compiler options), with the Apache License 2.0 of AlphaFold 3's code they are compiled from (`LICENSE_ALPHAFOLD3_CODE_APACHE-2.0.txt`) and `NOTICE_XLA_DUMPS.txt`. They hold no model parameters: the parameters are arguments of the compiled model, not constants, and the build refuses any dump with more than 65,536 characters of printed constants. Home paths are redacted. As released here, the dumps are AlphaFold 3 Output under the Output Terms. The Apache License 2.0 covers the code they are compiled from |
 | `af3_memlimit_ah_warm_th.tar.gz` | the memory limit on the A100 and H100 (`memlimit_ah`, 2 sessions; 7D5C padded to larger buckets) and the warm cost on the L4 Triton arm and the H100 (`warm_th`, 2 sessions) | structures, full confidences and logs |
-| `af3_fu17_21.tar.gz` | follow-ups 17 to 21 (`dtp` 85, `tri` 17, `rcf` 21, `aut` 24 and `xvm` 21 sessions): the float32 trunk at the default precision, Triton attention on the H100 and the A100, recompilation of the float32 trunk on the other 50 targets, the L4 without autotuning, recompilation on new VMs | structures (`*_model.cif`), `*_summary_confidences.json`, `*_ranking_scores.csv`, `TERMS_OF_USE.md` and logs; no full confidences (Left out, below) |
+| `af3_fu17_21.tar.gz` | follow-ups 17 to 21 (`dtp` 85, `tri` 17, `rcf` 21, `aut` 24 and `xvm` 21 sessions): the float32 trunk at the default precision, Triton attention on the H100 and the A100, recompilation of the float32 trunk on the other 50 targets, the L4 without autotuning, recompilation on new VMs | structures (`*_model.cif`), `*_summary_confidences.json`, `*_ranking_scores.csv`, `TERMS_OF_USE.md` and logs. The other full confidences are in record R3 (Left out, below) |
 | `af3_fu17_v6fd_full_outputs.tar.gz` | follow-up 17, the 20 processes its check 5 compares byte for byte (V6fd r2, and V6fd r1 seed 1 on the 10 pilot targets) | every other output file of these processes: the full `*_confidences.json` and `*_data.json`, so that the check can be repeated from the public records |
-| `af3_fu22_28.tar.gz` | follow-ups 22 to 28 (the labels `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`, 162 sessions): XLA's deterministic flag with Triton attention, featurisation on the host CPU family of the H100 arms, the float32 trunk at the highest matmul precision with Triton attention, recompilation on new VMs of the highest-precision arms, of the CPU arm and of the TPU arms of follow-up 6, and the Python patch release on the GPUs | structures (`*_model.cif`), `*_summary_confidences.json`, `*_ranking_scores.csv`, `TERMS_OF_USE.md` and logs, and the feature arrays of follow-up 23 (`arrays/seed-<s>.npz`). No full confidences and no `*_data.json` (Left out, below) |
-| `analysis_outputs.tar.gz` | every analysis of the study and its follow-ups | the derived analysis outputs (`results/analysis/`: per-sample tables such as `samples.csv` with ranking scores, pLDDT, ipTM, M1 and DockQ, contrasts, reports and run logs, including every analysis after 8 November: `campaign`, `ranking`, `prec5_exploratory`, `memlimit_ah`, `warm_th`, `fu13`, `fu14`, `returned`, `rare`, `rounded`, `winners`, `cpu_matched`, `rcx`, `winners_ext`, `pb_flips`, `best25`, `hlo`, `gtat`, `tri`, `dtp`, `rcf`, `aut` and `xvm`, those added in version 2 of this record, `fu03_a6`, `mainout` and `ties11`, and those of follow-ups 22 to 28, added in version 3, `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`), the tables and figures of the earlier analyses (`results/paper_assets/`, `results/paper_assets_*/`, with `sources.tsv`, the SHA-256 of every input they were made from), and the paper's own tables and figures (`paper/assets/`, from the repository commit tagged `zenodo-v3`, named in `PAPER_ASSETS_COMMIT.txt`, as in version 3 of the preprint); they carry values computed from AlphaFold3 outputs, so they are released here under the same terms. The code that made them is in the repository (`analysis/`, `scripts/analysis_runs/`) and in its copy in record R1, and the session lists they were run on are in record R1 |
+| `af3_fu22_28.tar.gz` | follow-ups 22 to 28 (the labels `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco` and `pyv`, 162 sessions): XLA's deterministic flag with Triton attention, featurisation on the host CPU family of the H100 arms, the float32 trunk at the highest matmul precision with Triton attention, recompilation on new VMs of the highest-precision arms, of the CPU arm and of the TPU arms of follow-up 6, and the Python patch release on the GPUs | structures (`*_model.cif`), `*_summary_confidences.json`, `*_ranking_scores.csv`, `TERMS_OF_USE.md` and logs, and the feature arrays of follow-up 23 (`arrays/seed-<s>.npz`). The full confidences are in record R3 (Left out, below) |
+| `af3_fu29_33.tar.gz` | follow-ups 29 to 33 (`pyh` 10, `rcd` 8, `cch` 6, `f32c` 120, and `mlf` 35 sessions): the Python patch release with XLA attention on the H100 and the A100, recompilation of the H100 float32 arm at the default matmul precision, the compilation cache without the environment variable and shared between VMs, the float32 trunk on the Xeon CPU, and the memory limit per chip with the float32 trunk (7D5C padded to larger buckets) | structures (`*_model.cif`), `*_summary_confidences.json`, `*_ranking_scores.csv`, `TERMS_OF_USE.md` and logs. 10 of the 35 processes of follow-up 33 ran out of memory and have a log but no prediction. The full confidences are in record R3 (Left out, below) |
+| `analysis_outputs.tar.gz` | every analysis of the study and its follow-ups | the derived analysis outputs (`results/analysis/`: per-sample tables such as `samples.csv` with ranking scores, pLDDT, ipTM, M1 and DockQ, contrasts, reports and run logs, including every analysis after 8 November: `campaign`, `ranking`, `prec5_exploratory`, `memlimit_ah`, `warm_th`, `fu13`, `fu14`, `returned`, `rare`, `rounded`, `winners`, `cpu_matched`, `rcx`, `winners_ext`, `pb_flips`, `best25`, `hlo`, `gtat`, `tri`, `dtp`, `rcf`, `aut` and `xvm`, those added in version 2 of this record, `fu03_a6`, `mainout` and `ties11`, and those added in version 3, of follow-ups 22 to 33, `tdt`, `feh`, `trf`, `rch`, `rcc`, `rco`, `pyv`, `pyh`, `rcd`, `cch`, `f32c`, and `mlf`, and the post hoc analysis `detpairs`), the tables and figures of the earlier analyses (`results/paper_assets/`, `results/paper_assets_*/`, with `sources.tsv`, the SHA-256 of every input they were made from), and the paper's own tables and figures (`paper/assets/`, from the repository commit tagged `zenodo-v3`, named in `PAPER_ASSETS_COMMIT.txt`, as in version 3 of the preprint); they carry values computed from AlphaFold3 outputs, so they are released here under the same terms. The code that made them is in the repository (`analysis/`, `scripts/analysis_runs/`) and in its copy in record R1, and the session lists they were run on are in record R1 |
 | `af3_superseded_engineering.tar.gz` | **superseded or engineering, not used in any reported result** (15 sessions with the official weights: the first pilot, its V6h and Gh arms and V5 warm completion, the L4 determinism diagnostic, a GT smoke test, and one interrupted pilot session) | structures, full confidences and logs; `SUPERSEDED_SESSIONS.csv` maps each session to the section 10 row of the analysis plan that records it |
 | `REDACTIONS.tsv` (plain file) | every file packaged with a redaction (below) |
 | `LICENCES.md` (plain file) | every third-party source, its licence, the official page, and the licence line of each archive |
@@ -148,36 +152,36 @@ Members of the session archives are `af3/<session>/<run>/<target>/af3_output/<ta
 
 The run records of each session (`session.json`, `runs.jsonl`, `run.json`, launch records) are in record R1
 (`session_records.tar.gz`, `session_records_followups.tar.gz`, `session_records_followups1316.tar.gz`,
-`session_records_followups1721.tar.gz`, `session_records_followups2228.tar.gz`), under the same paths.
+`session_records_followups1721.tar.gz`, `session_records_followups2228.tar.gz`,
+`session_records_followups2933.tar.gz`), under the same paths.
 
 ### Left out
 
-- `*_data.json`: AlphaFold3's copy of each run's input (about 100 GiB). Before these archives were built, every one of
-  them was compared with its frozen input, in record R1 or, for follow-up 6, in `inputs_official_pipeline.tar.gz` here (`release.py check-inputs`: name, dialect, the run's seed, and
+- `*_data.json`: AlphaFold3's copy of each run's input (about 170 GiB). Before these archives were built, every one of
+  them was compared with its frozen input, in record R1 or, for follow-ups 6 and 27, in `inputs_official_pipeline.tar.gz` here (`release.py check-inputs`: name, dialect, the run's seed, and
   every field of every sequence entry, including the MSAs and templates) and all matched; AlphaFold3 adds only an
   empty `modifications` field, the run's seed and its own dialect version. Follow-up 8 ran seeds 6 to 20 on frozen inputs that list
-  seeds 1 to 5, as its specification says; the check allows that for this follow-up and these seeds only.
+  seeds 1 to 5, as its specification says; the check allows that for this follow-up and these seeds only. This record holds
+  the `*_data.json` of the 20 processes of follow-up 17's check 5 (`af3_fu17_v6fd_full_outputs.tar.gz`). The other analyses
+  that compare every output file of two runs byte for byte read `*_data.json` files too, and the data freeze (record R1) gives
+  the SHA-256 of every file they read, so the comparison of the `*_data.json` files can be repeated on the hashes. The other
+  files are in records R2 and R3. The mmCIF files must be compared without their timestamp line, as the analyses do.
 - Engineering sessions that used random weights, and 31 files of the interrupted pilot session that
-  the data freeze could not reconcile between the run machine and the results bucket; both lists are in record R1
-  (`release_excluded_sessions.csv`, `release_excluded_files.csv`). Launch attempts that never ran have no outputs;
+  the data freeze could not reconcile between the run machine and the results bucket; the lists are in record R1
+  (`release_excluded_sessions.csv`, `release_excluded_files.csv` for the 20 files that the bucket holds, and the freeze's
+  `comparison.tsv` for all 31). Launch attempts that never ran have no outputs;
   their launcher records are in R1.
-- The full `*_confidences.json` of follow-ups 17 to 21, and their `*_data.json`, except those of the 20 follow-up 17
-  processes in `af3_fu17_v6fd_full_outputs.tar.gz` (decision of 2026-11-25): with them this record would pass Zenodo's
-  50 GB. No analysis of follow-ups 17 to 21 reads them, except follow-up 17's check 5, whose files are here. They are listed
-  with their SHA-256 in the data freeze (record R1), stay in the results bucket, and are available from the author on
-  request. The `*_data.json` were checked against the frozen inputs like the others.
-- The full `*_confidences.json` of follow-ups 22 to 28, and their `*_data.json`. With them this record would pass Zenodo's
-  50 GB. No analysis of follow-ups 22 to 28 reads them. They are listed with their SHA-256 in the data freeze (record R1),
-  stay in the results bucket, and are available from the author on request. The `*_data.json` were checked against the
-  frozen inputs like the others.
-- The AlphaFold3 outputs of the sessions of follow-ups 3 to 28 outside the freeze (smoke tests, Spot preemptions, interruptions,
+- The full `*_confidences.json` of follow-ups 17 to 33, except those of the 20 follow-up 17 processes in
+  `af3_fu17_v6fd_full_outputs.tar.gz`. With them this record would pass Zenodo's 50 GB. They are in record R3, one archive
+  per follow-up, and the manifest of each archive gives the SHA-256 of every file.
+- The AlphaFold3 outputs of the sessions of follow-ups 3 to 33 outside the freeze (smoke tests, Spot preemptions, interruptions,
   relaunched-over sessions, `eigen_check`, the first LG session of follow-up 13). They enter no analysis. Their records are in
   R1, each mapped to its row of section 10 (`outside_freeze_records.tar.gz`, `outside_freeze_records_followups1316.tar.gz`,
-  `outside_freeze_records_followups1721.tar.gz`, `outside_freeze_records_followups2228.tar.gz`).
-- The layer-wise captures of follow-up 13 (arm L: `fu13_capture_seed-<s>.npz`, 40 files, 6.3 GiB): they are bfloat16 values in
-  uncompressed `.npz` files, which gzip shrinks only to 0.80 of their size, so with them this record would pass Zenodo's 50 GB.
-  They are listed with their SHA-256 in the data freeze (record R1), the follow-up 13 analysis outputs computed from them are in
-  `analysis_outputs.tar.gz`, and the files are available from the author on request.
+  `outside_freeze_records_followups1721.tar.gz`, `outside_freeze_records_followups2228.tar.gz`,
+  `outside_freeze_records_followups2933.tar.gz`).
+- The layer-wise captures of follow-up 13 (arm L: `fu13_capture_seed-<s>.npz`, 40 files, 6.3 GiB): with them this record
+  would pass Zenodo's 50 GB. They are in record R3, and the follow-up 13 analysis outputs computed from them are in
+  `analysis_outputs.tar.gz`.
 
 ## Versions
 
@@ -188,12 +192,13 @@ The run records of each session (`session.json`, `runs.jsonl`, `run.json`, launc
   `analysis_outputs.tar.gz` added the three analyses made after version 1 (`fu03_a6`, `mainout` and `ties11`) and held
   `paper/assets/` of the commit tagged zenodo-v2. The supplementary material left the record and is appended to the paper
   on arXiv. Every other archive was the file of version 1. Its companion is version 2 of record R1, 10.5281/zenodo.24665482.
-- Version 3, this one, adds follow-ups 22 to 28 in the new archive `af3_fu22_28.tar.gz`. `analysis_outputs.tar.gz` adds
-  the analyses of follow-ups 22 to 28 and holds `paper/assets/` of the commit tagged zenodo-v3, the tables and figures of
-  version 3 of the preprint. `hlo_xla_dumps.tar.gz` is built again from the same files so that its `NOTICE_XLA_DUMPS.txt`
-  states how the Output Terms and the Apache License 2.0 apply to the dumps. Its dump files have the SHA-256 of version 2.
-  `README.md`, `LICENCES.md`, `REDACTIONS.tsv` and `SHA256SUMS` are updated. Every other archive is the file of version 2,
-  with the same SHA-256.
+- Version 3, this one, adds follow-ups 22 to 28 in the new archive `af3_fu22_28.tar.gz` and follow-ups 29 to 33 in the new
+  archive `af3_fu29_33.tar.gz`. `analysis_outputs.tar.gz` adds the analyses of follow-ups 22 to 33 and holds `paper/assets/`
+  of the commit tagged zenodo-v3, the tables and figures of version 3 of the preprint. `hlo_xla_dumps.tar.gz` is built again
+  from the same files so that its `NOTICE_XLA_DUMPS.txt` states how the Output Terms and the Apache License 2.0 apply to the
+  dumps. Its dump files have the SHA-256 of version 2. `README.md`, `LICENCES.md`, `REDACTIONS.tsv`, and `SHA256SUMS` are
+  updated. Every other archive is the file of version 2, with the same SHA-256. Its companions are version 3 of record R1 and
+  version 1 of record R3, 10.5281/zenodo.R3_ZENODO_ID, which starts with this version.
 
 ## Third-party data in the pipeline results
 
