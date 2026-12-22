@@ -2,7 +2,7 @@
 
 Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@gmail.com.
 Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 1 of this record, DOI
-10.5281/zenodo.R3_ZENODO_ID. It goes with version 3 of the preprint (arXiv:2611.34462v3) and with version 3 of its two
+10.5281/zenodo.25530977. It goes with version 3 of the preprint (arXiv:2611.34462v3) and with version 3 of its two
 companion records. Record R1, 10.5281/zenodo.24057469 (all versions), holds the inputs with ColabFold MSAs, the targets, the
 manifests, the data freeze, and the run records. Record R2, 10.5281/zenodo.24057543 (all versions), holds the predicted
 structures, the summary confidences, the other full confidences, the logs, and the analysis outputs. The code is at
@@ -132,7 +132,7 @@ all matched.
 
 ## Versions
 
-- Version 1, this one, DOI 10.5281/zenodo.R3_ZENODO_ID. The record starts with version 3 of records R1 and R2. R2's
+- Version 1, this one, DOI 10.5281/zenodo.25530977. The record starts with version 3 of records R1 and R2. R2's
   README of version 2 listed the layer captures and the full confidences of follow-ups 17 to 21 as left out. Follow-ups 22
   to 33 are new in version 3 of the records.
 

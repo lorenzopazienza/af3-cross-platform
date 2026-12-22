@@ -65,7 +65,7 @@ into `paper/assets/`, checks every input's SHA-256 and writes the derived and re
   Output Terms of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
   Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), and version 2 the DOI
   [10.5281/zenodo.24665587](https://doi.org/10.5281/zenodo.24665587).
-- Record R3, DOI [10.5281/zenodo.R3_ZENODO_ID](https://doi.org/10.5281/zenodo.R3_ZENODO_ID) (version 1), under the
+- Record R3, DOI [10.5281/zenodo.25530977](https://doi.org/10.5281/zenodo.25530977) (version 1), under the
   AlphaFold 3 Output Terms of Use: the 40 layer captures of follow-up 13, and the full confidences of follow-ups 17 to 33
   that are not in R2. It starts with version 3 of R1 and R2.
 - The `*_data.json` files, AlphaFold 3's copy of each run's input, are in no record, except those of the 20 processes of

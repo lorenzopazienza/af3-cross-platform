@@ -4,7 +4,7 @@ Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@g
 Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 3 of this record, which goes with version 3 of
 the preprint (arXiv:2611.34462v3). Two companion records hold the AlphaFold3 outputs. Record R2,
 10.5281/zenodo.24057543 (all versions), holds the outputs, the results of AlphaFold3's data pipeline, and the follow-up 6
-deliveries. Record R3, 10.5281/zenodo.R3_ZENODO_ID (version 1), holds the layer captures of follow-up 13 and the full
+deliveries. Record R3, 10.5281/zenodo.25530977 (version 1), holds the layer captures of follow-up 13 and the full
 confidences of follow-ups 17 to 33 that are not in R2. This record is 10.5281/zenodo.24057469 (all versions). Versions 1 and 2 of this record are 10.5281/zenodo.24057470 and 10.5281/zenodo.24665482 (below). The code is at
 https://github.com/lorenzopazienza/af3-cross-platform, the repository commit tagged zenodo-v3.
 A copy of that commit is in this record (`code_alphafold-on-tpu_zenodo-v3.tar.gz`).
@@ -88,7 +88,7 @@ only from Google DeepMind (https://github.com/google-deepmind/alphafold3).
   the code at the commit tagged zenodo-v3 (`code_alphafold-on-tpu_zenodo-v3.tar.gz`) replaces the copy at the commit tagged
   zenodo-v2, which stays in version 2. `README.md`, `LICENCES.md`, `REDACTIONS.tsv`, the `release_*` files, and `SHA256SUMS`
   are updated. Every other archive is the file of version 2, with the same SHA-256. Its companions are version 3 of record
-  R2 and version 1 of record R3, 10.5281/zenodo.R3_ZENODO_ID, which starts with this version.
+  R2 and version 1 of record R3, 10.5281/zenodo.25530977, which starts with this version.
 
 ## Redactions
 

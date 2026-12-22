@@ -1754,7 +1754,7 @@ def finish_or_refuse(dirs, previous=None):
 # Zenodo's API returned it after the upload (results/release/build_20261125/, version 1, has the second form). The ids are
 # those of version 1 of each record; they only name these listings, and a new version on Zenodo keeps them as names. The
 # id of R3 is the number of the DOI that its draft reserves (RUNBOOK.md, Part E): a placeholder until then, which stops sums.
-ZENODO_IDS = {'R1': '24057470', 'R2': '24057544', 'R3': 'R3_ZENODO_ID'}
+ZENODO_IDS = {'R1': '24057470', 'R2': '24057544', 'R3': '25530977'}
 # The records that start with this version: --previous holds nothing of them, so every file of theirs is marked add. The
 # version after this one empties it, and then --previous must hold R3 too.
 NEW_RECORDS = ('R3',)

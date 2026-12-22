@@ -4,7 +4,7 @@ Author: Lorenzo Pazienza, ORCID 0009-0006-1687-0125. Contact: lorenzo.pazienza@g
 Paper: arXiv:2611.34462 (https://arxiv.org/abs/2611.34462). This is version 3 of this record, which goes with version 3 of
 the preprint (arXiv:2611.34462v3). The paper's supplementary material is an ancillary file of the paper on arXiv (https://arxiv.org/src/2611.34462v3/anc).
 Two companion records go with it. Record R1, 10.5281/zenodo.24057469 (all versions), holds the inputs with ColabFold MSAs,
-the targets, the manifests, the data freeze and the run records. Record R3, 10.5281/zenodo.R3_ZENODO_ID (version 1), holds
+the targets, the manifests, the data freeze and the run records. Record R3, 10.5281/zenodo.25530977 (version 1), holds
 the layer captures of follow-up 13 and the full confidences of follow-ups 17 to 33 that are not here, under the same terms. This record is 10.5281/zenodo.24057543 (all versions). Versions 1 and 2 of
 this record are 10.5281/zenodo.24057544 and 10.5281/zenodo.24665587 (below). The code is at
 https://github.com/lorenzopazienza/af3-cross-platform, the repository commit tagged zenodo-v3.
@@ -198,7 +198,7 @@ The run records of each session (`session.json`, `runs.jsonl`, `run.json`, launc
   from the same files so that its `NOTICE_XLA_DUMPS.txt` states how the Output Terms and the Apache License 2.0 apply to the
   dumps. Its dump files have the SHA-256 of version 2. `README.md`, `LICENCES.md`, `REDACTIONS.tsv`, and `SHA256SUMS` are
   updated. Every other archive is the file of version 2, with the same SHA-256. Its companions are version 3 of record R1 and
-  version 1 of record R3, 10.5281/zenodo.R3_ZENODO_ID, which starts with this version.
+  version 1 of record R3, 10.5281/zenodo.25530977, which starts with this version.
 
 ## Third-party data in the pipeline results
 
