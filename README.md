@@ -38,7 +38,8 @@ addendum registers the new dates of part B of follow-up 22 (https://osf.io/hsxdp
 
 1. Create the environment:
    `uv venv --python 3.12 analysis/.venv && uv pip install --python analysis/.venv/bin/python -r analysis/requirements.txt`.
-   The figures use a second one, `analysis/figures/.venv`, from `analysis/requirements-figures.txt`.
+   The figures use a second one, `analysis/figures/.venv`, from `analysis/requirements-figures.txt`, and follow-up 1 a third
+   one, `analysis/ppi/.venv`, from `analysis/requirements-ppi.txt`.
 2. Download records R1 and R2 (below), and record R3 for the analyses that read the layer captures of follow-up 13 or the
    full confidences of follow-ups 17 to 33. Extract the archives of session folders (members `af3/<session>/...`) into
    `results/`, and the other archives (members `results/...`, `data/...`, `inputs/...`, `targets/...`) at the repository
@@ -60,18 +61,24 @@ into `paper/assets/`, checks every input's SHA-256 and writes the derived and re
   repository at the commit tagged `zenodo-v3`, without `paper/assets/` (in R2, under the AlphaFold 3 Output Terms).
   Version 1, DOI [10.5281/zenodo.24057470](https://doi.org/10.5281/zenodo.24057470), holds the copy at the commit tagged
   `zenodo-v1`, and version 2, DOI [10.5281/zenodo.24665482](https://doi.org/10.5281/zenodo.24665482), the copy at the
-  commit tagged `zenodo-v2`.
+  commit tagged `zenodo-v2`. Version 3, the current one, has the DOI
+  [10.5281/zenodo.25531874](https://doi.org/10.5281/zenodo.25531874).
 - Record R2, DOI [10.5281/zenodo.24057543](https://doi.org/10.5281/zenodo.24057543) (all versions), under the AlphaFold 3
   Output Terms of Use: AlphaFold 3 outputs, the results of its data pipeline, and the analysis outputs derived from them.
-  Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), and version 2 the DOI
-  [10.5281/zenodo.24665587](https://doi.org/10.5281/zenodo.24665587).
+  Version 1 has the DOI [10.5281/zenodo.24057544](https://doi.org/10.5281/zenodo.24057544), version 2 the DOI
+  [10.5281/zenodo.24665587](https://doi.org/10.5281/zenodo.24665587), and version 3, the current one, the DOI
+  [10.5281/zenodo.25532046](https://doi.org/10.5281/zenodo.25532046).
 - Record R3, DOI [10.5281/zenodo.25530977](https://doi.org/10.5281/zenodo.25530977) (version 1), under the
   AlphaFold 3 Output Terms of Use: the 40 layer captures of follow-up 13, and the full confidences of follow-ups 17 to 33
   that are not in R2. It starts with version 3 of R1 and R2.
 - The `*_data.json` files, AlphaFold 3's copy of each run's input, are in no record, except those of the 20 processes of
   follow-up 17's check 5 (in R2). R2's README says how they were checked against the frozen inputs. The analyses that compare
   every output file of two runs byte for byte also read them, and the data freeze gives the SHA-256 of every file they read. Run
-  from the records alone, these analyses report the `*_data.json` files as missing.
+  from the records alone, the `reproduce.sh` of `fu13`, `fu14`, `rcx`, `hlo`, and `rcf` lists the `*_data.json` files as
+  missing and stops. Their outputs are in R2's `analysis_outputs.tar.gz`.
+- The AlphaFold 3 logs in the records have their home paths redacted, so their SHA-256 differs from the one in the data
+  freeze (`REDACTIONS.tsv` of each record gives both). `analysis/paper_assets_isc.py` checks these logs against the freeze and
+  stops on the redacted copies. The tables and figures it writes are in R2 and in `paper/assets/`.
 
 ## Paper
 
@@ -103,5 +110,8 @@ Lorenzo Pazienza, LUISS Guido Carli University. lorenzo.pazienza@gmail.com. ORCI
 
 ## Use of AI
 
-The author used Claude Code (Anthropic) to write the code and the analyses and to assist with the writing of the paper.
-He reviewed the code and the analyses at every step and is responsible for the content.
+The author conceived and directed the study, made every decision, launched every run, and validated every result. He used
+Claude Code (Anthropic) to write the code and the analyses and to assist with the writing of the paper. He reviewed the
+code and the analyses at every step, worked on every sentence of the paper by hand, and is fully responsible for the
+content. Each number in the paper is checked, by a script or by hand, against the versioned file it cites, and
+`paper/NUMBERS.md` lists each number with its source.

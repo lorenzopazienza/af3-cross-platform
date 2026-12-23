@@ -1,5 +1,8 @@
 # cloud/: running the benchmark on Cloud TPU (TPU Builders credits)
 
+The AlphaFold 3 study runs with `af3_run.sh` (one plan on one VM) and `af3_run_many.sh` (several plans in parallel). The
+header of each script documents its options. The rest of this page describes the tooling of the earlier AlphaFold 2 benchmark.
+
 Tooling for the post-summer measurements on the Google Cloud project
 (`af2-tpu-benchmark`), paid with TPU Builders credits. It does **not** change
 `src/`: the same `spike_*.py` scripts run unmodified, exactly as in the summer

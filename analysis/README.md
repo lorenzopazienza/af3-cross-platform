@@ -21,6 +21,27 @@ python3 -m pytest analysis -q
 | `cutoff.py` | section 10, 2026-10-13 | release-date table of the 60 targets (`release_dates.csv`); the training-cutoff sensitivity analysis on the 39 targets released after 2021-09-30, written by `contrasts.py` after its other outputs (`sensitivity_post_cutoff.csv`, last section of `report.md`) |
 | `cost.py` | M6, M7 | `cost/`: cost per structure and per sample at each price, amortised compilation, memory per bucket, `report.md` |
 
+The table above covers the main study. The follow-ups have their own scripts, and the docstring of each script names its row
+in section 10 of the plan:
+
+| Follow-up | Script |
+|---|---|
+| 1 | `ppi.py`, `score_dockq.py` |
+| 2 | `embed.py` |
+| 3, 4 | `a100.py`, `fu03_a6.py`, `cpu60.py` |
+| 5, 23 | `feat.py`, `feh.py` |
+| 6 to 10 | `msa.py`, `sw.py`, `seeds.py`, `h100.py`, `large.py` |
+| 11, 12 | `repl.py`, `ties_fu11.py`, `prec5.py`, `prec5_exploratory.py` |
+| 13 to 16 | `fu13.py`, `fu14.py`, `rcx.py`, `hlo.py` |
+| 17 to 22 | `dtp.py`, `tri.py`, `rcf.py`, `aut.py`, `xvm.py`, `tdt.py` |
+| 24 | `trf.py` |
+| 25, 26, 27, 30 | `rcn.py` |
+| 28, 29 | `pyv.py`, `pyh.py` |
+| 31, 32, 33 | `cch.py`, `f32c.py`, `memlimit_f32.py` |
+
+The other scripts are the memory and warm-cost measurements, the post hoc analyses of frozen outputs, and the generators of
+the paper's tables and figures (`paper_assets*.py`).
+
 M1, as implemented: the pocket is every crystal residue (data/rcsb/) with a heavy atom within 10 Å of a
 heavy atom of the reference ligand (the PoseBusters SDF); the prediction is superposed on the crystal by
 the pocket C-alpha atoms (Kabsch), residues matched by `label_seq_id` (the AlphaFold3 input is the RCSB

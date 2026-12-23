@@ -1,8 +1,9 @@
 # af3_tpu: AlphaFold3 inference on Cloud TPU, minimal port
 
 The smallest change that lets DeepMind's official AlphaFold3 inference run on a
-Cloud TPU, plus what is needed to try it without the official weights. Nothing
-here is a measurement yet.
+Cloud TPU, plus what is needed to try it without the official weights. The
+study's TPU runs use this patch with the official weights. The smoke tests
+below use random weights and are not measurements.
 
 ## Pinned AlphaFold3
 
@@ -61,8 +62,9 @@ kernel and falls back to XLA by itself; no other GPU-only code path was found.
 
 ## Random weights
 
-The official weights are under separate non-commercial terms and are never used
-or stored here. For performance work, AlphaFold3's `docs/model_parameters.md`
+The official weights are under separate non-commercial terms and are never
+stored in this repository. The study's runs used them, and the smoke tests below
+do not. For performance work, AlphaFold3's `docs/model_parameters.md`
 publishes the name, shape and dtype of every parameter and suggests generating
 random ones. `make_random_params.py` follows the snippet in that document:
 uniform(-1, 1) values (never all zeros, which accelerators can shortcut), a
@@ -216,4 +218,4 @@ rejected, retry with `BOOT_DISK_TYPE=hyperdisk-balanced`.
 
 AlphaFold3's code is under Apache 2.0 (since v3.0.3). `af3_tpu.patch` contains
 modified lines of its `run_alphafold.py`. The official AlphaFold3 weights are
-under separate non-commercial terms; this project does not use them.
+under separate non-commercial terms and are not included here.
