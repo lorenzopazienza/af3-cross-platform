@@ -1,11 +1,12 @@
 # Same Seed, Different Top-Ranked Sample: Cross-Platform Reproducibility of AlphaFold 3 Inference on TPUs, GPUs, and CPUs
 
-This repository holds the code, the pre-registered analysis plan and the release scripts of a cross-platform
-reproducibility study of AlphaFold 3 inference on TPUs, GPUs and CPUs.
+This repository holds the code, the pre-registered analysis plan, and the release scripts of a cross-platform
+reproducibility study of AlphaFold 3 inference on TPUs, GPUs, and CPUs.
 
 ## Status
 
-The study is complete. Its data are frozen in the final data freeze
+The study is complete. The paper and its supplement are on arXiv as
+[arXiv:2611.34462](https://arxiv.org/abs/2611.34462). The data are frozen in the final data freeze
 `51fa4abfdb208df0964331cbdcd12d19d04926637018d36bf472988c1ad6d759`, made on 18 December 2026, which covers 948 sessions.
 
 ## Where things are
