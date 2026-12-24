@@ -6,3 +6,4 @@ set -eu
 O=results/analysis/main_20261014/exploratory
 analysis/.venv/bin/python analysis/exploratory.py --main results/analysis/main_20261014 --out "$O" \
   --replicates 10000 --seed 2026 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

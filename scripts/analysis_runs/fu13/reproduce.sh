@@ -22,3 +22,4 @@ analysis/.venv/bin/python analysis/collect.py --labels why --sessions "$S" --out
 analysis/.venv/bin/python analysis/fu13.py --samples "$O/samples.csv" --out "$O" --replicates 10000 --seed 2026
 analysis/figures/.venv/bin/python analysis/fu13_figures.py --dir "$O"
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

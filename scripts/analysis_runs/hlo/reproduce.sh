@@ -18,3 +18,4 @@ mkdir -p "$O"
 analysis/.venv/bin/python -m pytest -q -p no:cacheprovider analysis/tests/test_hlo.py
 analysis/.venv/bin/python analysis/hlo.py --sessions "$S" --out "$O"
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

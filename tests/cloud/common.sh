@@ -33,6 +33,15 @@ cloud_test_guard() {
     || { echo "!! gcloud on the test PATH is not $KIT/bin/gcloud: refusing to run" >&2; exit 99; }
 }
 
+# The inputs of the 10 pilot targets, which mkrepo.sh copies, are not in git.
+cloud_test_inputs() {
+  local t
+  for t in 7U3J 7D5C 7NP6 7V3N 7BTT 7VBU 7NPL 7VC5 7XQZ 8EYE; do
+    [ -f "$REPO/data/inputs/$t.json" ] || { echo "!! data/inputs/$t.json is missing: extract the frozen inputs of" \
+      "Zenodo record R1 at the repository root (README.md)" >&2; exit 2; }
+  done
+}
+
 # fake_env STATE_DIR [VAR=value ...] COMMAND ...: runs COMMAND in the fake
 # environment of one scenario (state in STATE_DIR). Every value is passed
 # quoted, so paths with spaces (also in PATH) are safe.
@@ -51,3 +60,4 @@ FAKE_UNSET="-u AF2_COMMIT -u JAX_PLATFORMS -u GOOGLE_APPLICATION_CREDENTIALS \
 -u CLOUDSDK_AUTH_ACCESS_TOKEN_FILE -u CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE -u CLOUDSDK_ACTIVE_CONFIG_NAME"
 
 cloud_test_guard
+cloud_test_inputs

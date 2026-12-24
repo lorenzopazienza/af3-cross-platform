@@ -11,3 +11,4 @@ mkdir -p "$O"
 analysis/.venv/bin/python -m pytest -q analysis/tests/test_ranking_rules.py
 analysis/.venv/bin/python analysis/ranking_rules.py --main . --out "$O" --replicates 10000 --seed 2026
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

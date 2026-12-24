@@ -17,4 +17,7 @@ analysis/.venv/bin/python analysis/contrasts.py --samples "$O/samples.csv" --lab
 analysis/.venv/bin/python analysis/cost.py --samples "$O/samples.csv" --labels main --out "$O/cost"
 analysis/.venv/bin/python "$S/decision_inputs.py" "$O"
 } 2>&1 | tee "$O/run.log"
+status=${PIPESTATUS[0]}
+[ "$status" -eq 0 ] || exit "$status"
 analysis/.venv/bin/python "$S/primary_v2/compare_with_primary.py" | tee "$O/compare.txt"
+exit "${PIPESTATUS[0]}"

@@ -23,3 +23,4 @@ else
     --main results/analysis/main_20261014/primary_v2 --replicates 10000 --seed 2026
 fi
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

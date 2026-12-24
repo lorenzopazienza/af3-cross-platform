@@ -102,7 +102,7 @@ def test_ecdf_series_differ_by_dash():
 
 
 def test_plain_log_ticks():
-  import matplotlib
+  matplotlib = pytest.importorskip('matplotlib')
   matplotlib.use('Agg')
   import matplotlib.pyplot as plt
   fig, ax = plt.subplots()

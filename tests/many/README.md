@@ -4,6 +4,8 @@
 bash tests/many/test_run_many.sh      # about 5 minutes; creates no cloud resources
 ```
 
+It needs the frozen inputs in `data/inputs/`, as `tests/cloud` does (see its README).
+
 Uses the kit of `tests/cloud` (its guard against the real gcloud, `mkrepo.sh`, the fake gcloud) and writes only
 under `$CLOUD_TEST_WORK` (default `${TMPDIR:-/tmp}/af3-cloud-tests`).
 

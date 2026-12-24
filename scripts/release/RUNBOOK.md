@@ -1,5 +1,9 @@
 # Building the Zenodo release (runbook)
 
+**Status on 2026-12-24.** Versions 1, 2, and 3 of records R1 and R2 and version 1 of record R3 are published (section 10 of
+`notes/analysis_plan.md`, rows of 2026-11-30, 2026-12-01, and 2026-12-24). The parts below stay as they were written before
+each release, so they call the drafts of that day unpublished.
+
 The first build (Part B) ran on 2026-11-09 from commit `366159b`, then tagged `zenodo-v1` (freeze `689230120499`, 295 sessions; R1 9 archives and 35 files,
 R2 36 archives and 76 files; row of section 10 of 2026-11-09) and is uploaded to the two drafts, which are not published. This
 release (Part A) brings both drafts to the final freeze `4ec185c5`, 439 sessions, before the arXiv preprint: incrementally, so that

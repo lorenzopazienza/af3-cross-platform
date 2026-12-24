@@ -15,3 +15,4 @@ analysis/.venv/bin/python analysis/collect.py --labels a100 --sessions scripts/a
 analysis/.venv/bin/python analysis/a100.py --samples "$O/samples.csv" --out "$O" $CPU60 \
   --main results/analysis/main_20261014/primary_v2 --replicates 10000 --seed 2026
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

@@ -14,3 +14,4 @@ mkdir -p "$O"
 analysis/.venv/bin/python analysis/collect.py --labels prec5 --sessions "$S" --out "$O" --jobs 8
 analysis/.venv/bin/python analysis/prec5.py --samples "$O/samples.csv" --out "$O" --replicates 10000 --seed 2026
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

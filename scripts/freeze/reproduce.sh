@@ -4,3 +4,4 @@
 set -eu
 analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --bucket gs://af2-tpu-benchmark-af3-results \
   --out results/freeze 2>&1 | tee results/freeze/run.log
+exit "${PIPESTATUS[0]}"

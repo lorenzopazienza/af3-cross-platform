@@ -9,3 +9,4 @@ O=results/freeze/followups34_20261018
 mkdir -p "$O"
 analysis/.venv/bin/python scripts/freeze/make_freeze_manifest.py --bucket gs://af2-tpu-benchmark-af3-results \
   --followups34 --out "$O" 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

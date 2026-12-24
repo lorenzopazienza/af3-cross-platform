@@ -11,6 +11,9 @@ bash tests/cloud/mkrepo.sh           # or one scenario at a time:
 bash tests/cloud/run.sh probe_l4 ok PLATFORM=l4 FAKE_PLATFORM=l4 ZONES=us-east4-a
 ```
 
+The tests need the frozen inputs of the 10 pilot targets in `data/inputs/` (Zenodo record R1) and the AlphaFold 3
+environment `third_party/alphafold3/.venv`. Neither is in git. Without the inputs, every script stops with a message.
+
 Everything is written under `$CLOUD_TEST_WORK` (default `${TMPDIR:-/tmp}/af3-cloud-tests`),
 outside the repository. That folder holds the scratch copy of the code under test, plus
 one `state_<scenario>/` folder per scenario: the launcher output in `out`, the fake VM's
@@ -52,6 +55,9 @@ never sees one (on 2026-10-27 a test process named `cloud/af3_run.sh` made a rea
 | `suite_4_tpu_stack.sh` | TPU stack: `LIBTPU_VERSION`, the exit-5 check, `tpu_runtime` records, the `stack_validation` plan (two libtpu versions on one VM, switch failure, comparison after the fetch) |
 | `suite_5_pilot.sh` | The pilot launches as they will be run (`WEIGHTS=gcs`, results bucket, `FETCH=full`): `pilot.yaml` on v5e and v6e, one L4 and one CPU split plan, the weights URI never printed, the whole plan refused on l4 and cpu; cache check: every fresh process starts from an empty cache, every warm process loads the executable its source fresh run wrote (the fake `vm/run_alphafold.py` keys the cache like jax 0.10.2: per token bucket, plus the cache folder path unless `JAX_PERSISTENT_CACHE_ENABLE_XLA_CACHES=none`) |
 | `suite_6_connection.sh`, `resume.py` | Connection loss and resume (after the 2026-10-09 network incident): network loss while the VM runs (no deletion, the follow resumes), past the deadline, with the VM deleted by Google meanwhile; `EXIT_CODE` and `final_status.json` in the bucket, read from there when SSH is lost; resume mode after the launcher is killed, with the session's launch record and without one, refusing a VM that is not the session's |
+| `suite_7_memlimit.sh` | The memory-limit plans (`harness/plans/memlimit/`): one fresh process per input size, in increasing order, and the stop rule when a size runs out of memory or exceeds the time limit (the cause recorded, the later sizes not run, the launcher's exit code 0) |
+| `suite_8_followups.sh` | Launches of follow-ups 1 and 2: inputs listed in a manifest of their own and checked against it on the laptop and on the VM, a changed input refused before any VM, `--save_embeddings=true` and the embedding files fetched with `FETCH=light` |
+| `suite_9_followups34.sh` | Launches of follow-ups 3 and 4: `PLATFORM=a100` (a2-ultragpu-1g, on demand) with zone fallback, a card that reports 40 GB refused by the device check, other machine types and zones refused before any VM, a `cpu60` part on Spot |
 | `suite_10_feat.sh` | Follow-up 5 (featurisation only): the plan's host on the create call, `WEIGHTS=none` with a weights URI in the shell (never uploaded), the CCD upload and its check on the VM; refusals (host mismatch, weights, CCD missing or different, PLATFORM=l4, `WEIGHTS=none` on a model plan) |
 | `suite_11_msa.sh` | Follow-up 6 launcher support: the plan dates printed, a launch after `launch_by` refused before any VM, a `rep_start: 2` plan running r2 only |
 | `suite_12_fu7_10.sh` | Follow-ups 7 to 9 launcher support: `PLATFORM=h100` (a3-highgpu-1g, Spot, an H100 80 GB in `setup.json`), a plan's `stack` installed and checked on L4 and v6e and kept in the launch record, a seeds plan past the frozen input's seeds (`seeds_beyond_input`); refusals (`STACK` in the shell, a `LIBTPU_VERSION` that disagrees with the stack, another machine type or zone on h100); the Eigen archive (`eigen_source: archive`: installed from the fake bucket by the real `cloud/vm_eigen_source.sh` and recorded, other bytes refused, `EIGEN_SOURCE` in the shell refused, a plan without the key unchanged) |

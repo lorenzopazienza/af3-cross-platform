@@ -10,3 +10,4 @@ S=scripts/analysis_runs/feat/sessions.txt
 [ -f "$S" ] || { echo "!! $S does not exist: list the four feat sessions of the section 10 rows there first" >&2; exit 2; }
 mkdir -p "$O"
 analysis/.venv/bin/python analysis/feat.py --sessions "$S" --out "$O" 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

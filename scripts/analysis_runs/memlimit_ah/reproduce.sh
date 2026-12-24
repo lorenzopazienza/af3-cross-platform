@@ -16,3 +16,4 @@ mkdir -p "$O"
 analysis/.venv/bin/python -m pytest -q -p no:cacheprovider analysis/tests/test_memlimit_ah.py
 analysis/.venv/bin/python analysis/memlimit_ah.py --sessions "$S" --out "$O"
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"

@@ -21,3 +21,4 @@ analysis/.venv/bin/python -m pytest -q -p no:cacheprovider analysis/tests/test_r
 analysis/.venv/bin/python analysis/collect.py --labels rcx --sessions "$S" --out "$O" --jobs 8
 analysis/.venv/bin/python analysis/rcx.py --samples "$O/samples.csv" --out "$O" --replicates 10000 --seed 2026
 } 2>&1 | tee "$O/run.log"
+exit "${PIPESTATUS[0]}"
